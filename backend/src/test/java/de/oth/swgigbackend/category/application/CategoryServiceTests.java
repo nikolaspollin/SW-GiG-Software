@@ -4,6 +4,7 @@ import de.oth.swgigbackend.category.api.CategoryRequest;
 import de.oth.swgigbackend.category.domain.Category;
 import de.oth.swgigbackend.category.persistence.CategoryRepository;
 import de.oth.swgigbackend.menu.domain.LifecycleStatus;
+import de.oth.swgigbackend.menu.persistence.MenuCategoryRepository;
 import org.junit.jupiter.api.Test;
 
 import java.util.Optional;
@@ -22,7 +23,7 @@ import static org.mockito.Mockito.when;
 class CategoryServiceTests {
     private final UUID categoryId = UUID.randomUUID();
     private final CategoryRepository repository = mock(CategoryRepository.class);
-    private final CategoryService service = new CategoryService(repository);
+    private final CategoryService service = new CategoryService(repository, mock(MenuCategoryRepository.class));
 
     // Reject an existing internal name before attempting to persist a new category.
     @Test

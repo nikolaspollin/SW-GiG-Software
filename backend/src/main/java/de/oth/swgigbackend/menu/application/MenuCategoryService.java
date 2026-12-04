@@ -119,6 +119,7 @@ public class MenuCategoryService {
     @Transactional
     public void deleteMenuCategory(UUID menuId, UUID assignmentId) {
         // Fetch menu to check if it exists & lock it
+        // Throws on archived target menu
         requireEditableMenu(menuId);
 
         menuCategoryRepository.delete(requireMenuCategory(menuId, assignmentId));
