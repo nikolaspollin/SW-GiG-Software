@@ -4,7 +4,9 @@ import de.oth.swgigbackend.category.api.CategoryRequest;
 import de.oth.swgigbackend.category.api.CategoryResponse;
 import de.oth.swgigbackend.category.domain.Category;
 import de.oth.swgigbackend.category.persistence.CategoryRepository;
+import de.oth.swgigbackend.menu.api.MenuResponse;
 import de.oth.swgigbackend.menu.domain.LifecycleStatus;
+import de.oth.swgigbackend.menu.persistence.MenuCategoryRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -14,9 +16,11 @@ import java.util.UUID;
 @Service
 public class CategoryService {
     private final CategoryRepository categoryRepository;
+    private final MenuCategoryRepository menuCategoryRepository;
 
-    public CategoryService(CategoryRepository categoryRepository) {
+    public CategoryService(CategoryRepository categoryRepository, MenuCategoryRepository menuCategoryRepository) {
         this.categoryRepository = categoryRepository;
+        this.menuCategoryRepository = menuCategoryRepository;
     }
 
     @Transactional(readOnly = true)
@@ -27,6 +31,16 @@ public class CategoryService {
     @Transactional(readOnly = true)
     public CategoryResponse getCategory(UUID categoryId) {
         return CategoryResponse.from(requireCategory(categoryId));
+    }
+
+    @Transactional(readOnly = true)
+    public List<MenuResponse> getCategoryMenus(UUID categoryId) {
+        if (!categoryRepository.existsById(categoryId))
+            throw new CategoryNotFoundException();
+
+        return menuCategoryRepository.findMenusByCategoryId(categoryId).stream()
+                .map(MenuResponse::from)
+                .toList();
     }
 
     @Transactional

@@ -1,6 +1,7 @@
 package de.oth.swgigbackend.category.api;
 
 import de.oth.swgigbackend.category.application.CategoryService;
+import de.oth.swgigbackend.menu.api.MenuResponse;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -33,6 +34,11 @@ public class CategoryController {
     @GetMapping("/{categoryId}")
     public CategoryResponse getCategory(@PathVariable UUID categoryId) {
         return categoryService.getCategory(categoryId);
+    }
+
+    @GetMapping("/{categoryId}/menus")
+    public List<MenuResponse> getCategoryMenus(@PathVariable UUID categoryId) {
+        return categoryService.getCategoryMenus(categoryId);
     }
 
     @PostMapping
