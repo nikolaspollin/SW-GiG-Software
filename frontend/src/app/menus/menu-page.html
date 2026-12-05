@@ -9,12 +9,21 @@
             </p>
         </div>
         <div class="actions">
-            <button type="button" (click)="reload()" [disabled]="busy()">Aktualisieren</button>
+            <!-- Don't allow changes while page is working or assignment editor is opened -->
+            <button
+                type="button"
+                (click)="refreshOverview()"
+                [disabled]="busy() || !!assignmentEditor()"
+            >
+                Aktualisieren
+            </button>
             <button
                 type="button"
                 class="primary"
                 (click)="create($event)"
-                [disabled]="busy() || items() === null || editor()?.entity === null"
+                [disabled]="
+                    busy() || !!assignmentEditor() || items() === null || editor()?.entity === null
+                "
             >
                 Neues Menü
             </button>
@@ -28,7 +37,7 @@
         <p class="error feedback" role="alert">{{ error() }}</p>
     }
 
-    <div class="workspace" [class.with-editor]="!!editor()">
+    <div class="workspace" [class.with-editor]="!!editor() || !!assignmentEditor()">
         <section class="menu-list" aria-labelledby="list-title" [attr.aria-busy]="busy()">
             <div class="list-heading">
                 <h2 id="list-title">Bestehende Menüs</h2>
@@ -75,6 +84,36 @@
                                 </dd>
                             </div>
                         </dl>
+                        <details
+                            class="category-preview"
+                            (toggle)="toggleCategoryList(menu.id, $event)"
+                        >
+                            <summary>Kategorien</summary>
+                            @if (assignmentLists()[menu.id]; as list) {
+                                @if (list.loading) {
+                                    <p class="muted" role="status">Kategorien werden geladen …</p>
+                                } @else if (list.error) {
+                                    <p class="error" role="alert">{{ list.error }}</p>
+                                    <button
+                                        type="button"
+                                        (click)="loadAssignments(menu.id)"
+                                        [disabled]="
+                                            assignmentBusy() && assignmentEditor()?.id === menu.id
+                                        "
+                                    >
+                                        Erneut laden
+                                    </button>
+                                } @else if (list.entries.length) {
+                                    <ul>
+                                        @for (assignment of list.entries; track assignment.id) {
+                                            <li>{{ assignment.category.displayName }}</li>
+                                        }
+                                    </ul>
+                                } @else {
+                                    <p class="muted">Keine Kategorien zugeordnet.</p>
+                                }
+                            }
+                        </details>
                         @if (menu.lifecycleStatus === 'ARCHIVED') {
                             <p class="muted archived-note">
                                 Archivierte Menüs können nicht mehr bearbeitet werden.
@@ -84,16 +123,26 @@
                                 <button
                                     type="button"
                                     (click)="edit(menu, $event)"
-                                    [disabled]="busy()"
+                                    [disabled]="busy() || !!assignmentEditor()"
                                     [attr.aria-label]="'Menü ' + menu.name + ' bearbeiten'"
                                 >
                                     Bearbeiten
                                 </button>
                                 <button
                                     type="button"
+                                    (click)="openAssignmentEditor(menu, $event)"
+                                    [disabled]="busy() || !!editor() || !!assignmentEditor()"
+                                    [attr.aria-label]="
+                                        'Zuordnungen verwalten für Menü ' + menu.name
+                                    "
+                                >
+                                    Zuordnungen verwalten
+                                </button>
+                                <button
+                                    type="button"
                                     class="danger"
                                     (click)="requestDelete(menu)"
-                                    [disabled]="busy()"
+                                    [disabled]="busy() || !!assignmentEditor()"
                                     [attr.aria-label]="'Menü ' + menu.name + ' löschen'"
                                 >
                                     Löschen
@@ -115,7 +164,22 @@
             }
         </section>
 
-        @if (editor(); as current) {
+        @if (assignmentEditor(); as menu) {
+            <app-menu-category-editor
+                [menu]="menu"
+                [assignments]="assignmentEntries()"
+                [categories]="categoryCatalog()"
+                [loading]="assignmentLoading()"
+                [loadError]="assignmentLoadError()"
+                [busy]="assignmentBusy()"
+                [serverError]="assignmentError()"
+                (added)="addAssignments($event)"
+                (updated)="updateAssignment($event)"
+                (removeRequested)="requestAssignmentRemoval($event)"
+                (retryRequested)="reloadAssignmentEditor()"
+                (closed)="closeAssignmentEditor()"
+            />
+        } @else if (editor(); as current) {
             <app-menu-editor
                 [initial]="current.entity"
                 [busy]="busy()"
@@ -142,4 +206,20 @@
     [error]="deleteError()"
     (confirmed)="confirmDelete()"
     (cancelled)="cancelDelete()"
+/>
+
+<app-delete-dialog
+    [open]="pendingAssignmentRemoval() !== null"
+    title="Zuordnung entfernen?"
+    [description]="
+        'Die Kategorie „' +
+        pendingAssignmentRemoval()?.category.displayName +
+        '“ wird aus diesem Menü entfernt. Die Kategorie selbst bleibt erhalten.'
+    "
+    confirmLabel="Zuordnung entfernen"
+    busyLabel="Zuordnung wird entfernt …"
+    [busy]="assignmentBusy()"
+    [error]="removalError()"
+    (confirmed)="confirmAssignmentRemoval()"
+    (cancelled)="cancelAssignmentRemoval()"
 />

@@ -5,3 +5,20 @@ dl {
 .next-day {
     font-size: 0.9rem;
 }
+.category-preview {
+    margin: 0 0 1rem;
+}
+.category-preview summary {
+    cursor: pointer;
+    font-weight: 600;
+}
+.category-preview ul,
+.category-preview p {
+    margin: 0.5rem 0;
+    overflow-wrap: anywhere;
+}
+@media (max-width: 56rem) {
+    .with-editor app-menu-category-editor {
+        grid-row: 1;
+    }
+}
