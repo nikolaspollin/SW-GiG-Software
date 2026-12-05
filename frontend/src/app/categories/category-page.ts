@@ -4,12 +4,13 @@ import { DeleteDialog } from '../shared/management/delete-dialog/delete-dialog';
 import { ManagementPage } from '../shared/management/management-page';
 import { CategoryApi, categoryErrorMessage } from './api/category-api';
 import { CategoryRequest, CategoryResponse } from './api/category-models';
+import { CategoryMenuUsage } from './category-menu-usage';
 import { CategoryEditor } from './editor/category-editor';
 
 // Supplies category-specific rules and presentation to the shared management workflow.
 @Component({
     selector: 'app-category-page',
-    imports: [CategoryEditor, DeleteDialog],
+    imports: [CategoryEditor, CategoryMenuUsage, DeleteDialog],
     templateUrl: './category-page.html',
     styleUrl: '../shared/styles/management-page.css',
 })
