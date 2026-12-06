@@ -1,4 +1,5 @@
-export type LifecycleStatus = 'DRAFT' | 'ACTIVE' | 'ARCHIVED';
+import type { LifecycleStatus } from '../../shared/lifecycle-status';
+
 export type EditableMenuStatus = Exclude<LifecycleStatus, 'ARCHIVED'>;
 
 export const WEEKDAYS = [
@@ -37,12 +38,6 @@ export interface MenuResponse {
     servingTimeWindow: ServingTimeWindow;
 }
 
-export const STATUS_LABELS: Record<LifecycleStatus, string> = {
-    DRAFT: 'Entwurf',
-    ACTIVE: 'Aktiv',
-    ARCHIVED: 'Archiviert',
-};
-
 export function formatDate(date: string): string {
     return date.split('-').reverse().join('.');
 }
@@ -65,7 +60,7 @@ export function isValidTime(value: string): boolean {
     return /^([01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d{1,9})?)?$/.test(value);
 }
 
-function timeInSeconds(value: string): number {
+export function timeInSeconds(value: string): number {
     const [hours, minutes, seconds = '0'] = value.split(':');
     return Number(hours) * 3600 + Number(minutes) * 60 + Number(seconds);
 }

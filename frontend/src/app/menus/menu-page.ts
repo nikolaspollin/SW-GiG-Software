@@ -2,225 +2,384 @@ import {
     afterNextRender,
     Component,
     computed,
-    DestroyRef,
     ElementRef,
     inject,
     Injector,
     signal,
     viewChild,
-    WritableSignal,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { firstValueFrom, Observable } from 'rxjs';
-import { MenuApi, menuErrorMessage } from './api/menu-api';
-import { MenuEditor } from './editor/menu-editor';
+import { firstValueFrom, type Observable } from 'rxjs';
+import { CategoryApi } from '../categories/api/category-api';
+import type { CategoryResponse } from '../categories/api/category-models';
+import { STATUS_LABELS } from '../shared/lifecycle-status';
+import { DeleteDialog } from '../shared/management/delete-dialog/delete-dialog';
+import { ManagementPage } from '../shared/management/management-page';
+import { MenuApi, menuCategoryErrorMessage, menuErrorMessage } from './api/menu-api';
+import type {
+    MenuCategoryRequest,
+    MenuCategoryResponse,
+    MenuCategoryUpdateRequest,
+} from './api/menu-category-models';
 import {
     endsNextDay,
     formatServingDays,
     formatTime,
     MenuRequest,
     MenuResponse,
-    STATUS_LABELS,
 } from './api/menu-models';
+import { MenuEditor } from './editor/menu-editor';
+import { MenuCategoryEditor } from './category-editor/menu-category-editor';
 
-/** Coordinates management actions; the editor owns only form state. */
+// TODO Could be generic interface for future use cases like products
+interface AssignmentList {
+    entries: readonly MenuCategoryResponse[];
+    loading: boolean;
+    error: string;
+}
+
+const emptyAssignmentList: AssignmentList = { entries: [], loading: false, error: '' };
+
+// Supplies menu-specific rules and presentation to the shared management workflow.
 @Component({
     selector: 'app-menu-page',
-    imports: [MenuEditor],
+    imports: [MenuEditor, MenuCategoryEditor, DeleteDialog],
     templateUrl: './menu-page.html',
-    styleUrl: './menu-page.css',
+    styleUrls: ['../shared/styles/management-page.css', './menu-page.css'],
 })
-export class MenuPage {
-    private readonly api = inject(MenuApi);
-    private readonly destroyRef = inject(DestroyRef);
-    private readonly injector = inject(Injector);
+export class MenuPage extends ManagementPage<MenuResponse, MenuRequest> {
+    protected override readonly api = inject(MenuApi);
+    protected override readonly errorMessage = menuErrorMessage;
     private readonly heading = viewChild.required<ElementRef<HTMLElement>>('heading');
-    private readonly deleteDialog =
-        viewChild.required<ElementRef<HTMLDialogElement>>('deleteDialog');
-    private editorTrigger: HTMLElement | null = null;
+    private readonly categoryEditor = viewChild(MenuCategoryEditor);
+    private readonly categoryApi = inject(CategoryApi);
+    private readonly viewInjector = inject(Injector);
+    // Expanded lists need to be updated on page refresh
+    private readonly expandedCategoryLists = new Set<string>();
+    private assignmentEditorTrigger: HTMLElement | null = null;
 
-    readonly menus = signal<MenuResponse[] | null>(null);
+    protected override readonly loadError =
+        'Die Menüs konnten nicht geladen werden. Bitte versuche es erneut.';
+    protected override readonly editLoadError =
+        'Das Menü konnte nicht zum Bearbeiten geladen werden.';
+    protected override readonly editBlockedError =
+        'Dieses Menü wurde inzwischen archiviert und kann nicht mehr bearbeitet werden.';
+    protected override readonly saveFailedError =
+        'Das Menü konnte nicht gespeichert werden. Deine Eingaben bleiben erhalten.';
+    protected override readonly deleteFailedError =
+        'Das Menü konnte nicht gelöscht werden. Bitte versuche es erneut.';
+
     readonly menuList = computed(() =>
-        [...(this.menus() ?? [])].sort((a, b) => a.name.localeCompare(b.name, 'de')),
+        [...(this.items() ?? [])].sort((a, b) => a.name.localeCompare(b.name, 'de')),
     );
-    readonly busy = signal(false);
-    readonly loading = signal(false);
-    readonly error = signal('');
-    readonly message = signal('');
-    readonly editor = signal<{ menu: MenuResponse | null } | null>(null);
-    readonly pendingDelete = signal<MenuResponse | null>(null);
-    readonly deleteError = signal('');
+    // Provide functionality for UI page.
     readonly statusLabels = STATUS_LABELS;
     readonly formatServingDays = formatServingDays;
     readonly formatTime = formatTime;
     readonly endsNextDay = endsNextDay;
 
-    ngOnInit() {
-        void this.reload();
+    // Assignment storage
+    protected readonly assignmentLists = signal<Record<string, AssignmentList | undefined>>({});
+    // Menu currently opened for category management
+    protected readonly assignmentEditor = signal<MenuResponse | null>(null);
+    protected readonly categoryCatalog = signal<readonly CategoryResponse[]>([]);
+    private readonly catalogLoading = signal(false);
+    private readonly catalogError = signal('');
+    protected readonly assignmentBusy = signal(false);
+    protected readonly assignmentError = signal('');
+    protected readonly pendingAssignmentRemoval = signal<MenuCategoryResponse | null>(null);
+    protected readonly removalError = signal('');
+
+    // Computes assignments of the menu currently opened in the editor
+    private readonly editorAssignments = computed(() => {
+        const menu = this.assignmentEditor();
+        return (menu && this.assignmentLists()[menu.id]) || emptyAssignmentList;
+    });
+    protected readonly assignmentEntries = computed(() => this.editorAssignments().entries);
+    protected readonly assignmentLoading = computed(
+        () => this.catalogLoading() || this.editorAssignments().loading,
+    );
+    protected readonly assignmentLoadError = computed(
+        () => this.editorAssignments().error || this.catalogError(),
+    );
+
+    protected async refreshOverview() {
+        await this.reload();
+
+        if (this.destroyRef.destroyed)
+            return;
+
+        const menus = this.items() ?? [];
+
+        // Load assignments for menus, whose categories are currently expanded
+        for (const id of this.expandedCategoryLists) {
+            if (menus.some((menu) => menu.id === id))
+                void this.loadAssignments(id);
+        }
     }
 
-    async reload() {
-        if (this.busy()) return;
-
-        this.loading.set(true);
-
-        // Load all existing menus
-        await this.run(
-            this.api.list(),
-            (menus) => this.menus.set(menus),
-            'Die Menüs konnten nicht geladen werden. Bitte versuche es erneut.',
-        );
-        if (!this.destroyRef.destroyed) this.loading.set(false);
-    }
-
-    // Show editor
-    create(event: Event) {
-        if (this.busy() || this.menus() === null) return;
-
-        this.editorTrigger = event.currentTarget as HTMLElement;
-        this.error.set('');
-        this.message.set('');
-        // Triggers editor ui in menu-page.html
-        this.editor.set({ menu: null });
-    }
-
-    async edit(menu: MenuResponse, event: Event) {
-        if (this.busy() || menu.lifecycleStatus === 'ARCHIVED') return;
-
-        const trigger = event.currentTarget as HTMLElement;
-
-        // Fetch target menu from backend
-        await this.run(
-            this.api.get(menu.id),
-            (current) => {
-                this.replace(current);
-                if (current.lifecycleStatus === 'ARCHIVED') {
-                    this.error.set(
-                        'Dieses Menü wurde inzwischen archiviert und kann nicht mehr bearbeitet werden.',
-                    );
-                    return;
-                }
-                this.editorTrigger = trigger;
-                this.editor.set({ menu: current });
-            },
-            'Das Menü konnte nicht zum Bearbeiten geladen werden.',
-        );
-    }
-
-    // Hide editor again
-    cancelEditor() {
-        if (this.busy()) return;
-
-        this.editor.set(null);
-        this.error.set('');
-
-        afterNextRender(
-            () => {
-                if (this.editorTrigger?.isConnected) this.editorTrigger.focus();
-                else this.heading().nativeElement.focus();
-            },
-            { injector: this.injector },
-        );
-    }
-
-    // Send created / updated menu to backend
-    async save(request: MenuRequest) {
-        const current = this.editor();
-
-        if (!current || this.busy()) return;
-
-        const source = current.menu
-            ? this.api.update(current.menu.id, request)
-            : this.api.create(request);
-
-        // Send backend request
-        await this.run(
-            source,
-            (menu) => {
-                this.replace(menu);
-
-                this.editor.set(null);
-                this.message.set(`Das Menü „${menu.name}“ wurde gespeichert.`);
-                this.heading().nativeElement.focus();
-            },
-            'Das Menü konnte nicht gespeichert werden. Deine Eingaben bleiben erhalten.',
-        );
-    }
-
-    // Show delete dialog for confirmation
-    requestDelete(menu: MenuResponse) {
-        if (this.busy() || menu.lifecycleStatus === 'ARCHIVED') return;
-
-        this.deleteError.set('');
-        this.pendingDelete.set(menu);
-        this.deleteDialog().nativeElement.showModal();
-    }
-
-    // Hide delete dialog
-    cancelDelete(event?: Event) {
-        // Escape must not dismiss the dialog while DELETE is in flight.
-        if (this.busy()) {
-            event?.preventDefault();
+    protected toggleCategoryList(menuId: string, event: Event) {
+        if (!(event.currentTarget as HTMLDetailsElement).open) {
+            this.expandedCategoryLists.delete(menuId);
             return;
         }
 
-        this.deleteDialog().nativeElement.close();
-        this.pendingDelete.set(null);
-        this.deleteError.set('');
+        this.expandedCategoryLists.add(menuId);
+        // The open editor already has the current list, including any saved changes.
+        // Only load the assignments if it's not already opened in the editor
+        if (this.assignmentEditor()?.id !== menuId)
+            void this.loadAssignments(menuId);
     }
 
-    // Send delete request to backend
-    async confirmDelete() {
-        const menu = this.pendingDelete();
-        if (!menu || this.busy()) return;
+    protected async loadAssignments(menuId: string) {
+        const previous = this.assignmentLists()[menuId] ?? emptyAssignmentList;
 
-        await this.run(
-            this.api.delete(menu.id),
+        // Don't load if loading is already in progress
+        if (previous.loading || (this.assignmentEditor()?.id === menuId && this.assignmentBusy()))
+            return;
+
+        // Update record state of the current target menu
+        this.setAssignmentList(menuId, { ...previous, loading: true, error: '' });
+
+        try {
+            const entries = await this.request(this.api.listCategories(menuId));
+
+            // Load actual backend values into model state
+            if (!this.destroyRef.destroyed)
+                this.setAssignmentList(menuId, { entries, loading: false, error: '' });
+        } catch (error: unknown) {
+            if (!this.destroyRef.destroyed) {
+                this.setAssignmentList(menuId, {
+                    ...previous,
+                    loading: false,
+                    error: menuCategoryErrorMessage(
+                        error,
+                        'Die Zuordnungen konnten nicht geladen werden.',
+                    ),
+                });
+            }
+        }
+    }
+
+    // Opens editor and triggers reload of assignments & available categories
+    protected openAssignmentEditor(menu: MenuResponse, event: Event) {
+        if (this.busy() || this.editor() || this.assignmentEditor() || !this.canEdit(menu))
+            return;
+
+        this.assignmentEditorTrigger = event.currentTarget as HTMLElement;
+        this.assignmentError.set('');
+        this.message.set('');
+        this.assignmentEditor.set(menu);
+
+        this.reloadAssignmentEditor();
+    }
+
+    protected closeAssignmentEditor() {
+        if (this.assignmentBusy() || this.pendingAssignmentRemoval())
+            return;
+
+        this.assignmentEditor.set(null);
+
+        afterNextRender(
             () => {
-                this.replace({ ...menu, lifecycleStatus: 'ARCHIVED' });
-
-                if (this.editor()?.menu?.id === menu.id) this.editor.set(null);
-                this.deleteDialog().nativeElement.close();
-                this.pendingDelete.set(null);
-                this.message.set(
-                    `Das Menü „${menu.name}“ wurde gelöscht und als archiviert gekennzeichnet.`,
-                );
-                this.heading().nativeElement.focus();
+                if (this.assignmentEditorTrigger?.isConnected)
+                    this.assignmentEditorTrigger.focus();
             },
-            'Das Menü konnte nicht gelöscht werden. Bitte versuche es erneut.',
-            this.deleteError,
+            { injector: this.viewInjector },
         );
     }
 
-    // Keep frontend menu state in sync with backend
-    private replace(menu: MenuResponse) {
-        this.menus.update((menus) => [
-            ...(menus ?? []).filter((item) => item.id !== menu.id),
-            menu,
-        ]);
+    // Fetch already assigned categories of the menu as well as available ones
+    protected reloadAssignmentEditor() {
+        const menu = this.assignmentEditor();
+
+        if (!menu || this.assignmentBusy())
+            return;
+
+        this.assignmentError.set('');
+        void this.loadAssignments(menu.id);
+        void this.loadCatalog();
     }
 
-    // Abstracts common request handling
-    private async run<T>(
-        request: Observable<T>,
-        apply: (value: T) => void,
-        fallback: string,
-        target: WritableSignal<string> = this.error,
-    ) {
-        if (this.busy()) return;
+    // Fetch available categories for the menu
+    private async loadCatalog() {
+        if (this.catalogLoading())
+            return;
 
-        this.busy.set(true);
-        target.set('');
+        this.catalogLoading.set(true);
+        this.catalogError.set('');
+
+        try {
+            // Load and update category model state
+            const categories = await this.request(this.categoryApi.list());
+
+            if (!this.destroyRef.destroyed)
+                this.categoryCatalog.set(categories);
+        } catch (error: unknown) {
+            if (!this.destroyRef.destroyed) {
+                this.catalogError.set(
+                    menuCategoryErrorMessage(
+                        error,
+                        'Die verfügbaren Kategorien konnten nicht geladen werden.',
+                    ),
+                );
+            }
+        } finally {
+            if (!this.destroyRef.destroyed)
+                this.catalogLoading.set(false);
+        }
+    }
+
+    // Category Editor Output
+
+    protected addAssignments(requests: MenuCategoryRequest[]) {
+        const menu = this.assignmentEditor();
+
+        if (!menu)
+            return;
+
+        // Wraps api call and sets page signals
+        void this.saveAssignmentChange(
+            menu.id,
+            this.api.addCategories(menu.id, requests),
+            'Kategorien wurden zugeordnet.',
+            () => {
+                this.categoryEditor()?.resetAddForm();
+                this.focusAssignmentHeading();
+            },
+        );
+    }
+
+    protected updateAssignment(change: {
+        assignmentId: string;
+        request: MenuCategoryUpdateRequest;
+    }) {
+        const menu = this.assignmentEditor();
+
+        if (!menu)
+            return;
+
+        void this.saveAssignmentChange(
+            menu.id,
+            this.api.updateCategory(menu.id, change.assignmentId, change.request),
+            'Die Zuordnung wurde gespeichert.',
+            () => this.categoryEditor()?.resetEditForm(),
+        );
+    }
+
+    protected requestAssignmentRemoval(assignment: MenuCategoryResponse) {
+        if (this.assignmentBusy() || !this.assignmentEditor())
+            return;
+
+        this.removalError.set('');
+        this.pendingAssignmentRemoval.set(assignment);
+    }
+
+    // Assignment Deletion Dialog
+
+    protected cancelAssignmentRemoval() {
+        if (this.assignmentBusy())
+            return;
+
+        this.pendingAssignmentRemoval.set(null);
+    }
+
+    protected confirmAssignmentRemoval() {
+        const menu = this.assignmentEditor();
+        const assignment = this.pendingAssignmentRemoval();
+
+        if (!menu || !assignment)
+            return;
+
+        void this.saveAssignmentChange(
+            menu.id,
+            this.api.removeCategory(menu.id, assignment.id),
+            'Die Zuordnung wurde entfernt.',
+            () => {
+                this.pendingAssignmentRemoval.set(null);
+                this.focusAssignmentHeading();
+            },
+            this.removalError,
+        );
+    }
+
+    // Wrapper for api call, signal setting & error handling
+    private async saveAssignmentChange(
+        menuId: string,
+        request: Observable<unknown>,
+        message: string,
+        onSaved: () => void,
+        errorTarget = this.assignmentError,
+    ) {
+        if (this.assignmentBusy() || this.assignmentLoading() || this.assignmentLoadError())
+            return;
+
+        this.assignmentBusy.set(true);
+        errorTarget.set('');
         this.message.set('');
 
         try {
-            // Take first value from http request
-            const result = await firstValueFrom(request.pipe(takeUntilDestroyed(this.destroyRef)));
-            if (!this.destroyRef.destroyed) apply(result);
+            await this.request(request);
         } catch (error: unknown) {
-            if (!this.destroyRef.destroyed) target.set(menuErrorMessage(error, fallback));
+            if (!this.destroyRef.destroyed) {
+                errorTarget.set(
+                    menuCategoryErrorMessage(
+                        error,
+                        'Die Änderung konnte nicht gespeichert werden.',
+                    ),
+                );
+            }
+            return;
         } finally {
-            if (!this.destroyRef.destroyed) this.busy.set(false);
+            if (!this.destroyRef.destroyed)
+                this.assignmentBusy.set(false);
         }
+
+        if (this.destroyRef.destroyed)
+            return;
+
+        onSaved();
+        this.message.set(message);
+
+        // The write has committed. A failed refresh belongs to the list's load error.
+        // Updates assignments record of the current menu, which is a signal
+        // UI elements are linked to the signal, therefore ui will be updated automatically
+        await this.loadAssignments(menuId);
+    }
+
+    private focusAssignmentHeading() {
+        afterNextRender(() => this.categoryEditor()?.focusHeading(), {
+            injector: this.viewInjector,
+        });
+    }
+
+    private setAssignmentList(menuId: string, state: AssignmentList) {
+        this.assignmentLists.update((lists) => ({ ...lists, [menuId]: state }));
+    }
+
+    // Small helper to handle page destruction
+    private request<T>(request: Observable<T>): Promise<T> {
+        return firstValueFrom(request.pipe(takeUntilDestroyed(this.destroyRef)));
+    }
+
+    protected override canEdit(menu: MenuResponse): boolean {
+        return menu.lifecycleStatus !== 'ARCHIVED';
+    }
+
+    protected override applyDeletion(menu: MenuResponse): void {
+        // DELETE archives rather than removes the menu.
+        this.replace({ ...menu, lifecycleStatus: 'ARCHIVED' });
+    }
+
+    protected override saveSuccessMessage(menu: MenuResponse): string {
+        return `Das Menü „${menu.name}“ wurde gespeichert.`;
+    }
+
+    protected override deleteSuccessMessage(menu: MenuResponse): string {
+        return `Das Menü „${menu.name}“ wurde gelöscht und als archiviert gekennzeichnet.`;
+    }
+
+    protected override focusHeading(): void {
+        this.heading().nativeElement.focus();
     }
 }

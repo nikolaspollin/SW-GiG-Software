@@ -4,17 +4,26 @@
             <p class="eyebrow">Verwaltung / Speisekarten</p>
             <h1 tabindex="-1" #heading>Menüs verwalten</h1>
             <p class="muted intro">
-                Organisiere deine Menüs und lege fest, an welchen Tagen und zu welchen Zeiten sie angeboten
-                werden.
+                Organisiere deine Menüs und lege fest, an welchen Tagen und zu welchen Zeiten sie
+                angeboten werden.
             </p>
         </div>
         <div class="actions">
-            <button type="button" (click)="reload()" [disabled]="busy()">Aktualisieren</button>
+            <!-- Don't allow changes while page is working or assignment editor is opened -->
+            <button
+                type="button"
+                (click)="refreshOverview()"
+                [disabled]="busy() || !!assignmentEditor()"
+            >
+                Aktualisieren
+            </button>
             <button
                 type="button"
                 class="primary"
                 (click)="create($event)"
-                [disabled]="busy() || menus() === null || editor()?.menu === null"
+                [disabled]="
+                    busy() || !!assignmentEditor() || items() === null || editor()?.entity === null
+                "
             >
                 Neues Menü
             </button>
@@ -28,31 +37,40 @@
         <p class="error feedback" role="alert">{{ error() }}</p>
     }
 
-    <div class="workspace" [class.with-editor]="!!editor()">
+    <div class="workspace" [class.with-editor]="!!editor() || !!assignmentEditor()">
         <section class="menu-list" aria-labelledby="list-title" [attr.aria-busy]="busy()">
             <div class="list-heading">
                 <h2 id="list-title">Bestehende Menüs</h2>
-                @if (menus(); as current) {
+                @if (items(); as current) {
                     <span class="count" [attr.aria-label]="current.length + ' Menüs insgesamt'">{{
-                            current.length
-                        }}</span>
+                        current.length
+                    }}</span>
                 }
             </div>
-            @if (menus() !== null) {
+            @if (items() !== null) {
                 @for (menu of menuList(); track menu.id) {
-                    <article class="menu-card" [class.archived]="menu.lifecycleStatus === 'ARCHIVED'">
+                    <article
+                        class="menu-card"
+                        [class.archived]="menu.lifecycleStatus === 'ARCHIVED'"
+                    >
                         <div class="card-heading">
                             <h3>{{ menu.name }}</h3>
                             <span
                                 class="badge"
                                 [class.active]="menu.lifecycleStatus === 'ACTIVE'"
                                 [class.archived]="menu.lifecycleStatus === 'ARCHIVED'"
-                            >{{ statusLabels[menu.lifecycleStatus] }}</span
+                                >{{ statusLabels[menu.lifecycleStatus] }}</span
                             >
                         </div>
                         <dl>
                             <div>
-                                <dt>{{ menu.servingDays.regularDays ? 'Wöchentlich' : 'An bestimmten Tagen' }}</dt>
+                                <dt>
+                                    {{
+                                        menu.servingDays.regularDays
+                                            ? 'Wöchentlich'
+                                            : 'An bestimmten Tagen'
+                                    }}
+                                </dt>
                                 <dd>{{ formatServingDays(menu.servingDays) }}</dd>
                             </div>
                             <div>
@@ -66,6 +84,36 @@
                                 </dd>
                             </div>
                         </dl>
+                        <details
+                            class="category-preview"
+                            (toggle)="toggleCategoryList(menu.id, $event)"
+                        >
+                            <summary>Kategorien</summary>
+                            @if (assignmentLists()[menu.id]; as list) {
+                                @if (list.loading) {
+                                    <p class="muted" role="status">Kategorien werden geladen …</p>
+                                } @else if (list.error) {
+                                    <p class="error" role="alert">{{ list.error }}</p>
+                                    <button
+                                        type="button"
+                                        (click)="loadAssignments(menu.id)"
+                                        [disabled]="
+                                            assignmentBusy() && assignmentEditor()?.id === menu.id
+                                        "
+                                    >
+                                        Erneut laden
+                                    </button>
+                                } @else if (list.entries.length) {
+                                    <ul>
+                                        @for (assignment of list.entries; track assignment.id) {
+                                            <li>{{ assignment.category.displayName }}</li>
+                                        }
+                                    </ul>
+                                } @else {
+                                    <p class="muted">Keine Kategorien zugeordnet.</p>
+                                }
+                            }
+                        </details>
                         @if (menu.lifecycleStatus === 'ARCHIVED') {
                             <p class="muted archived-note">
                                 Archivierte Menüs können nicht mehr bearbeitet werden.
@@ -75,16 +123,26 @@
                                 <button
                                     type="button"
                                     (click)="edit(menu, $event)"
-                                    [disabled]="busy()"
+                                    [disabled]="busy() || !!assignmentEditor()"
                                     [attr.aria-label]="'Menü ' + menu.name + ' bearbeiten'"
                                 >
                                     Bearbeiten
                                 </button>
                                 <button
                                     type="button"
+                                    (click)="openAssignmentEditor(menu, $event)"
+                                    [disabled]="busy() || !!editor() || !!assignmentEditor()"
+                                    [attr.aria-label]="
+                                        'Zuordnungen verwalten für Menü ' + menu.name
+                                    "
+                                >
+                                    Zuordnungen verwalten
+                                </button>
+                                <button
+                                    type="button"
                                     class="danger"
                                     (click)="requestDelete(menu)"
-                                    [disabled]="busy()"
+                                    [disabled]="busy() || !!assignmentEditor()"
                                     [attr.aria-label]="'Menü ' + menu.name + ' löschen'"
                                 >
                                     Löschen
@@ -100,14 +158,30 @@
                 }
             } @else if (!loading()) {
                 <p class="muted">
-                    Die Übersicht konnte nicht geladen werden. Versuche es mit „Aktualisieren“ erneut.
+                    Die Übersicht konnte nicht geladen werden. Versuche es mit „Aktualisieren“
+                    erneut.
                 </p>
             }
         </section>
 
-        @if (editor(); as current) {
+        @if (assignmentEditor(); as menu) {
+            <app-menu-category-editor
+                [menu]="menu"
+                [assignments]="assignmentEntries()"
+                [categories]="categoryCatalog()"
+                [loading]="assignmentLoading()"
+                [loadError]="assignmentLoadError()"
+                [busy]="assignmentBusy()"
+                [serverError]="assignmentError()"
+                (added)="addAssignments($event)"
+                (updated)="updateAssignment($event)"
+                (removeRequested)="requestAssignmentRemoval($event)"
+                (retryRequested)="reloadAssignmentEditor()"
+                (closed)="closeAssignmentEditor()"
+            />
+        } @else if (editor(); as current) {
             <app-menu-editor
-                [initial]="current.menu"
+                [initial]="current.entity"
                 [busy]="busy()"
                 [serverError]="error()"
                 (saved)="save($event)"
@@ -117,25 +191,35 @@
     </div>
 </main>
 
-<dialog
-    #deleteDialog
-    aria-labelledby="delete-title"
-    aria-describedby="delete-description"
-    (cancel)="cancelDelete($event)"
->
-    <h2 id="delete-title">Menü löschen?</h2>
-    <p id="delete-description">
-        Das Menü „{{ pendingDelete()?.name }}“ wird archiviert. Es bleibt in der Übersicht sichtbar und
-        kann anschließend nicht mehr bearbeitet oder aktiviert werden.
-    </p>
-    @if (deleteError()) {
-        <p class="error" role="alert">{{ deleteError() }}</p>
-    }
-    <p role="status">{{ busy() ? 'Menü wird gelöscht …' : '' }}</p>
-    <div class="actions">
-        <button type="button" autofocus (click)="cancelDelete()" [disabled]="busy()">Abbrechen</button>
-        <button type="button" class="danger" (click)="confirmDelete()" [disabled]="busy()">
-            Menü löschen
-        </button>
-    </div>
-</dialog>
+<app-delete-dialog
+    [open]="pendingDelete() !== null"
+    title="Menü löschen?"
+    [description]="
+        'Das Menü „' +
+        pendingDelete()?.name +
+        '“ wird archiviert. ' +
+        'Es bleibt in der Übersicht sichtbar und kann anschließend nicht mehr bearbeitet oder aktiviert werden.'
+    "
+    confirmLabel="Menü löschen"
+    busyLabel="Menü wird gelöscht …"
+    [busy]="busy()"
+    [error]="deleteError()"
+    (confirmed)="confirmDelete()"
+    (cancelled)="cancelDelete()"
+/>
+
+<app-delete-dialog
+    [open]="pendingAssignmentRemoval() !== null"
+    title="Zuordnung entfernen?"
+    [description]="
+        'Die Kategorie „' +
+        pendingAssignmentRemoval()?.category.displayName +
+        '“ wird aus diesem Menü entfernt. Die Kategorie selbst bleibt erhalten.'
+    "
+    confirmLabel="Zuordnung entfernen"
+    busyLabel="Zuordnung wird entfernt …"
+    [busy]="assignmentBusy()"
+    [error]="removalError()"
+    (confirmed)="confirmAssignmentRemoval()"
+    (cancelled)="cancelAssignmentRemoval()"
+/>

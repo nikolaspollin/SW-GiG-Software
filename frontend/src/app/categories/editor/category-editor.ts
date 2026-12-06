@@ -1,0 +1,85 @@
+import {
+    afterRenderEffect,
+    Component,
+    ElementRef,
+    input,
+    linkedSignal,
+    output,
+    viewChild,
+} from '@angular/core';
+import { form, FormField, maxLength, required, validate } from '@angular/forms/signals';
+import { CategoryRequest, CategoryResponse } from '../api/category-models';
+
+// Form values match the category request
+// Menu schedules and assignments are independent features.
+@Component({
+    selector: 'app-category-editor',
+    imports: [FormField],
+    templateUrl: './category-editor.html',
+    styleUrl: '../../shared/styles/management-editor.css',
+})
+
+export class CategoryEditor {
+    readonly initial = input<CategoryResponse | null>(null);
+    readonly busy = input(false);
+    readonly serverError = input('');
+    readonly saved = output<CategoryRequest>();
+    readonly cancelled = output<void>();
+    private readonly heading = viewChild.required<ElementRef<HTMLElement>>('heading');
+    readonly attempted = linkedSignal({ source: this.initial, computation: () => false });
+
+    // Reinitialize when a different category is selected
+    readonly values = linkedSignal<CategoryRequest>(() => {
+        const category = this.initial();
+
+        return {
+            displayName: category?.displayName ?? '',
+            internalName: category?.internalName ?? '',
+            lifecycleStatus: category?.lifecycleStatus === 'ACTIVE' ? 'ACTIVE' : 'DRAFT',
+        };
+    });
+
+    // Form state & validation
+    readonly fields = form(this.values, (path) => {
+        required(path.displayName);
+        maxLength(path.displayName, 255);
+        validate(path.displayName, ({ value }) => (value().trim() ? null : { kind: 'blank' }));
+
+        required(path.internalName);
+        maxLength(path.internalName, 255);
+        validate(path.internalName, ({ value }) => (value().trim() ? null : { kind: 'blank' }));
+
+        validate(path.lifecycleStatus, ({ value }) =>
+            ['DRAFT', 'ACTIVE'].includes(value()) ? null : { kind: 'status' },
+        );
+    });
+
+    constructor() {
+        afterRenderEffect(() => {
+            this.initial();
+            this.heading().nativeElement.focus();
+        });
+    }
+
+    // Emit a request only
+    // Parent page handles HTTP calls and duplicate-name handling.
+    submit(event: Event) {
+        event.preventDefault();
+        this.attempted.set(true);
+
+        if (
+            this.busy() ||
+            this.initial()?.lifecycleStatus === 'ARCHIVED' ||
+            this.fields().invalid()
+        )
+            return;
+
+        const values = this.values();
+        // Output to parent page
+        this.saved.emit({
+            displayName: values.displayName.trim(),
+            internalName: values.internalName.trim(),
+            lifecycleStatus: values.lifecycleStatus,
+        });
+    }
+}

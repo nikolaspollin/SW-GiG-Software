@@ -26,7 +26,7 @@ import static org.mockito.Mockito.when;
 
 class MenuServiceTests {
     private final MenuRepository repository = mock(MenuRepository.class);
-    private final MenuService service = new MenuService(repository);
+    private final MenuService service = new MenuService(repository, mock(MenuCategoryService.class));
 
     // Compare windows with the same start day, including midnight crossings and 24-hour windows
     @ParameterizedTest
@@ -76,7 +76,7 @@ class MenuServiceTests {
         var days = new RegularServingDays(Set.of(DayOfWeek.MONDAY));
         var request = new MenuRequest("Mittagskarte", LifecycleStatus.ACTIVE, days, window("12:00", "17:00"));
 
-        when(repository.findPossibleWeekdayOverlapMenus(Set.of(DayOfWeek.SUNDAY, DayOfWeek.MONDAY)))
+        when(repository.findPossibleWeekdayOverlapMenus(Set.of(DayOfWeek.SUNDAY, DayOfWeek.MONDAY), null))
                 .thenReturn(List.of(menu(window("16:00", "22:00"))));
 
         assertThatExceptionOfType(ServingWindowOverlapException.class).isThrownBy(() -> service.createMenu(request))
@@ -138,10 +138,10 @@ class MenuServiceTests {
         var candidate = new Menu("Dienstagskarte", LifecycleStatus.DRAFT,
                 new RegularServingDays(Set.of(DayOfWeek.TUESDAY)), window("08:00", "10:00"));
 
-        when(repository.findPossibleWeekdayOverlapMenus(expectedDays)).thenReturn(List.of(candidate));
+        when(repository.findPossibleWeekdayOverlapMenus(expectedDays, null)).thenReturn(List.of(candidate));
 
         assertThatExceptionOfType(ServingWindowOverlapException.class).isThrownBy(() -> service.createMenu(request));
-        verify(repository).findPossibleWeekdayOverlapMenus(expectedDays);
+        verify(repository).findPossibleWeekdayOverlapMenus(expectedDays, null);
     }
 
     // Compare actual dates across midnight, year changes and leap days
@@ -196,11 +196,11 @@ class MenuServiceTests {
         var candidate = new Menu("Bestehendes Menü", LifecycleStatus.DRAFT,
                 new FixedDateServingDays(Set.of(date.plusDays(2))), window("01:00", "03:00"));
 
-        when(repository.findPossibleFixedDateOverlapMenus(expectedDates)).thenReturn(List.of(candidate));
+        when(repository.findPossibleFixedDateOverlapMenus(expectedDates, null)).thenReturn(List.of(candidate));
 
         assertThatExceptionOfType(ServingWindowOverlapException.class).isThrownBy(() -> service.createMenu(request))
                 .withMessage("Menu serving time window overlaps an existing menu");
-        verify(repository).findPossibleFixedDateOverlapMenus(expectedDates);
+        verify(repository).findPossibleFixedDateOverlapMenus(expectedDates, null);
         // Searching neighbouring dates must not change the request
         assertThat(days.getFixedDates()).containsExactlyInAnyOrder(date, date.plusDays(1));
     }
