@@ -60,7 +60,7 @@ export function isValidTime(value: string): boolean {
     return /^([01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d{1,9})?)?$/.test(value);
 }
 
-function timeInSeconds(value: string): number {
+export function timeInSeconds(value: string): number {
     const [hours, minutes, seconds = '0'] = value.split(':');
     return Number(hours) * 3600 + Number(minutes) * 60 + Number(seconds);
 }
