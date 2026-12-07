@@ -1,0 +1,24 @@
+.check {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: 44px;
+}
+
+.form-actions {
+    margin-top: 0.75rem;
+}
+
+.rule-list {
+    padding: 0;
+    list-style: none;
+}
+
+.rule-list li + li {
+    margin-top: 0.75rem;
+}
+
+.rule-list p {
+    margin-bottom: 0.4rem;
+    overflow-wrap: anywhere;
+}

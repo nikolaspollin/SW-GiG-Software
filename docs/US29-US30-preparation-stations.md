@@ -23,7 +23,7 @@ classDiagram
     }
 ```
 
-Zuordnungen verwenden die UUID eines Produkts oder einer Kategorie. Eine aktive Produktregel hat Vorrang vor einer aktiven Kategorieregel. Pro Produkt oder Kategorie gibt es höchstens eine Regel. Die Stations-ID bleibt beim Deaktivieren erhalten.
+Kategorien werden aus dem Katalog ausgewählt. Eine aktive Produktregel hat Vorrang vor einer aktiven Kategorieregel. Pro Produkt oder Kategorie gibt es höchstens eine Regel. Archivierte Kategorien bleiben in bestehenden Zuordnungen sichtbar, fallen aber aus der Bestellzuordnung. Die Stations-ID bleibt beim Deaktivieren erhalten.
 
 ## REST-API
 
@@ -33,6 +33,6 @@ Zuordnungen verwenden die UUID eines Produkts oder einer Kategorie. Eine aktive 
 
 ## Anschluss an die übrigen Funktionen
 
-- F06 liefert die Katalogdaten. Bis der Katalog in der Verwaltung angebunden ist, verwendet das Formular die Produkt- und Kategorie-UUIDs.
+- F06 liefert die Produktdaten. Bis zur Anbindung des Produktkatalogs verwendet das Formular die Produkt-UUID.
 - F10 ruft für jede Position `PreparationStationService.resolveForOrder(productId, categoryId)` mit den IDs aus dem Katalog innerhalb der Bestelltransaktion auf. Bei einer fehlenden Zuordnung oder geschlossenen Station muss die Bestellabgabe mit der Fehlermeldung abbrechen.
 - T01 übernimmt die Autorisierung der Verwaltungsrouten und die stationsbezogene Zuordnung des Personals. Die Auftragsauslastung und die protokollierte Umbuchung brauchen die Tickets aus F13 und F14.

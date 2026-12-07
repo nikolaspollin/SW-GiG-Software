@@ -1,24 +1,42 @@
 <main>
     <header class="page-header">
-        <h1>Stationen verwalten</h1>
-        <button
-            #newStationButton
-            type="button"
-            class="primary"
-            (click)="newStation($event)"
-            [disabled]="busy()"
-        >
-            Neue Station
-        </button>
+        <div><h1>Stationen verwalten</h1></div>
+        <div class="actions">
+            <button type="button" (click)="refresh()" [disabled]="busy()">Aktualisieren</button>
+            <button
+                #newStationButton
+                type="button"
+                class="primary"
+                (click)="newStation($event)"
+                [disabled]="busy()"
+            >
+                Neue Station
+            </button>
+        </div>
     </header>
 
-    <p role="status" class="feedback">{{ busy() ? 'Bitte warten …' : message() }}</p>
-    @if (error()) {
+    <p role="status" class="status-message">{{ busy() ? 'Bitte warten …' : message() }}</p>
+    @if (error() && !editor()) {
         <p role="alert" class="error feedback">{{ error() }}</p>
     }
 
-    <div class="workspace" [class.with-editor]="editor()">
-        <section aria-label="Stationsübersicht">
+    <div class="workspace" [class.with-editor]="!!editor()">
+        <section
+            class="station-list"
+            aria-labelledby="station-list-title"
+            [attr.aria-busy]="busy()"
+        >
+            <div class="list-heading">
+                <h2 id="station-list-title">Bestehende Stationen</h2>
+                @if (results(); as result) {
+                    <span
+                        class="count"
+                        [attr.aria-label]="result.page.totalElements + ' Stationen gefunden'"
+                    >
+                        {{ result.page.totalElements }}
+                    </span>
+                }
+            </div>
             <form class="filters" (submit)="search($event)">
                 <label>Name <input type="search" [formField]="filterForm.name" /></label>
                 <label>
@@ -49,33 +67,45 @@
 
             @if (results(); as result) {
                 @for (station of result.content; track station.id) {
-                    <article class="card">
-                        <h2>{{ station.name }}</h2>
-                        <p class="muted">
-                            {{ stationTypes[station.type] }} ·
-                            {{
-                                station.active
-                                    ? station.acceptingOrders
+                    <article class="station-card" [class.archived]="!station.active">
+                        <div class="card-heading">
+                            <h3>{{ station.name }}</h3>
+                            <span
+                                class="badge"
+                                [class.active]="station.acceptingOrders"
+                                [class.archived]="!station.active"
+                            >
+                                {{
+                                    station.acceptingOrders
                                         ? 'Offen'
-                                        : 'Geschlossen'
-                                    : 'Inaktiv'
-                            }}
-                        </p>
-                        <p>Kapazität {{ station.capacity }}</p>
-                        <button
-                            type="button"
-                            (click)="editStation(station.id, $event)"
-                            [disabled]="busy()"
-                            [attr.aria-label]="'Station ' + station.name + ' bearbeiten'"
-                        >
-                            Bearbeiten
-                        </button>
+                                        : station.active
+                                          ? 'Geschlossen'
+                                          : 'Inaktiv'
+                                }}
+                            </span>
+                        </div>
+                        <dl>
+                            <dt>Stationsart</dt>
+                            <dd>{{ stationTypes[station.type] }}</dd>
+                            <dt>Kapazität</dt>
+                            <dd>{{ station.capacity }}</dd>
+                        </dl>
+                        <div class="actions">
+                            <button
+                                type="button"
+                                (click)="editStation(station.id, $event)"
+                                [disabled]="busy()"
+                                [attr.aria-label]="'Station ' + station.name + ' bearbeiten'"
+                            >
+                                Bearbeiten
+                            </button>
+                        </div>
                     </article>
                 } @empty {
-                    <p class="muted">Keine Stationen gefunden.</p>
+                    <div class="empty-state"><p class="muted">Keine Stationen gefunden.</p></div>
                 }
                 @if (result.page.totalPages > 1) {
-                    <nav class="actions" aria-label="Seiten der Stationsliste">
+                    <nav class="actions pagination" aria-label="Seiten der Stationsliste">
                         <button
                             type="button"
                             (click)="load(result.page.number - 1)"
@@ -100,139 +130,18 @@
         </section>
 
         @if (editor(); as current) {
-            <section class="card editor" aria-labelledby="editor-heading">
-                <h2 id="editor-heading" #editorHeading tabindex="-1">
-                    {{ current.id ? 'Station bearbeiten' : 'Station anlegen' }}
-                </h2>
-                <form aria-label="Stationsdaten" (submit)="saveStation($event)">
-                    <fieldset [disabled]="busy()">
-                        <label>Name der Station <input [formField]="stationForm.name" /></label>
-                        <label>
-                            Stationsart
-                            <select [formField]="stationForm.type">
-                                <option value="KITCHEN">Küche</option>
-                                <option value="BAR">Schänke</option>
-                            </select>
-                        </label>
-                        <label>
-                            Kapazität (gleichzeitige Aufträge)
-                            <input type="number" step="1" [formField]="stationForm.capacity" />
-                        </label>
-                        <label class="check"
-                            ><input type="checkbox" [formField]="stationForm.active" /> Station
-                            aktiv</label
-                        >
-                        @if (stationValues().active) {
-                            <label class="check">
-                                <input type="checkbox" [formField]="stationForm.acceptingOrders" />
-                                Neue Bestellungen annehmen
-                            </label>
-                        }
-                        <div class="actions">
-                            <button
-                                type="submit"
-                                class="primary"
-                                [disabled]="stationForm().invalid()"
-                            >
-                                Station speichern
-                            </button>
-                            <button type="button" (click)="closeEditor()">Schließen</button>
-                        </div>
-                    </fieldset>
-                </form>
-
-                @if (current.id) {
-                    <section class="rules" aria-labelledby="routing-heading">
-                        <h3 id="routing-heading">Zuordnungen</h3>
-                        <ul>
-                            @for (rule of current.routingRules; track rule.id) {
-                                <li>
-                                    <p>
-                                        {{ targets[rule.targetType] }}
-                                        <code>{{ rule.targetId }}</code>
-                                        @if (!rule.active) {
-                                            <span class="muted"> · Inaktiv</span>
-                                        }
-                                    </p>
-                                    <div class="actions">
-                                        <button
-                                            type="button"
-                                            [disabled]="busy()"
-                                            (click)="editRule(rule)"
-                                            [attr.aria-label]="
-                                                'Zuordnung ' + rule.targetId + ' bearbeiten'
-                                            "
-                                        >
-                                            Bearbeiten
-                                        </button>
-                                        <button
-                                            type="button"
-                                            [disabled]="busy()"
-                                            (click)="removeRule(rule.id)"
-                                            [attr.aria-label]="
-                                                'Zuordnung ' + rule.targetId + ' entfernen'
-                                            "
-                                        >
-                                            Entfernen
-                                        </button>
-                                    </div>
-                                </li>
-                            } @empty {
-                                <li class="muted">Noch keine Zuordnungen.</li>
-                            }
-                        </ul>
-                        <form aria-label="Zuordnung" (submit)="saveRule($event)">
-                            <fieldset [disabled]="busy()">
-                                <legend>
-                                    {{
-                                        editingRule()
-                                            ? 'Zuordnung bearbeiten'
-                                            : 'Zuordnung hinzufügen'
-                                    }}
-                                </legend>
-                                <label>
-                                    Gilt für
-                                    <select [formField]="ruleForm.targetType">
-                                        <option value="PRODUCT">Produkt</option>
-                                        <option value="CATEGORY">Kategorie</option>
-                                    </select>
-                                </label>
-                                <label>
-                                    {{ targets[ruleValues().targetType] }}-ID (UUID)
-                                    <input
-                                        [formField]="ruleForm.targetId"
-                                        autocomplete="off"
-                                        spellcheck="false"
-                                    />
-                                </label>
-                                @if (
-                                    ruleForm.targetId().touched() && ruleForm.targetId().invalid()
-                                ) {
-                                    <p class="error">Gib eine gültige UUID ein.</p>
-                                }
-                                <label class="check"
-                                    ><input type="checkbox" [formField]="ruleForm.active" />
-                                    Zuordnung aktiv</label
-                                >
-                                <div class="actions">
-                                    <button
-                                        type="submit"
-                                        class="primary"
-                                        [disabled]="ruleForm().invalid()"
-                                    >
-                                        Zuordnung speichern
-                                    </button>
-                                    @if (editingRule()) {
-                                        <button type="button" (click)="resetRule()">
-                                            Abbrechen
-                                        </button>
-                                    }
-                                </div>
-                            </fieldset>
-                        </form>
-                    </section>
-                }
-            </section>
+            <app-preparation-station-editor
+                [initial]="current.station"
+                [rules]="current.routingRules"
+                [categories]="categories()"
+                [busy]="busy()"
+                [serverError]="error()"
+                (saved)="saveStation($event)"
+                (cancelled)="closeEditor()"
+                (ruleSaved)="saveRule($event)"
+                (ruleRemoved)="removeRule($event)"
+                (ruleEdited)="error.set('')"
+            />
         }
     </div>
 </main>

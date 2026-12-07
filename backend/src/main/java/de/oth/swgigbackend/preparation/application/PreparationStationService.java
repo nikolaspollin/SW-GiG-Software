@@ -1,5 +1,7 @@
 package de.oth.swgigbackend.preparation.application;
 
+import de.oth.swgigbackend.category.persistence.CategoryRepository;
+import de.oth.swgigbackend.menu.domain.LifecycleStatus;
 import de.oth.swgigbackend.preparation.api.PreparationStationRequest;
 import de.oth.swgigbackend.preparation.api.PreparationStationResponse;
 import de.oth.swgigbackend.preparation.api.RoutingRuleRequest;
@@ -7,6 +9,7 @@ import de.oth.swgigbackend.preparation.api.RoutingRuleResponse;
 import de.oth.swgigbackend.preparation.domain.PreparationStation;
 import de.oth.swgigbackend.preparation.domain.PreparationStation.Type;
 import de.oth.swgigbackend.preparation.domain.RoutingRule;
+import de.oth.swgigbackend.preparation.domain.RoutingRule.TargetType;
 import de.oth.swgigbackend.preparation.persistence.PreparationStationRepository;
 import de.oth.swgigbackend.preparation.persistence.RoutingRuleRepository;
 import org.springframework.data.domain.Page;
@@ -16,6 +19,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.util.List;
 import java.util.UUID;
 
 @Service
@@ -23,10 +27,13 @@ import java.util.UUID;
 public class PreparationStationService {
     private final PreparationStationRepository stations;
     private final RoutingRuleRepository rules;
+    private final CategoryRepository categories;
 
-    public PreparationStationService(PreparationStationRepository stations, RoutingRuleRepository rules) {
+    public PreparationStationService(PreparationStationRepository stations, RoutingRuleRepository rules,
+                                     CategoryRepository categories) {
         this.stations = stations;
         this.rules = rules;
+        this.categories = categories;
     }
 
     public Page<PreparationStationResponse> search(String name, Type type, Boolean active, UUID targetId,
@@ -63,15 +70,21 @@ public class PreparationStationService {
 
     @Transactional
     public RoutingRuleResponse createRule(RoutingRuleRequest request) {
-        var rule = new RoutingRule(requireStation(request.stationId()), request.targetType(),
-                request.targetId(), request.active());
+        var station = requireStation(request.stationId());
+        validateTarget(request);
+        var rule = new RoutingRule(station, request.targetType(), request.targetId(), request.active());
         return RoutingRuleResponse.from(rules.save(rule));
     }
 
     @Transactional
     public RoutingRuleResponse updateRule(UUID id, RoutingRuleRequest request) {
         var rule = requireRule(id);
-        rule.update(requireStation(request.stationId()), request.targetType(), request.targetId(), request.active());
+        var station = requireStation(request.stationId());
+        if (request.active() || request.targetType() != rule.getTargetType()
+                || !request.targetId().equals(rule.getTargetId())) {
+            validateTarget(request);
+        }
+        rule.update(station, request.targetType(), request.targetId(), request.active());
         return RoutingRuleResponse.from(rule);
     }
 
@@ -101,5 +114,17 @@ public class PreparationStationService {
     private RoutingRule requireRule(UUID id) {
         return rules.findById(id).orElseThrow(() ->
                 new ResponseStatusException(HttpStatus.NOT_FOUND, "Die Zuordnung wurde nicht gefunden."));
+    }
+
+    private void validateTarget(RoutingRuleRequest request) {
+        if (request.targetType() != TargetType.CATEGORY) return;
+
+        var category = categories.findAllByIdForUpdate(List.of(request.targetId())).stream().findFirst()
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
+                        "Die Kategorie wurde nicht gefunden."));
+        if (category.getLifecycleStatus() == LifecycleStatus.ARCHIVED) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Archivierte Kategorien können keiner Station zugeordnet werden.");
+        }
     }
 }

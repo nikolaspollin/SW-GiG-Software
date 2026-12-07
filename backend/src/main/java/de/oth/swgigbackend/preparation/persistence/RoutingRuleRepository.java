@@ -14,7 +14,8 @@ public interface RoutingRuleRepository extends JpaRepository<RoutingRule, UUID> 
             select r from RoutingRule r join fetch r.station
             where r.active = true and (
                 (r.targetType = PRODUCT and r.targetId = :productId) or
-                (r.targetType = CATEGORY and r.targetId = :categoryId))
+                (r.targetType = CATEGORY and r.targetId = :categoryId and exists (
+                    select 1 from Category c where c.id = r.targetId and c.lifecycleStatus <> ARCHIVED)))
             order by case when r.targetType = PRODUCT then 0 else 1 end
             """)
     List<RoutingRule> findMatchingRules(UUID productId, UUID categoryId);

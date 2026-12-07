@@ -79,7 +79,7 @@ class PreparationStationIntegrationTests {
         var kitchen = createStation("Küche", "KITCHEN");
         var bar = createStation("Schänke", "BAR");
         var product = UUID.randomUUID();
-        var category = UUID.randomUUID();
+        var category = createCategory();
         createRule(kitchen, "CATEGORY", category);
         var productRule = createRule(bar, "PRODUCT", product);
 
@@ -116,7 +116,7 @@ class PreparationStationIntegrationTests {
         var kitchen = createStation("Küche", "KITCHEN");
         var bar = createStation("Schänke", "BAR");
         var product = UUID.randomUUID();
-        var category = UUID.randomUUID();
+        var category = createCategory();
         var rule = createRule(kitchen, "PRODUCT", product);
         createRule(kitchen, "CATEGORY", category);
 
@@ -143,6 +143,32 @@ class PreparationStationIntegrationTests {
     }
 
     @Test
+    void categoryRulesRequireACatalogCategoryAndPreserveArchivedAssignments() throws Exception {
+        var kitchen = createStation("Küche", "KITCHEN");
+        var category = createCategory();
+
+        mvc.perform(post(RULES).contentType(MediaType.APPLICATION_JSON)
+                        .content(ruleRequest(kitchen, "CATEGORY", UUID.randomUUID(), true)))
+                .andExpect(status().isNotFound());
+        var rule = createRule(kitchen, "CATEGORY", category);
+
+        mvc.perform(delete("/categories/" + category)).andExpect(status().isNoContent());
+        mvc.perform(put(RULES + "/" + rule).contentType(MediaType.APPLICATION_JSON)
+                        .content(ruleRequest(kitchen, "CATEGORY", category, true)))
+                .andExpect(status().isConflict());
+        mvc.perform(get(STATIONS + "/" + kitchen))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.routingRules[0].targetId").value(category.toString()));
+        assertThatThrownBy(() -> service.resolveForOrder(UUID.randomUUID(), category))
+                .isInstanceOfSatisfying(ResponseStatusException.class,
+                        error -> assertThat(error.getStatusCode()).isEqualTo(HttpStatus.CONFLICT));
+        mvc.perform(put(RULES + "/" + rule).contentType(MediaType.APPLICATION_JSON)
+                        .content(ruleRequest(kitchen, "CATEGORY", category, false)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.active").value(false));
+    }
+
+    @Test
     void rejectsInvalidInputAndUnknownStations() throws Exception {
         mvc.perform(get(STATIONS).param("page", "-1")).andExpect(status().isBadRequest());
         mvc.perform(get(STATIONS).param("size", "51")).andExpect(status().isBadRequest());
@@ -152,6 +178,15 @@ class PreparationStationIntegrationTests {
         mvc.perform(post(RULES).contentType(MediaType.APPLICATION_JSON)
                         .content(ruleRequest(UUID.randomUUID(), "PRODUCT", UUID.randomUUID(), true)))
                 .andExpect(status().isNotFound());
+    }
+
+    private UUID createCategory() throws Exception {
+        var result = mvc.perform(post("/categories").contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"displayName":"Speisen","internalName":"%s","lifecycleStatus":"ACTIVE"}
+                                """.formatted(UUID.randomUUID())))
+                .andExpect(status().isOk()).andReturn();
+        return UUID.fromString(JsonPath.read(result.getResponse().getContentAsString(), "$.id"));
     }
 
     private UUID createStation(String name, String type) throws Exception {

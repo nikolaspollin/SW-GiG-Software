@@ -1,8 +1,16 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
 
-test('manages a station and its rules against the real API', async ({ page }) => {
+test('manages a station and its rules against the real API', async ({ page, request }) => {
     const productId = 'c41e2713-3046-47a1-b0b0-1c25f776d04a';
+    const category = await request.post('/api/categories', {
+        data: {
+            displayName: 'Alkoholfreie Getränke',
+            internalName: 'station-drinks',
+            lifecycleStatus: 'ACTIVE',
+        },
+    });
+    expect(category.ok()).toBe(true);
     await page.goto('/');
     await page.getByRole('link', { name: 'Stationen' }).click();
     await page.getByRole('button', { name: 'Neue Station' }).click();
@@ -14,10 +22,18 @@ test('manages a station and its rules against the real API', async ({ page }) =>
 
     const card = page.getByRole('article').filter({ hasText: 'Schänke Gastraum' });
     await expect(card).toContainText('Offen');
-    await expect(card).toContainText('Kapazität 4');
+    await expect(card.getByText('4', { exact: true })).toBeVisible();
+
+    const saveRule = page.getByRole('button', { name: 'Zuordnung speichern' });
+    await page.getByLabel('Gilt für').selectOption('CATEGORY');
+    await page
+        .getByLabel('Kategorie', { exact: true })
+        .selectOption({ label: 'Alkoholfreie Getränke (station-drinks)' });
+    await saveRule.click();
+    const categoryRule = page.getByRole('listitem').filter({ hasText: 'Alkoholfreie Getränke' });
+    await expect(categoryRule).toBeVisible();
 
     const product = page.getByLabel('Produkt-ID (UUID)', { exact: true });
-    const saveRule = page.getByRole('button', { name: 'Zuordnung speichern' });
     await product.fill(productId);
     await saveRule.click();
     const rule = page.getByRole('listitem').filter({ hasText: productId });
@@ -32,6 +48,7 @@ test('manages a station and its rules against the real API', async ({ page }) =>
     await expect(card).toContainText('Geschlossen');
     await page.reload();
     await card.getByRole('button', { name: 'Station Schänke Gastraum bearbeiten' }).click();
+    await expect(categoryRule).toBeVisible();
     await expect(rule).toBeVisible();
     await rule.getByRole('button', { name: /bearbeiten/ }).click();
     await page.getByLabel('Zuordnung aktiv').uncheck();

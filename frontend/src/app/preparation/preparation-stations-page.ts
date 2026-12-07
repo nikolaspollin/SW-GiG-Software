@@ -9,59 +9,47 @@ import {
     viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import {
-    form,
-    FormField,
-    maxLength,
-    min,
-    pattern,
-    required,
-    validate,
-} from '@angular/forms/signals';
-import { firstValueFrom, Observable } from 'rxjs';
+import { form, FormField, maxLength, pattern } from '@angular/forms/signals';
+import { catchError, firstValueFrom, Observable, of } from 'rxjs';
+import { CategoryApi } from '../categories/api/category-api';
+import { CategoryResponse } from '../categories/api/category-models';
 import {
     PreparationApi,
     preparationErrorMessage,
     RoutingRule,
     RuleFields,
+    Station,
     StationDetails,
     StationFields,
     StationFilters,
     StationPage,
+    UUID_PATTERN,
 } from './preparation-api';
+import { PreparationStationEditor } from './preparation-station-editor';
 
 const EMPTY_FILTERS: StationFilters = { name: '', type: '', active: '', targetId: '' };
-const UUID_PATTERN = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
-const NEW_STATION: StationFields = {
-    name: '',
-    type: 'KITCHEN',
-    active: true,
-    acceptingOrders: true,
-    capacity: 1,
-};
-const NEW_RULE: RuleFields = { targetType: 'PRODUCT', targetId: '', active: true };
 
 @Component({
     selector: 'app-preparation-stations-page',
-    imports: [FormField],
+    imports: [FormField, PreparationStationEditor],
     templateUrl: './preparation-stations-page.html',
-    styleUrl: './preparation-stations-page.css',
+    styleUrls: ['../shared/styles/management-page.css', './preparation-stations-page.css'],
 })
 export class PreparationStationsPage {
     private readonly api = inject(PreparationApi);
+    private readonly categoryApi = inject(CategoryApi);
     private readonly destroyRef = inject(DestroyRef);
     private readonly injector = inject(Injector);
-    private readonly editorHeading = viewChild<ElementRef<HTMLElement>>('editorHeading');
+    private readonly stationEditor = viewChild(PreparationStationEditor);
     private readonly newStationButton =
         viewChild.required<ElementRef<HTMLButtonElement>>('newStationButton');
     private appliedFilters = EMPTY_FILTERS;
     private editorTrigger: HTMLElement | null = null;
 
     readonly stationTypes = { KITCHEN: 'Küche', BAR: 'Schänke' };
-    readonly targets = { PRODUCT: 'Produkt', CATEGORY: 'Kategorie' };
     readonly results = signal<StationPage | null>(null);
-    readonly editor = signal<{ id: string | null; routingRules: RoutingRule[] } | null>(null);
-    readonly editingRule = signal<string | null>(null);
+    readonly categories = signal<CategoryResponse[] | null>(null);
+    readonly editor = signal<{ station: Station | null; routingRules: RoutingRule[] } | null>(null);
     readonly busy = signal(false);
     readonly error = signal('');
     readonly message = signal('');
@@ -71,24 +59,19 @@ export class PreparationStationsPage {
         maxLength(path.name, 120);
         pattern(path.targetId, UUID_PATTERN);
     });
-    readonly stationValues = signal<StationFields>(NEW_STATION);
-    readonly stationForm = form(this.stationValues, (path) => {
-        required(path.name);
-        maxLength(path.name, 120);
-        validate(path.name, ({ value }) => (value().trim() ? null : { kind: 'blank' }));
-        required(path.capacity);
-        min(path.capacity, 1);
-        validate(path.capacity, ({ value }) =>
-            Number.isInteger(value()) ? null : { kind: 'integer' },
-        );
-    });
-    readonly ruleValues = signal<RuleFields>(NEW_RULE);
-    readonly ruleForm = form(this.ruleValues, (path) => {
-        required(path.targetId);
-        pattern(path.targetId, UUID_PATTERN);
-    });
 
     ngOnInit() {
+        this.refresh();
+    }
+
+    refresh() {
+        this.categoryApi
+            .list()
+            .pipe(
+                catchError(() => of(null)),
+                takeUntilDestroyed(this.destroyRef),
+            )
+            .subscribe((categories) => this.categories.set(categories));
         void this.load();
     }
 
@@ -134,52 +117,32 @@ export class PreparationStationsPage {
         );
     }
 
-    async saveStation(event: Event) {
-        event.preventDefault();
+    async saveStation(fields: StationFields) {
         const current = this.editor();
-        if (!current || this.stationForm().invalid()) return;
+        if (!current) return;
 
-        const fields = this.stationValues();
         const saved = await this.run(
-            this.api.saveStation({ ...fields, name: fields.name.trim() }, current.id),
-            (station) => {
-                const { id, ...values } = station;
-                this.stationValues.set(values);
-                this.editor.set({ ...current, id });
-            },
+            this.api.saveStation(fields, current.station?.id ?? null),
+            (station) => this.editor.set({ ...current, station }),
             'Die Station konnte nicht gespeichert werden.',
         );
         if (saved) {
             await this.load();
             if (!this.destroyRef.destroyed)
-                this.message.set(`Station „${fields.name.trim()}“ gespeichert.`);
+                this.message.set(`Station „${fields.name}“ gespeichert.`);
         }
     }
 
-    editRule(rule: RoutingRule) {
-        const { targetType, targetId, active } = rule;
-        this.ruleValues.set({ targetType, targetId, active });
-        this.editingRule.set(rule.id);
-        this.error.set('');
-    }
-
-    resetRule() {
-        this.ruleForm().reset(NEW_RULE);
-        this.editingRule.set(null);
-        this.error.set('');
-    }
-
-    async saveRule(event: Event) {
-        event.preventDefault();
+    async saveRule({ fields, id }: { fields: RuleFields; id: string | null }) {
         const current = this.editor();
-        if (!current?.id || this.ruleForm().invalid()) return;
+        if (!current?.station) return;
 
         await this.run(
-            this.api.saveRule(this.ruleValues(), current.id, this.editingRule()),
+            this.api.saveRule(fields, current.station.id, id),
             (rule) => {
                 const routingRules = current.routingRules.filter((entry) => entry.id !== rule.id);
                 this.editor.set({ ...current, routingRules: [...routingRules, rule] });
-                this.resetRule();
+                this.stationEditor()?.resetRule();
                 this.message.set('Zuordnung gespeichert.');
             },
             'Die Zuordnung konnte nicht gespeichert werden.',
@@ -197,7 +160,7 @@ export class PreparationStationsPage {
                     ...current,
                     routingRules: current.routingRules.filter((rule) => rule.id !== id),
                 });
-                if (this.editingRule() === id) this.resetRule();
+                this.stationEditor()?.resetRule(id);
                 this.message.set('Zuordnung entfernt.');
             },
             'Die Zuordnung konnte nicht entfernt werden.',
@@ -208,13 +171,12 @@ export class PreparationStationsPage {
         this.editorTrigger = trigger;
         this.message.set('');
         this.error.set('');
-        const { id, ...fields } = details?.station ?? { id: null, ...NEW_STATION };
-        this.stationForm().reset(fields);
-        this.editor.set({ id, routingRules: details?.routingRules ?? [] });
-        this.resetRule();
-        afterNextRender(() => this.editorHeading()?.nativeElement.focus(), {
-            injector: this.injector,
+        this.editor.set({
+            station: details?.station ?? null,
+            routingRules: details?.routingRules ?? [],
         });
+        this.stationEditor()?.resetRule();
+        afterNextRender(() => this.stationEditor()?.focusHeading(), { injector: this.injector });
     }
 
     private async run<T>(request: Observable<T>, apply: (result: T) => void, fallback: string) {

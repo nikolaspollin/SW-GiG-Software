@@ -3,6 +3,7 @@ import { inject, Service } from '@angular/core';
 
 export type StationType = 'KITCHEN' | 'BAR';
 export type RoutingTarget = 'PRODUCT' | 'CATEGORY';
+export const UUID_PATTERN = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
 export interface StationFields {
     name: string;
@@ -41,7 +42,7 @@ export interface StationFilters {
 
 export interface StationPage {
     content: Station[];
-    page: { number: number; totalPages: number };
+    page: { number: number; totalPages: number; totalElements: number };
 }
 
 @Service()

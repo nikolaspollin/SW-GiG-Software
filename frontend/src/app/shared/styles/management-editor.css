@@ -63,7 +63,8 @@ select {
     gap: 0.5rem;
 }
 .menu-structure,
-.category-structure {
+.category-structure,
+.station-rules {
     border-top: 1px solid #dce2dd;
     padding-top: 1rem;
     margin-bottom: 1.5rem;
