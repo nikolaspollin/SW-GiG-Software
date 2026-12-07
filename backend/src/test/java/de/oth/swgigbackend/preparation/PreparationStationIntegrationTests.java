@@ -1,0 +1,182 @@
+package de.oth.swgigbackend.preparation;
+
+import com.jayway.jsonpath.JsonPath;
+import de.oth.swgigbackend.preparation.application.PreparationStationService;
+import de.oth.swgigbackend.preparation.persistence.PreparationStationRepository;
+import de.oth.swgigbackend.preparation.persistence.RoutingRuleRepository;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.util.UUID;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+@SpringBootTest
+@AutoConfigureMockMvc
+class PreparationStationIntegrationTests {
+    private static final String STATIONS = "/api/preparation-stations";
+    private static final String RULES = "/api/station-routing-rules";
+
+    @Autowired private MockMvc mvc;
+    @Autowired private PreparationStationService service;
+    @Autowired private PreparationStationRepository stations;
+    @Autowired private RoutingRuleRepository rules;
+
+    @BeforeEach
+    void clearStations() {
+        rules.deleteAllInBatch();
+        stations.deleteAllInBatch();
+    }
+
+    @Test
+    void searchesPagesEditsAndDeactivatesStations() throws Exception {
+        var station = createStation("  Zentralküche  ", "KITCHEN");
+        createStation("Außenküche", "KITCHEN");
+        createStation("Schänke", "BAR");
+
+        mvc.perform(get(STATIONS).param("type", "KITCHEN").param("active", "true")
+                        .param("name", "KÜCHE").param("size", "1"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content.length()").value(1))
+                .andExpect(jsonPath("$.content[0].name").value("Außenküche"))
+                .andExpect(jsonPath("$.page.totalPages").value(2));
+        mvc.perform(get(STATIONS).param("type", "KITCHEN").param("size", "1").param("page", "1"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[0].name").value("Zentralküche"));
+        mvc.perform(get(STATIONS).param("name", "%"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content").isEmpty());
+
+        mvc.perform(put(STATIONS + "/" + station).contentType(MediaType.APPLICATION_JSON)
+                        .content(stationRequest("Küche", "KITCHEN", true, 6)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.capacity").value(6));
+        mvc.perform(delete(STATIONS + "/" + station)).andExpect(status().isNoContent());
+        mvc.perform(get(STATIONS).param("active", "false"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content.length()").value(1))
+                .andExpect(jsonPath("$.content[0].id").value(station.toString()))
+                .andExpect(jsonPath("$.content[0].name").value("Küche"))
+                .andExpect(jsonPath("$.content[0].acceptingOrders").value(false));
+    }
+
+    @Test
+    void productRuleWinsAndClosedStationDoesNotFallBackToCategory() throws Exception {
+        var kitchen = createStation("Küche", "KITCHEN");
+        var bar = createStation("Schänke", "BAR");
+        var product = UUID.randomUUID();
+        var category = UUID.randomUUID();
+        createRule(kitchen, "CATEGORY", category);
+        var productRule = createRule(bar, "PRODUCT", product);
+
+        assertThat(service.resolveForOrder(product, category)).isEqualTo(bar);
+        assertThat(service.resolveForOrder(product, null)).isEqualTo(bar);
+        assertThat(service.resolveForOrder(UUID.randomUUID(), category)).isEqualTo(kitchen);
+
+        mvc.perform(put(STATIONS + "/" + bar).contentType(MediaType.APPLICATION_JSON)
+                        .content(stationRequest("Schänke", "BAR", false, 3)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.active").value(true))
+                .andExpect(jsonPath("$.acceptingOrders").value(false));
+        assertThatThrownBy(() -> service.resolveForOrder(product, category))
+                .isInstanceOfSatisfying(ResponseStatusException.class, error -> {
+                    assertThat(error.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+                    assertThat(error.getReason()).contains("Schänke");
+                });
+        mvc.perform(get(STATIONS + "/" + bar))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.routingRules[0].id").value(productRule.toString()));
+
+        mvc.perform(put(RULES + "/" + productRule).contentType(MediaType.APPLICATION_JSON)
+                        .content(ruleRequest(bar, "PRODUCT", product, false)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.active").value(false));
+        assertThat(service.resolveForOrder(product, category)).isEqualTo(kitchen);
+        assertThatThrownBy(() -> service.resolveForOrder(product, null))
+                .isInstanceOfSatisfying(ResponseStatusException.class,
+                        error -> assertThat(error.getReason()).contains("keine Station"));
+    }
+
+    @Test
+    void rulesBelongToTheirStationAndConflictingWritesAreRejected() throws Exception {
+        var kitchen = createStation("Küche", "KITCHEN");
+        var bar = createStation("Schänke", "BAR");
+        var product = UUID.randomUUID();
+        var category = UUID.randomUUID();
+        var rule = createRule(kitchen, "PRODUCT", product);
+        createRule(kitchen, "CATEGORY", category);
+
+        mvc.perform(post(RULES).contentType(MediaType.APPLICATION_JSON)
+                        .content(ruleRequest(bar, "PRODUCT", product, true)))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail").value("Für dieses Produkt oder diese Kategorie gibt es bereits eine Zuordnung."));
+        mvc.perform(get(STATIONS + "/" + kitchen))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.routingRules.length()").value(2));
+        mvc.perform(get(STATIONS).param("targetId", product.toString()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content.length()").value(1))
+                .andExpect(jsonPath("$.content[0].id").value(kitchen.toString()));
+
+        mvc.perform(put(RULES + "/" + rule).contentType(MediaType.APPLICATION_JSON)
+                        .content(ruleRequest(bar, "PRODUCT", product, true)))
+                .andExpect(status().isOk());
+        mvc.perform(get(STATIONS + "/" + bar))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.routingRules[0].id").value(rule.toString()));
+        mvc.perform(delete(RULES + "/" + rule)).andExpect(status().isNoContent());
+        assertThat(service.resolveForOrder(product, category)).isEqualTo(kitchen);
+    }
+
+    @Test
+    void rejectsInvalidInputAndUnknownStations() throws Exception {
+        mvc.perform(get(STATIONS).param("page", "-1")).andExpect(status().isBadRequest());
+        mvc.perform(get(STATIONS).param("size", "51")).andExpect(status().isBadRequest());
+        mvc.perform(post(STATIONS).contentType(MediaType.APPLICATION_JSON)
+                        .content(stationRequest("Küche", "KITCHEN", true, 0)))
+                .andExpect(status().isBadRequest());
+        mvc.perform(post(RULES).contentType(MediaType.APPLICATION_JSON)
+                        .content(ruleRequest(UUID.randomUUID(), "PRODUCT", UUID.randomUUID(), true)))
+                .andExpect(status().isNotFound());
+    }
+
+    private UUID createStation(String name, String type) throws Exception {
+        var result = mvc.perform(post(STATIONS).contentType(MediaType.APPLICATION_JSON)
+                        .content(stationRequest(name, type, true, 1)))
+                .andExpect(status().isCreated()).andReturn();
+        return UUID.fromString(JsonPath.read(result.getResponse().getContentAsString(), "$.id"));
+    }
+
+    private UUID createRule(UUID station, String type, UUID target) throws Exception {
+        var result = mvc.perform(post(RULES).contentType(MediaType.APPLICATION_JSON)
+                        .content(ruleRequest(station, type, target, true)))
+                .andExpect(status().isCreated()).andReturn();
+        return UUID.fromString(JsonPath.read(result.getResponse().getContentAsString(), "$.id"));
+    }
+
+    private String stationRequest(String name, String type, boolean acceptingOrders, int capacity) {
+        return """
+                {"name":"%s","type":"%s","active":true,"acceptingOrders":%s,"capacity":%s}
+                """.formatted(name, type, acceptingOrders, capacity);
+    }
+
+    private String ruleRequest(UUID station, String type, UUID target, boolean active) {
+        return """
+                {"stationId":"%s","targetType":"%s","targetId":"%s","active":%s}
+                """.formatted(station, type, target, active);
+    }
+}

@@ -1,0 +1,17 @@
+package de.oth.swgigbackend.preparation.api;
+
+import de.oth.swgigbackend.preparation.domain.PreparationStation;
+import de.oth.swgigbackend.preparation.domain.PreparationStation.Type;
+
+import java.util.List;
+import java.util.UUID;
+
+public record PreparationStationResponse(UUID id, String name, Type type, boolean active,
+                                         boolean acceptingOrders, int capacity) {
+    public record Details(PreparationStationResponse station, List<RoutingRuleResponse> routingRules) {}
+
+    public static PreparationStationResponse from(PreparationStation station) {
+        return new PreparationStationResponse(station.getId(), station.getName(), station.getType(),
+                station.isActive(), station.isAcceptingOrders(), station.getCapacity());
+    }
+}
