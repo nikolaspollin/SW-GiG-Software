@@ -57,6 +57,10 @@ public class PreparationTicket {
         this.orderItemIds.addAll(orderItemIds);
     }
 
+    public void reassignTo(PreparationStation station) {
+        this.station = station;
+    }
+
     public UUID getId() { return id; }
     public UUID getOrderId() { return orderId; }
     public PreparationStation getStation() { return station; }

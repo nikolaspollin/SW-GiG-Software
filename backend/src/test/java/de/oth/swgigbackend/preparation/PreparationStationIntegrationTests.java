@@ -7,6 +7,7 @@ import de.oth.swgigbackend.preparation.application.PreparationTicketService.Subm
 import de.oth.swgigbackend.preparation.persistence.PreparationStationRepository;
 import de.oth.swgigbackend.preparation.persistence.PreparationTicketRepository;
 import de.oth.swgigbackend.preparation.persistence.RoutingRuleRepository;
+import de.oth.swgigbackend.preparation.persistence.TicketReassignmentRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -42,11 +43,13 @@ class PreparationStationIntegrationTests {
     @Autowired private PreparationStationRepository stations;
     @Autowired private RoutingRuleRepository rules;
     @Autowired private PreparationTicketRepository tickets;
+    @Autowired private TicketReassignmentRepository reassignments;
     @Autowired private PreparationTicketService ticketService;
     @Autowired private TransactionTemplate transaction;
 
     @BeforeEach
     void clearStations() {
+        reassignments.deleteAllInBatch();
         tickets.deleteAll();
         rules.deleteAllInBatch();
         stations.deleteAllInBatch();
@@ -246,6 +249,50 @@ class PreparationStationIntegrationTests {
         })).isInstanceOf(IllegalStateException.class);
 
         assertThat(tickets.count()).isZero();
+    }
+
+    @Test
+    void onlyManagersCanMoveTicketsAndRetriesKeepOneAuditEntry() throws Exception {
+        var source = createStation("Zentralküche", "KITCHEN");
+        var destination = createStation("Außenküche", "KITCHEN");
+        var product = UUID.randomUUID();
+        createRule(source, "PRODUCT", product);
+        transaction.executeWithoutResult(status -> ticketService.createForOrder(UUID.randomUUID(),
+                List.of(new SubmittedItem(UUID.randomUUID(), product, null))));
+        UUID ticket = tickets.findAll().getFirst().getId();
+        String path = "/preparation-tickets/" + ticket + "/station";
+        String body = "{\"stationId\":\"" + destination + "\"}";
+
+        mvc.perform(put(path).contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isForbidden());
+        mvc.perform(put(path).contentType(MediaType.APPLICATION_JSON).content(body)
+                        .principal(() -> "kitchen-staff").with(request -> {
+                            request.addUserRole("KITCHEN");
+                            return request;
+                        }))
+                .andExpect(status().isForbidden());
+        assertThat(reassignments.count()).isZero();
+        mvc.perform(get(STATIONS + "/" + source))
+                .andExpect(jsonPath("$.station.openTickets").value(1));
+
+        var managerMove = put(path).contentType(MediaType.APPLICATION_JSON).content(body)
+                .principal(() -> "manager-01").with(request -> {
+                    request.addUserRole("MANAGER");
+                    return request;
+                });
+        mvc.perform(managerMove).andExpect(status().isNoContent());
+        mvc.perform(managerMove).andExpect(status().isNoContent());
+
+        assertThat(reassignments.findAll()).singleElement().satisfies(entry -> {
+            assertThat(entry.getTicketId()).isEqualTo(ticket);
+            assertThat(entry.getFromStationId()).isEqualTo(source);
+            assertThat(entry.getToStationId()).isEqualTo(destination);
+            assertThat(entry.getManager()).isEqualTo("manager-01");
+            assertThat(entry.getMovedAt()).isNotNull();
+        });
+        mvc.perform(get(STATIONS + "/" + source)).andExpect(jsonPath("$.station.openTickets").value(0));
+        mvc.perform(get(STATIONS + "/" + destination)).andExpect(jsonPath("$.station.openTickets").value(1));
+        mvc.perform(delete(STATIONS + "/" + source)).andExpect(status().isNoContent());
     }
 
     @Test

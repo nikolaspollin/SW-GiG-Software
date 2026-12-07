@@ -1,8 +1,10 @@
 package de.oth.swgigbackend.preparation.application;
 
 import de.oth.swgigbackend.preparation.domain.PreparationTicket;
+import de.oth.swgigbackend.preparation.domain.TicketReassignment;
 import de.oth.swgigbackend.preparation.persistence.PreparationStationRepository;
 import de.oth.swgigbackend.preparation.persistence.PreparationTicketRepository;
+import de.oth.swgigbackend.preparation.persistence.TicketReassignmentRepository;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
@@ -22,12 +24,14 @@ public class PreparationTicketService {
     private final PreparationStationService routing;
     private final PreparationStationRepository stations;
     private final PreparationTicketRepository tickets;
+    private final TicketReassignmentRepository reassignments;
 
     public PreparationTicketService(PreparationStationService routing, PreparationStationRepository stations,
-                                    PreparationTicketRepository tickets) {
+                                    PreparationTicketRepository tickets, TicketReassignmentRepository reassignments) {
         this.routing = routing;
         this.stations = stations;
         this.tickets = tickets;
+        this.reassignments = reassignments;
     }
 
     /** Saves the tickets inside the checkout transaction and returns the station per order item. */
@@ -53,5 +57,25 @@ public class PreparationTicketService {
             tickets.save(new PreparationTicket(orderId, station, itemsByStation.get(station.getId())));
         }
         return Map.copyOf(assignments);
+    }
+
+    @Transactional
+    public void reassign(UUID ticketId, UUID stationId, String manager) {
+        var ticket = tickets.findByIdForUpdate(ticketId).orElseThrow(() ->
+                new ResponseStatusException(HttpStatus.NOT_FOUND, "Der Auftrag wurde nicht gefunden."));
+        var previousStationId = ticket.getStation().getId();
+        if (previousStationId.equals(stationId)) return;
+        if (!PreparationTicket.OPEN_STATUSES.contains(ticket.getStatus())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Der Auftrag ist bereits abgeschlossen.");
+        }
+
+        var destination = stations.findAllByIdForUpdate(List.of(previousStationId, stationId)).stream()
+                .filter(station -> station.getId().equals(stationId)).findFirst().orElseThrow(() ->
+                        new ResponseStatusException(HttpStatus.NOT_FOUND, "Die Zielstation wurde nicht gefunden."));
+        if (!destination.isActive()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Die Zielstation ist inaktiv.");
+        }
+        ticket.reassignTo(destination);
+        reassignments.save(new TicketReassignment(ticketId, previousStationId, stationId, manager));
     }
 }
