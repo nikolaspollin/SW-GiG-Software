@@ -3,9 +3,9 @@ import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 
 /** Provides the shared header and routed screen. */
 @Component({
-  imports: [RouterLink, RouterLinkActive, RouterOutlet],
-  selector: 'app-root',
-  styleUrl: './app.css',
-  templateUrl: './app.html',
+    imports: [RouterLink, RouterLinkActive, RouterOutlet],
+    selector: 'app-root',
+    styleUrl: './app.css',
+    templateUrl: './app.html',
 })
 export class App {}

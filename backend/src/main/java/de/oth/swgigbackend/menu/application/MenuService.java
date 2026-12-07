@@ -2,6 +2,10 @@ package de.oth.swgigbackend.menu.application;
 
 import de.oth.swgigbackend.menu.api.MenuRequest;
 import de.oth.swgigbackend.menu.api.MenuResponse;
+import de.oth.swgigbackend.menu.domain.*;
+import de.oth.swgigbackend.menu.persistence.MenuRepository;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.DayOfWeek;
 import java.time.Duration;
@@ -13,18 +17,15 @@ import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 
-import de.oth.swgigbackend.menu.domain.*;
-import de.oth.swgigbackend.menu.persistence.MenuRepository;
-import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
-
 @Service
 public class MenuService {
 
     private final MenuRepository menuRepository;
+    private final MenuCategoryService menuCategoryService;
 
-    public MenuService(MenuRepository menuRepository) {
+    public MenuService(MenuRepository menuRepository, MenuCategoryService menuCategoryService) {
         this.menuRepository = menuRepository;
+        this.menuCategoryService = menuCategoryService;
     }
 
     public List<MenuResponse> getMenus() {
@@ -79,11 +80,7 @@ public class MenuService {
                     overlapCandidates.add(day.plus(1));
             }
 
-            // For update case: filter own menu from database results
-            List<Menu> candidates = menuRepository.findPossibleWeekdayOverlapMenus(overlapCandidates)
-                    .stream()
-                    .filter(menu -> excludedMenuId == null || !excludedMenuId.equals(menu.getId()))
-                    .toList();
+            List<Menu> candidates = menuRepository.findPossibleWeekdayOverlapMenus(overlapCandidates, excludedMenuId);
 
             // Actual time window check
             if (hasRegularTimeWindowOverlap(candidates, request.servingTimeWindow(), regular.getRegularDays()))
@@ -100,11 +97,7 @@ public class MenuService {
                     overlapCandidates.add(date.plusDays(1));
             }
 
-            // For update case: filter own menu from database results
-            List<Menu> candidates = menuRepository.findPossibleFixedDateOverlapMenus(overlapCandidates)
-                    .stream()
-                    .filter(menu -> excludedMenuId == null || !excludedMenuId.equals(menu.getId()))
-                    .toList();
+            List<Menu> candidates = menuRepository.findPossibleFixedDateOverlapMenus(overlapCandidates, excludedMenuId);
 
             if (hasFixedDateTimeWindowOverlap(candidates, request.servingTimeWindow(), fixed.getFixedDates()))
                 throw new ServingWindowOverlapException();
@@ -182,14 +175,17 @@ public class MenuService {
 
     @Transactional
     public MenuResponse updateMenu(UUID menuId, MenuRequest request) {
-        Menu menu = menuRepository.findById(menuId)
-                .orElseThrow(MenuNotFoundException::new);
+        Menu menu = requireMenuForUpdate(menuId);
 
         if (menu.getLifecycleStatus() == LifecycleStatus.ARCHIVED || request.lifecycleStatus() == LifecycleStatus.ARCHIVED)
             throw new ArchivedMenuException("Menu cannot be created or updated in archived state");
 
         // Validate before changing the managed entity, so queries see its previous state.
         validateServingWindow(request, menuId);
+
+        // Review category time windows if menu time window changed in this update
+        if (!request.servingTimeWindow().equals(menu.getServingTimeWindow()))
+            menuCategoryService.validateWindowsForMenu(menuId, request.servingTimeWindow());
 
         menu.setName(request.name());
         menu.setLifecycleStatus(request.lifecycleStatus());
@@ -202,11 +198,13 @@ public class MenuService {
 
     @Transactional
     public void deleteMenu(UUID menuId) {
-        //TODO MenuCategory need to be considered later as well
-
-        Menu menu = menuRepository.findById(menuId)
-                .orElseThrow(MenuNotFoundException::new);
-
+        Menu menu = requireMenuForUpdate(menuId);
         menu.setLifecycleStatus(LifecycleStatus.ARCHIVED);
+    }
+
+    // In order to preserve the window and order constraints, menu changes can only be performed serially
+    // Therefore menu needs to be locked for update
+    private Menu requireMenuForUpdate(UUID menuId) {
+        return menuRepository.findByIdForUpdate(menuId).orElseThrow(MenuNotFoundException::new);
     }
 }

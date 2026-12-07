@@ -28,8 +28,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest
 @AutoConfigureMockMvc
 class PreparationStationIntegrationTests {
-    private static final String STATIONS = "/api/preparation-stations";
-    private static final String RULES = "/api/station-routing-rules";
+    private static final String STATIONS = "/preparation-stations";
+    private static final String RULES = "/station-routing-rules";
 
     @Autowired private MockMvc mvc;
     @Autowired private PreparationStationService service;

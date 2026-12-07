@@ -106,7 +106,7 @@ class MenuRepositoryTests {
         menus.flush();
         entityManager.clear();
 
-        var candidates = menus.findPossibleFixedDateOverlapMenus(Set.of(date, date.plusDays(1)));
+        var candidates = menus.findPossibleFixedDateOverlapMenus(Set.of(date, date.plusDays(1)), null);
 
         assertThat(candidates).extracting(Menu::getId).containsExactly(matching.getId());
         assertThat(((FixedDateServingDays) candidates.getFirst().getServingDays()).getFixedDates())
