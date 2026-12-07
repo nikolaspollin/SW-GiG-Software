@@ -7,11 +7,11 @@ import java.util.List;
 import java.util.UUID;
 
 public record PreparationStationResponse(UUID id, String name, Type type, boolean active,
-                                         boolean acceptingOrders, int capacity) {
+                                         boolean acceptingOrders, int capacity, long openTickets) {
     public record Details(PreparationStationResponse station, List<RoutingRuleResponse> routingRules) {}
 
-    public static PreparationStationResponse from(PreparationStation station) {
+    public static PreparationStationResponse from(PreparationStation station, long openTickets) {
         return new PreparationStationResponse(station.getId(), station.getName(), station.getType(),
-                station.isActive(), station.isAcceptingOrders(), station.getCapacity());
+                station.isActive(), station.isAcceptingOrders(), station.getCapacity(), openTickets);
     }
 }

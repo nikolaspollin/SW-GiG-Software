@@ -1,12 +1,13 @@
 # US29 und US30 – Vorbereitungsstationen
 
-Die Verwaltung ist unter `/admin/preparation-stations` erreichbar. Der Manager kann Küche und Schänke anlegen, bearbeiten, deaktivieren und nach Name, Stationsart, Status und zugeordneter Produkt- oder Kategorie-ID suchen. Die Liste ist nach Name sortiert und paginiert. Eine Station kann aktiv sein und die Annahme neuer Bestellungen vorübergehend pausieren.
+Die Verwaltung ist unter `/admin/preparation-stations` erreichbar. Der Manager kann Küche und Schänke anlegen, bearbeiten, deaktivieren und nach Name, Stationsart, Status und zugeordneter Produkt- oder Kategorie-ID suchen. Die Liste ist nach Name sortiert und paginiert. Sie zeigt die offenen Aufträge und die eingestellte Kapazität. Eine aktive Station kann die Annahme neuer Bestellungen vorübergehend pausieren. Deaktivieren lässt sie sich erst, wenn ihre offenen Aufträge abgeschlossen sind.
 
 ## Geschäftsmodell
 
 ```mermaid
 classDiagram
     PreparationStation "1" <-- "0..*" RoutingRule : station
+    PreparationStation "1" <-- "0..*" PreparationTicket : station
     class PreparationStation {
         UUID id
         String name
@@ -21,6 +22,12 @@ classDiagram
         UUID targetId
         boolean active
     }
+    class PreparationTicket {
+        UUID id
+        UUID orderId
+        Set~UUID~ orderItemIds
+        Status status
+    }
 ```
 
 Kategorien werden aus dem Katalog ausgewählt. Eine aktive Produktregel hat Vorrang vor einer aktiven Kategorieregel. Pro Produkt oder Kategorie gibt es höchstens eine Regel. Archivierte Kategorien bleiben in bestehenden Zuordnungen sichtbar, fallen aber aus der Bestellzuordnung. Die Stations-ID bleibt beim Deaktivieren erhalten.
@@ -34,5 +41,5 @@ Kategorien werden aus dem Katalog ausgewählt. Eine aktive Produktregel hat Vorr
 ## Anschluss an die übrigen Funktionen
 
 - F06 liefert die Produktdaten. Bis zur Anbindung des Produktkatalogs verwendet das Formular die Produkt-UUID.
-- F10 ruft für jede Position `PreparationStationService.resolveForOrder(productId, categoryId)` mit den IDs aus dem Katalog innerhalb der Bestelltransaktion auf. Bei einer fehlenden Zuordnung oder geschlossenen Station muss die Bestellabgabe mit der Fehlermeldung abbrechen.
-- T01 übernimmt die Autorisierung der Verwaltungsrouten und die stationsbezogene Zuordnung des Personals. Die Auftragsauslastung und die protokollierte Umbuchung brauchen die Tickets aus F13 und F14.
+- F10 ruft `PreparationTicketService.createForOrder(orderId, items)` einmal in der Bestelltransaktion auf. Jede Position liefert die Bestellpositions-ID, Produkt-ID und optional die Kategorie-ID aus dem Katalog. Der Dienst legt pro beteiligter Station einen Auftrag an und gibt die Stations-ID pro Position zurück. Bei fehlender Zuordnung oder geschlossener Station bricht die Transaktion ab.
+- T01 übernimmt die Autorisierung der Verwaltungsrouten und die stationsbezogene Zuordnung des Personals. F13 und F14 ergänzen die Arbeit mit den angelegten Tickets.

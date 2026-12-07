@@ -2,14 +2,22 @@ package de.oth.swgigbackend.preparation.persistence;
 
 import de.oth.swgigbackend.preparation.domain.PreparationStation;
 import de.oth.swgigbackend.preparation.domain.PreparationStation.Type;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 
+import java.util.Collection;
+import java.util.List;
 import java.util.UUID;
 
 public interface PreparationStationRepository extends JpaRepository<PreparationStation, UUID> {
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select s from PreparationStation s where s.id in :ids order by s.id")
+    List<PreparationStation> findAllByIdForUpdate(Collection<UUID> ids);
+
     @Query("""
             select s from PreparationStation s
             where lower(s.name) like lower(:namePattern) escape '!'

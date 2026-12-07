@@ -21,7 +21,8 @@ test('manages a station and its rules against the real API', async ({ page, requ
     await page.getByRole('button', { name: 'Station speichern' }).click();
 
     const card = page.getByRole('article').filter({ hasText: 'Schänke Gastraum' });
-    await expect(card).toContainText('Offen');
+    await expect(card.getByText('Offen', { exact: true })).toBeVisible();
+    await expect(card.getByText('Offene Aufträge', { exact: true })).toBeVisible();
     await expect(card.getByText('4', { exact: true })).toBeVisible();
 
     const saveRule = page.getByRole('button', { name: 'Zuordnung speichern' });

@@ -2,7 +2,10 @@ package de.oth.swgigbackend.preparation;
 
 import com.jayway.jsonpath.JsonPath;
 import de.oth.swgigbackend.preparation.application.PreparationStationService;
+import de.oth.swgigbackend.preparation.application.PreparationTicketService;
+import de.oth.swgigbackend.preparation.application.PreparationTicketService.SubmittedItem;
 import de.oth.swgigbackend.preparation.persistence.PreparationStationRepository;
+import de.oth.swgigbackend.preparation.persistence.PreparationTicketRepository;
 import de.oth.swgigbackend.preparation.persistence.RoutingRuleRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -12,8 +15,11 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -35,9 +41,13 @@ class PreparationStationIntegrationTests {
     @Autowired private PreparationStationService service;
     @Autowired private PreparationStationRepository stations;
     @Autowired private RoutingRuleRepository rules;
+    @Autowired private PreparationTicketRepository tickets;
+    @Autowired private PreparationTicketService ticketService;
+    @Autowired private TransactionTemplate transaction;
 
     @BeforeEach
     void clearStations() {
+        tickets.deleteAll();
         rules.deleteAllInBatch();
         stations.deleteAllInBatch();
     }
@@ -169,6 +179,76 @@ class PreparationStationIntegrationTests {
     }
 
     @Test
+    void routesMixedOrdersAndKeepsExistingTicketsWhenAStationPauses() throws Exception {
+        var kitchen = createStation("Küche", "KITCHEN");
+        var bar = createStation("Schänke", "BAR");
+        var category = createCategory();
+        var mealProduct = UUID.randomUUID();
+        var drinkProduct = UUID.randomUUID();
+        createRule(kitchen, "CATEGORY", category);
+        createRule(bar, "PRODUCT", drinkProduct);
+
+        var meal = new SubmittedItem(UUID.randomUUID(), mealProduct, category);
+        var dessert = new SubmittedItem(UUID.randomUUID(), UUID.randomUUID(), category);
+        var drink = new SubmittedItem(UUID.randomUUID(), drinkProduct, null);
+        var checkout = transaction.execute(status ->
+                ticketService.createForOrder(UUID.randomUUID(), List.of(meal, dessert, drink)));
+        assertThat(checkout).containsEntry(meal.orderItemId(), kitchen)
+                .containsEntry(dessert.orderItemId(), kitchen).containsEntry(drink.orderItemId(), bar);
+        var storedItems = transaction.execute(status -> tickets.findAll().stream()
+                .map(ticket -> ticket.getOrderItemIds()).toList());
+        assertThat(storedItems).containsExactlyInAnyOrder(
+                Set.of(meal.orderItemId(), dessert.orderItemId()), Set.of(drink.orderItemId()));
+        mvc.perform(get(STATIONS)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[0].openTickets").value(1))
+                .andExpect(jsonPath("$.content[1].openTickets").value(1));
+
+        mvc.perform(put(STATIONS + "/" + kitchen).contentType(MediaType.APPLICATION_JSON)
+                        .content(stationRequest("Küche", "KITCHEN", false, 1)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.acceptingOrders").value(false))
+                .andExpect(jsonPath("$.openTickets").value(1));
+        mvc.perform(delete(STATIONS + "/" + kitchen))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail").value("Die Station kann erst ohne offene Aufträge deaktiviert werden."));
+        mvc.perform(put(STATIONS + "/" + kitchen).contentType(MediaType.APPLICATION_JSON)
+                        .content(stationRequest("Küche", "KITCHEN", false, false, 1)))
+                .andExpect(status().isConflict());
+        mvc.perform(get(STATIONS + "/" + kitchen))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.station.active").value(true))
+                .andExpect(jsonPath("$.station.openTickets").value(1));
+
+        var anotherDrink = new SubmittedItem(UUID.randomUUID(), drinkProduct, null);
+        var anotherMeal = new SubmittedItem(UUID.randomUUID(), mealProduct, category);
+        assertThatThrownBy(() -> transaction.execute(status -> ticketService.createForOrder(
+                UUID.randomUUID(), List.of(anotherDrink, anotherMeal))))
+                .isInstanceOfSatisfying(ResponseStatusException.class,
+                        error -> assertThat(error.getReason()).contains("Küche"));
+        assertThat(tickets.count()).isEqualTo(2);
+
+        var drinkOnly = transaction.execute(status ->
+                ticketService.createForOrder(UUID.randomUUID(), List.of(anotherDrink)));
+        assertThat(drinkOnly).containsEntry(anotherDrink.orderItemId(), bar);
+        assertThat(tickets.count()).isEqualTo(3);
+    }
+
+    @Test
+    void ticketCreationRollsBackWithCheckout() throws Exception {
+        var bar = createStation("Schänke", "BAR");
+        var product = UUID.randomUUID();
+        createRule(bar, "PRODUCT", product);
+        var item = new SubmittedItem(UUID.randomUUID(), product, null);
+
+        assertThatThrownBy(() -> transaction.executeWithoutResult(status -> {
+            ticketService.createForOrder(UUID.randomUUID(), List.of(item));
+            throw new IllegalStateException("Checkout failed");
+        })).isInstanceOf(IllegalStateException.class);
+
+        assertThat(tickets.count()).isZero();
+    }
+
+    @Test
     void rejectsInvalidInputAndUnknownStations() throws Exception {
         mvc.perform(get(STATIONS).param("page", "-1")).andExpect(status().isBadRequest());
         mvc.perform(get(STATIONS).param("size", "51")).andExpect(status().isBadRequest());
@@ -204,9 +284,13 @@ class PreparationStationIntegrationTests {
     }
 
     private String stationRequest(String name, String type, boolean acceptingOrders, int capacity) {
+        return stationRequest(name, type, true, acceptingOrders, capacity);
+    }
+
+    private String stationRequest(String name, String type, boolean active, boolean acceptingOrders, int capacity) {
         return """
-                {"name":"%s","type":"%s","active":true,"acceptingOrders":%s,"capacity":%s}
-                """.formatted(name, type, acceptingOrders, capacity);
+                {"name":"%s","type":"%s","active":%s,"acceptingOrders":%s,"capacity":%s}
+                """.formatted(name, type, active, acceptingOrders, capacity);
     }
 
     private String ruleRequest(UUID station, String type, UUID target, boolean active) {

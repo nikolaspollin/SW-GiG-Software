@@ -15,6 +15,7 @@ export interface StationFields {
 
 export interface Station extends StationFields {
     id: string;
+    openTickets: number;
 }
 
 export interface RuleFields {

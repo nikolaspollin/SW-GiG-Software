@@ -59,8 +59,8 @@ export class PreparationStationEditor {
     );
     readonly editingRule = signal<string | null>(null);
     readonly stationValues = linkedSignal<StationFields>(() => {
-        const { id, ...fields } = this.initial() ?? { id: null, ...NEW_STATION };
-        return fields;
+        const { name, type, active, acceptingOrders, capacity } = this.initial() ?? NEW_STATION;
+        return { name, type, active, acceptingOrders, capacity };
     });
     readonly stationForm = form(this.stationValues, (path) => {
         required(path.name);
