@@ -3,3 +3,6 @@
 
 # IntelliJ
 /.idea
+
+# Local H2 databases
+*.mv.db

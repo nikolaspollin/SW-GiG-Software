@@ -1,0 +1,149 @@
+<main>
+    <header class="page-header">
+        <div><h1>Stationen verwalten</h1></div>
+        <div class="actions">
+            <button type="button" (click)="refresh()" [disabled]="busy()">Aktualisieren</button>
+            <button
+                #newStationButton
+                type="button"
+                class="primary"
+                (click)="newStation($event)"
+                [disabled]="busy()"
+            >
+                Neue Station
+            </button>
+        </div>
+    </header>
+
+    <p role="status" class="status-message">{{ busy() ? 'Bitte warten …' : message() }}</p>
+    @if (error() && !editor()) {
+        <p role="alert" class="error feedback">{{ error() }}</p>
+    }
+
+    <div class="workspace" [class.with-editor]="!!editor()">
+        <section
+            class="station-list"
+            aria-labelledby="station-list-title"
+            [attr.aria-busy]="busy()"
+        >
+            <div class="list-heading">
+                <h2 id="station-list-title">Bestehende Stationen</h2>
+                @if (results(); as result) {
+                    <span
+                        class="count"
+                        [attr.aria-label]="result.page.totalElements + ' Stationen gefunden'"
+                    >
+                        {{ result.page.totalElements }}
+                    </span>
+                }
+            </div>
+            <form class="filters" (submit)="search($event)">
+                <label>Name <input type="search" [formField]="filterForm.name" /></label>
+                <label>
+                    Bereich
+                    <select [formField]="filterForm.type">
+                        <option value="">Alle</option>
+                        <option value="KITCHEN">Küche</option>
+                        <option value="BAR">Schänke</option>
+                    </select>
+                </label>
+                <label>
+                    Status
+                    <select [formField]="filterForm.active">
+                        <option value="">Alle</option>
+                        <option value="true">Aktiv</option>
+                        <option value="false">Inaktiv</option>
+                    </select>
+                </label>
+                <label>
+                    Zugeordnete Produkt- oder Kategorie-ID
+                    <input type="search" [formField]="filterForm.targetId" />
+                </label>
+                <button type="submit" [disabled]="busy() || filterForm().invalid()">Suchen</button>
+            </form>
+            @if (filterForm.targetId().touched() && filterForm.targetId().invalid()) {
+                <p class="error feedback">Gib eine gültige UUID ein.</p>
+            }
+
+            @if (results(); as result) {
+                @for (station of result.content; track station.id) {
+                    <article class="station-card" [class.archived]="!station.active">
+                        <div class="card-heading">
+                            <h3>{{ station.name }}</h3>
+                            <span
+                                class="badge"
+                                [class.active]="station.acceptingOrders"
+                                [class.archived]="!station.active"
+                            >
+                                {{
+                                    station.acceptingOrders
+                                        ? 'Offen'
+                                        : station.active
+                                          ? 'Geschlossen'
+                                          : 'Inaktiv'
+                                }}
+                            </span>
+                        </div>
+                        <dl>
+                            <dt>Stationsart</dt>
+                            <dd>{{ stationTypes[station.type] }}</dd>
+                            <dt>Kapazität</dt>
+                            <dd>{{ station.capacity }}</dd>
+                            <dt>Offene Aufträge</dt>
+                            <dd>{{ station.openTickets }}</dd>
+                        </dl>
+                        <div class="actions">
+                            <button
+                                type="button"
+                                (click)="editStation(station.id, $event)"
+                                [disabled]="busy()"
+                                [attr.aria-label]="'Station ' + station.name + ' bearbeiten'"
+                            >
+                                Bearbeiten
+                            </button>
+                        </div>
+                    </article>
+                } @empty {
+                    <div class="empty-state"><p class="muted">Keine Stationen gefunden.</p></div>
+                }
+                @if (result.page.totalPages > 1) {
+                    <nav class="actions pagination" aria-label="Seiten der Stationsliste">
+                        <button
+                            type="button"
+                            (click)="load(result.page.number - 1)"
+                            [disabled]="busy() || result.page.number === 0"
+                        >
+                            Zurück
+                        </button>
+                        <span
+                            >Seite {{ result.page.number + 1 }} von
+                            {{ result.page.totalPages }}</span
+                        >
+                        <button
+                            type="button"
+                            (click)="load(result.page.number + 1)"
+                            [disabled]="busy() || result.page.number + 1 >= result.page.totalPages"
+                        >
+                            Weiter
+                        </button>
+                    </nav>
+                }
+            }
+        </section>
+
+        @if (editor(); as current) {
+            <app-preparation-station-editor
+                [initial]="current.station"
+                [rules]="current.routingRules"
+                [categories]="categories()"
+                [busy]="busy()"
+                [serverError]="error()"
+                (saved)="saveStation($event)"
+                (cancelled)="closeEditor()"
+                (ruleSaved)="saveRule($event)"
+                (ruleRemoved)="removeRule($event)"
+                (ruleEdited)="error.set('')"
+            />
+        }
+    </div>
+</main>

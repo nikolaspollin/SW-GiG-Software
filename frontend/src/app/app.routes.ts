@@ -12,4 +12,10 @@ export const routes: Routes = [
         title: 'Kategorien verwalten | GIG',
         loadComponent: () => import('./categories/category-page').then((m) => m.CategoryPage),
     },
+    {
+        path: 'admin/preparation-stations',
+        title: 'Stationen verwalten | GIG',
+        loadComponent: () =>
+            import('./preparation/preparation-stations-page').then((m) => m.PreparationStationsPage),
+    },
 ];
