@@ -16,6 +16,7 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.math.BigDecimal;
+import java.util.List;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -67,10 +68,60 @@ class ProductControllerTests {
                 .andExpect(jsonPath("$.price").value(3.25))
                 .andExpect(jsonPath("$.category.id").value(category.getId().toString()));
 
-        // The list must contain both products regardless of their order.
+        // The default page contains both products.
         mvc.perform(get("/products"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$[*].id", containsInAnyOrder(existing.getId().toString(), productId.toString())));
+                .andExpect(jsonPath("$.content[*].id", containsInAnyOrder(existing.getId().toString(), productId.toString())))
+                .andExpect(jsonPath("$.page.number").value(0))
+                .andExpect(jsonPath("$.page.size").value(20));
+    }
+
+    // Load the second page in name order and check the metadata for the whole list.
+    @Test
+    void listsProductPageWithMetadata() throws Exception {
+        var category = categories.save(new Category("Getränke", "drinks", LifecycleStatus.ACTIVE));
+        var tea = products.save(new Product("Tee", null, new BigDecimal("2.50"),
+                LifecycleStatus.ACTIVE, true, category));
+        products.save(new Product("Cappuccino", null, new BigDecimal("3.25"),
+                LifecycleStatus.ACTIVE, true, category));
+
+        // Page counts beginning at 0.
+        // Products are ordered by name.
+        mvc.perform(get("/products").param("page", "1").param("size", "1"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content.length()").value(1))
+                .andExpect(jsonPath("$.content[0].id").value(tea.getId().toString()))
+                .andExpect(jsonPath("$.content[0].category.id").value(category.getId().toString()))
+                .andExpect(jsonPath("$.page.number").value(1))
+                .andExpect(jsonPath("$.page.size").value(1))
+                .andExpect(jsonPath("$.page.totalElements").value(2))
+                .andExpect(jsonPath("$.page.totalPages").value(2));
+    }
+
+    // Apply all requested filters before paging, with literal wildcards in the name search.
+    @Test
+    void filtersProductsBeforePaging() throws Exception {
+        var category = categories.save(new Category("Getränke", "drinks", LifecycleStatus.ACTIVE));
+        var price = new BigDecimal("3.25");
+        products.saveAll(List.of(
+                new Product("Kaffee 50% Bio", null, price, LifecycleStatus.ACTIVE, false, category),
+                new Product("Kaffee 50% Klassisch", null, price, LifecycleStatus.ACTIVE, true, category),
+                new Product("Kaffee 50% Reserve", null, price, LifecycleStatus.DRAFT, false, category),
+                new Product("Kaffee 500 g", null, price, LifecycleStatus.ACTIVE, false, category)));
+
+        mvc.perform(get("/products")
+                        .param("name", "  kAfFeE 50%  ")
+                        .param("lifecycleStatus", "ACTIVE")
+                        .param("available", "false")
+                        .param("size", "1"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[0].name").value("Kaffee 50% Bio"))
+                .andExpect(jsonPath("$.page.totalElements").value(1));
+
+        mvc.perform(get("/products").param("available", "true"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[0].name").value("Kaffee 50% Klassisch"))
+                .andExpect(jsonPath("$.page.totalElements").value(1));
     }
 
     // A valid UUID with no matching product yields a 404 problem response.

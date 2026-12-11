@@ -10,6 +10,8 @@ import de.oth.swgigbackend.product.api.ProductRequest;
 import de.oth.swgigbackend.product.api.ProductResponse;
 import de.oth.swgigbackend.product.domain.Product;
 import de.oth.swgigbackend.product.persistence.ProductRepository;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -27,8 +29,13 @@ public class ProductService {
     }
 
     @Transactional(readOnly = true)
-    public List<ProductResponse> getProducts() {
-        return productRepository.findAll().stream().map(ProductResponse::from).toList();
+    public Page<ProductResponse> getProducts(String name, LifecycleStatus lifecycleStatus,
+                                             Boolean available, Pageable pageable) {
+        // Treat SQL LIKE wildcards in the search term as literal characters.
+        String pattern = "%" + name.strip().replace("!", "!!").replace("%", "!%").replace("_", "!_") + "%";
+
+        return productRepository.search(pattern, lifecycleStatus, available, pageable)
+                .map(ProductResponse::from);
     }
 
     @Transactional(readOnly = true)
