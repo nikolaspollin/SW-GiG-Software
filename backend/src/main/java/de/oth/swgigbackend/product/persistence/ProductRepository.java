@@ -12,4 +12,6 @@ public interface ProductRepository extends JpaRepository<Product, UUID> {
     // Categories are loaded with products
     @EntityGraph(attributePaths = "category")
     List<Product> findAll();
+
+    List<Product> findAllByCategoryId(UUID categoryId);
 }

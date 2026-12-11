@@ -5,6 +5,7 @@ import de.oth.swgigbackend.category.application.CategoryNotFoundException;
 import de.oth.swgigbackend.category.domain.Category;
 import de.oth.swgigbackend.category.persistence.CategoryRepository;
 import de.oth.swgigbackend.menu.domain.LifecycleStatus;
+import de.oth.swgigbackend.product.api.CategoryProductResponse;
 import de.oth.swgigbackend.product.api.ProductRequest;
 import de.oth.swgigbackend.product.api.ProductResponse;
 import de.oth.swgigbackend.product.domain.Product;
@@ -28,6 +29,17 @@ public class ProductService {
     @Transactional(readOnly = true)
     public List<ProductResponse> getProducts() {
         return productRepository.findAll().stream().map(ProductResponse::from).toList();
+    }
+
+    @Transactional(readOnly = true)
+    public List<CategoryProductResponse> getProductsByCategory(UUID categoryId) {
+        if (!categoryRepository.existsById(categoryId))
+            throw new CategoryNotFoundException();
+
+        return productRepository.findAllByCategoryId(categoryId)
+                .stream()
+                .map(CategoryProductResponse::from)
+                .toList();
     }
 
     @Transactional(readOnly = true)
