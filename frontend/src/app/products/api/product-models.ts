@@ -21,3 +21,9 @@ export interface ProductResponse {
     available: boolean;
     category: CategoryResponse;
 }
+
+export interface CategoryProductResponse {
+    id: string;
+    name: string;
+    lifecycleStatus: LifecycleStatus;
+}

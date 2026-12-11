@@ -62,7 +62,8 @@
                             <dt>Interner Name</dt>
                             <dd>{{ category.internalName }}</dd>
                         </dl>
-                        <app-category-menu-usage [categoryId]="category.id" />
+                        <app-category-usage [categoryId]="category.id" kind="menus" />
+                        <app-category-usage [categoryId]="category.id" kind="products" />
                         @if (category.lifecycleStatus === 'ARCHIVED') {
                             <p class="muted archived-note">
                                 Archivierte Kategorien können nicht mehr bearbeitet werden.

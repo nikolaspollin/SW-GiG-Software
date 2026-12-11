@@ -1,16 +1,16 @@
-import { Component, computed, ElementRef, inject, viewChild } from '@angular/core';
+import { Component, computed, ElementRef, inject, viewChild, viewChildren } from '@angular/core';
 import { STATUS_LABELS } from '../shared/lifecycle-status';
 import { DeleteDialog } from '../shared/management/delete-dialog/delete-dialog';
 import { ManagementPage } from '../shared/management/management-page';
 import { CategoryApi, categoryErrorMessage } from './api/category-api';
 import { CategoryRequest, CategoryResponse } from './api/category-models';
-import { CategoryMenuUsage } from './category-menu-usage';
+import { CategoryUsage } from './category-usage';
 import { CategoryEditor } from './editor/category-editor';
 
 // Supplies category-specific rules and presentation to the shared management workflow.
 @Component({
     selector: 'app-category-page',
-    imports: [CategoryEditor, CategoryMenuUsage, DeleteDialog],
+    imports: [CategoryEditor, CategoryUsage, DeleteDialog],
     templateUrl: './category-page.html',
     styleUrl: '../shared/styles/management-page.css',
 })
@@ -18,6 +18,7 @@ export class CategoryPage extends ManagementPage<CategoryResponse, CategoryReque
     protected override readonly api = inject(CategoryApi);
     protected override readonly errorMessage = categoryErrorMessage;
     private readonly heading = viewChild.required<ElementRef<HTMLElement>>('heading');
+    private readonly categoryUsages = viewChildren(CategoryUsage);
 
     protected override readonly loadError =
         'Die Kategorien konnten nicht geladen werden. Bitte versuche es erneut.';
@@ -35,6 +36,14 @@ export class CategoryPage extends ManagementPage<CategoryResponse, CategoryReque
     );
     // Provide resource for UI page.
     readonly statusLabels = STATUS_LABELS;
+
+    override async reload() {
+        if (this.busy()) return;
+
+        for (const usage of this.categoryUsages()) usage.reloadIfOpen();
+
+        await super.reload();
+    }
 
     protected override canEdit(category: CategoryResponse): boolean {
         return category.lifecycleStatus !== 'ARCHIVED';
