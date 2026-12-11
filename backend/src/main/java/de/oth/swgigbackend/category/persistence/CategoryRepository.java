@@ -9,6 +9,7 @@ import org.springframework.data.repository.query.Param;
 
 import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 public interface CategoryRepository extends JpaRepository<Category, UUID> {
@@ -17,6 +18,10 @@ public interface CategoryRepository extends JpaRepository<Category, UUID> {
     // Updates may keep their own name, but may not take another category's name.
     // Updating category itself must not be considered for duplicate internal names
     boolean existsByInternalNameAndIdNot(String internalName, UUID id);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select c from Category c where c.id = :categoryId")
+    Optional<Category> findByIdForUpdate(@Param("categoryId") UUID categoryId);
 
     // Keep the categories available until their new assignments are committed.
     @Lock(LockModeType.PESSIMISTIC_WRITE)

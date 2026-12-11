@@ -62,10 +62,6 @@ classDiagram
         -boolean available
     }
 
-    class PreparationStation { }
-
-    note for PreparationStation "Definition in another Diagramm"
-
     class LifecycleStatus {
         <<enumeration>>
 
@@ -87,4 +83,3 @@ classDiagram
     MenuCategory "1" --> "0..1" ServingTimeWindow : (optional)
 
     Product "0..*" --o "1" Category
-    Product "0..*" --> "1" PreparationStation

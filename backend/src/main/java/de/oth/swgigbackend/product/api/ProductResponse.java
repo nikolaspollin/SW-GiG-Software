@@ -1,0 +1,22 @@
+package de.oth.swgigbackend.product.api;
+
+import de.oth.swgigbackend.category.api.CategoryResponse;
+import de.oth.swgigbackend.menu.domain.LifecycleStatus;
+import de.oth.swgigbackend.product.domain.Product;
+
+import java.math.BigDecimal;
+import java.util.UUID;
+
+public record ProductResponse(UUID id, String name, String description, BigDecimal price,
+                              LifecycleStatus lifecycleStatus, boolean available, CategoryResponse category) {
+    public static ProductResponse from(Product product) {
+        return new ProductResponse(
+                product.getId(),
+                product.getName(),
+                product.getDescription(),
+                product.getPrice(),
+                product.getLifecycleStatus(),
+                product.isAvailable(),
+                CategoryResponse.from(product.getCategory()));
+    }
+}
