@@ -1,0 +1,148 @@
+<main>
+    <header class="page-header">
+        <div>
+            <p class="eyebrow">Verwaltung / Speisekarten</p>
+            <h1 tabindex="-1" #heading>Produkte verwalten</h1>
+        </div>
+        <div class="actions">
+            <button type="button" (click)="reload()" [disabled]="busy()">Aktualisieren</button>
+            <button
+                type="button"
+                class="primary"
+                (click)="create($event)"
+                [disabled]="
+                    busy() ||
+                    items() === null ||
+                    !hasAssignableCategory() ||
+                    editor()?.entity === null
+                "
+            >
+                Neues Produkt
+            </button>
+        </div>
+    </header>
+
+    <p class="status-message" role="status" aria-live="polite">
+        {{ busy() ? (loading() ? 'Produkte werden geladen …' : 'Bitte warten …') : message() }}
+    </p>
+    @if (error() && !editor()) {
+        <p class="error feedback" role="alert">{{ error() }}</p>
+    }
+    @if (categoryLoadError()) {
+        <p class="error feedback" role="alert">{{ categoryLoadError() }}</p>
+    } @else if (categories() && !hasAssignableCategory()) {
+        <p class="muted feedback">Lege zuerst eine Kategorie an, um neue Produkte zu erstellen.</p>
+    }
+
+    <div class="workspace" [class.with-editor]="!!editor()">
+        <section
+            class="product-list"
+            aria-labelledby="product-list-title"
+            [attr.aria-busy]="busy()"
+        >
+            <div class="list-heading">
+                <h2 id="product-list-title">Bestehende Produkte</h2>
+                @if (items(); as current) {
+                    <span class="count" [attr.aria-label]="current.length + ' Produkte insgesamt'">
+                        {{ current.length }}
+                    </span>
+                }
+            </div>
+            @if (items() !== null) {
+                @for (product of productList(); track product.id) {
+                    <article
+                        class="product-card"
+                        [class.archived]="product.lifecycleStatus === 'ARCHIVED'"
+                    >
+                        <div class="card-heading">
+                            <h3>{{ product.name }}</h3>
+                            <span
+                                class="badge"
+                                [class.active]="product.lifecycleStatus === 'ACTIVE'"
+                                [class.archived]="product.lifecycleStatus === 'ARCHIVED'"
+                                >{{ statusLabels[product.lifecycleStatus] }}</span
+                            >
+                        </div>
+                        <dl class="product-details">
+                            <div>
+                                <dt>Kategorie</dt>
+                                <dd>{{ product.category.displayName }}</dd>
+                            </div>
+                            <div>
+                                <dt>Preis</dt>
+                                <dd>{{ formatPrice(product.price) }}</dd>
+                            </div>
+                            <div>
+                                <dt>Verfügbarkeit</dt>
+                                <dd>{{ product.available ? 'Verfügbar' : 'Ausverkauft' }}</dd>
+                            </div>
+                            @if (product.description) {
+                                <div class="product-description">
+                                    <dt>Beschreibung</dt>
+                                    <dd>{{ product.description }}</dd>
+                                </div>
+                            }
+                        </dl>
+                        @if (product.lifecycleStatus === 'ARCHIVED') {
+                            <p class="muted archived-note">
+                                Archivierte Produkte können nicht mehr bearbeitet werden.
+                            </p>
+                        } @else {
+                            <div class="actions">
+                                <button
+                                    type="button"
+                                    (click)="edit(product, $event)"
+                                    [disabled]="busy() || categories() === null"
+                                    [attr.aria-label]="'Produkt ' + product.name + ' bearbeiten'"
+                                >
+                                    Bearbeiten
+                                </button>
+                                <button
+                                    type="button"
+                                    class="danger"
+                                    (click)="requestDelete(product)"
+                                    [disabled]="busy()"
+                                    [attr.aria-label]="'Produkt ' + product.name + ' löschen'"
+                                >
+                                    Löschen
+                                </button>
+                            </div>
+                        }
+                    </article>
+                } @empty {
+                    <div class="empty-state">
+                        <h3>Noch keine Produkte vorhanden</h3>
+                    </div>
+                }
+            }
+        </section>
+        @if (editor(); as current) {
+            @if (categories(); as options) {
+                <app-product-editor
+                    [initial]="current.entity"
+                    [categories]="options"
+                    [busy]="busy()"
+                    [serverError]="error()"
+                    (saved)="save($event)"
+                    (cancelled)="cancelEditor()"
+                />
+            }
+        }
+    </div>
+</main>
+
+<app-delete-dialog
+    [open]="pendingDelete() !== null"
+    title="Produkt löschen?"
+    [description]="
+        'Das Produkt „' +
+        pendingDelete()?.name +
+        '“ wird archiviert. Es bleibt in der Übersicht sichtbar und kann anschließend nicht mehr bearbeitet werden.'
+    "
+    confirmLabel="Produkt löschen"
+    busyLabel="Produkt wird gelöscht …"
+    [busy]="busy()"
+    [error]="deleteError()"
+    (confirmed)="confirmDelete()"
+    (cancelled)="cancelDelete()"
+/>

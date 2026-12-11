@@ -1,0 +1,123 @@
+<section class="editor" aria-labelledby="product-editor-title" [attr.aria-busy]="busy()">
+    <header>
+        <p class="eyebrow">{{ initial() ? 'Produkt bearbeiten' : 'Produkt anlegen' }}</p>
+        <h2 id="product-editor-title" tabindex="-1" #heading>
+            {{ initial()?.name ?? 'Neues Produkt' }}
+        </h2>
+    </header>
+
+    @if (serverError()) {
+        <p class="error feedback" role="alert">{{ serverError() }}</p>
+    }
+
+    <form (submit)="submit($event)" novalidate>
+        <fieldset [disabled]="busy()">
+            <legend>Grunddaten</legend>
+            <div class="field">
+                <label for="product-name">Name</label>
+                <input
+                    id="product-name"
+                    type="text"
+                    [formField]="fields.name"
+                    placeholder="z. B. Cappuccino"
+                    autocomplete="off"
+                    aria-describedby="product-name-error"
+                />
+                <span id="product-name-error">
+                    @if (fields.name().invalid() && (fields.name().touched() || attempted())) {
+                        <span class="error">Bitte gib einen Namen mit 1 bis 255 Zeichen ein.</span>
+                    }
+                </span>
+            </div>
+            <div class="field">
+                <label for="product-category">Kategorie</label>
+                <select
+                    id="product-category"
+                    [formField]="fields.categoryId"
+                    aria-describedby="product-category-error"
+                >
+                    <option value="">Kategorie wählen</option>
+                    @for (category of categoryOptions(); track category.id) {
+                        <option [value]="category.id">
+                            {{ category.displayName }} ({{ category.internalName }}){{
+                                category.lifecycleStatus === 'ARCHIVED' ? ' · Archiviert' : ''
+                            }}
+                        </option>
+                    }
+                </select>
+                <span id="product-category-error">
+                    @if (categoryOptions().length === 0) {
+                        <span class="error">Lege zuerst eine Kategorie an.</span>
+                    } @else if (
+                        fields.categoryId().invalid() &&
+                        (fields.categoryId().touched() || attempted())
+                    ) {
+                        <span class="error">Bitte wähle eine Kategorie aus.</span>
+                    }
+                </span>
+            </div>
+            <div class="field">
+                <label for="product-price">Preis (€)</label>
+                <input
+                    id="product-price"
+                    type="number"
+                    step="0.01"
+                    inputmode="decimal"
+                    [formField]="fields.price"
+                    aria-describedby="product-price-error"
+                />
+                <span id="product-price-error">
+                    @if (fields.price().invalid() && (fields.price().touched() || attempted())) {
+                        <span class="error">
+                            Bitte gib einen Preis zwischen 0,00 € und 9.999.999.999,99 € mit
+                            höchstens zwei Nachkommastellen ein.
+                        </span>
+                    }
+                </span>
+            </div>
+            <div class="field">
+                <label for="product-description">Beschreibung (optional)</label>
+                <textarea
+                    id="product-description"
+                    rows="3"
+                    [formField]="fields.description"
+                    aria-describedby="product-description-error"
+                ></textarea>
+                <span id="product-description-error">
+                    @if (
+                        fields.description().invalid() &&
+                        (fields.description().touched() || attempted())
+                    ) {
+                        <span class="error">
+                            Die Beschreibung darf höchstens 1000 Zeichen enthalten.
+                        </span>
+                    }
+                </span>
+            </div>
+            <div class="field">
+                <label for="product-status">Status</label>
+                <select id="product-status" [formField]="fields.lifecycleStatus">
+                    <option value="DRAFT">Entwurf</option>
+                    <option value="ACTIVE">Aktiv</option>
+                </select>
+            </div>
+            <div class="field">
+                <label for="product-availability">Verfügbarkeit</label>
+                <select id="product-availability" [formField]="fields.available">
+                    <option value="true">Verfügbar</option>
+                    <option value="false">Ausverkauft</option>
+                </select>
+            </div>
+        </fieldset>
+
+        @if (attempted() && fields().invalid()) {
+            <p class="error" role="alert">Bitte vervollständige die markierten Angaben.</p>
+        }
+        <div class="form-actions">
+            <button class="primary" type="submit" [disabled]="busy()">
+                {{ busy() ? 'Bitte warten …' : 'Produkt speichern' }}
+            </button>
+            <button type="button" (click)="cancelled.emit()" [disabled]="busy()">Abbrechen</button>
+        </div>
+    </form>
+</section>
