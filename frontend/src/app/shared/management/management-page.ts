@@ -41,7 +41,7 @@ export abstract class ManagementPage<TEntity extends { id: string }, TRequest> i
 
     protected abstract errorMessage(error: unknown, fallback: string): string;
     protected abstract canEdit(entity: TEntity): boolean;
-    protected abstract applyDeletion(entity: TEntity): void;
+    protected abstract applyDeletion(entity: TEntity): void | Promise<void>;
     protected abstract saveSuccessMessage(entity: TEntity): string;
     protected abstract deleteSuccessMessage(entity: TEntity): string;
     // The concrete page supplies its focus target; no template references are assumed here.
@@ -51,15 +51,7 @@ export abstract class ManagementPage<TEntity extends { id: string }, TRequest> i
         void this.reload();
     }
 
-    async reload() {
-        if (this.busy()) return;
-
-        this.loading.set(true);
-
-        // Load all existing items from backend.
-        await this.run(this.api.list(), (items) => this.items.set(items), this.loadError);
-        if (!this.destroyRef.destroyed) this.loading.set(false);
-    }
+    abstract reload(): Promise<void>;
 
     // Show editor for creating a new entity.
     create(event: Event) {
@@ -78,24 +70,26 @@ export abstract class ManagementPage<TEntity extends { id: string }, TRequest> i
         const trigger = event.currentTarget as HTMLElement;
 
         // Refetch existing entity from backend to keep it up-to-date.
-        await this.run(
-            this.api.get(entity.id),
-            async (current) => {
-                // Update frontend model state.
-                this.replace(current);
+        await this.runWithBusyState(() =>
+            this.executeRequest(
+                this.api.get(entity.id),
+                async (current) => {
+                    // Update frontend model state.
+                    this.replace(current);
 
-                // Recheck the fresh details instead of trusting a potentially stale list entry.
-                if (!this.canEdit(current)) {
-                    this.error.set(this.editBlockedError);
-                    return;
-                }
+                    // Recheck the fresh details instead of trusting a potentially stale list entry.
+                    if (!this.canEdit(current)) {
+                        this.error.set(this.editBlockedError);
+                        return;
+                    }
 
-                this.editorTrigger = trigger;
-                this.editor.set({ entity: current });
+                    this.editorTrigger = trigger;
+                    this.editor.set({ entity: current });
 
-                await this.afterEditLoaded(current);
-            },
-            this.editLoadError,
+                    await this.afterEditLoaded(current);
+                },
+                this.editLoadError,
+            ),
         );
     }
 
@@ -129,18 +123,26 @@ export abstract class ManagementPage<TEntity extends { id: string }, TRequest> i
             : this.api.create(request);
 
         // Actual api call
-        await this.run(
-            source,
-            (entity) => {
-                // Update frontend model state.
-                this.replace(entity);
+        await this.runWithBusyState(() =>
+            this.executeRequest(
+                source,
+                async (entity) => {
+                    await this.applySave(entity);
+                    if (this.destroyRef.destroyed) return;
 
-                this.editor.set(null);
-                this.message.set(this.saveSuccessMessage(entity));
-                this.focusHeadingAfterRender();
-            },
-            this.saveFailedError,
+                    this.editor.set(null);
+                    this.message.set(this.saveSuccessMessage(entity));
+                    this.focusHeadingAfterRender();
+                },
+                this.saveFailedError,
+            ),
         );
+    }
+
+    // Pages can refresh their collection instead of inserting the saved entity locally.
+    // E.g. Page with pagination logic reloads its current page.
+    protected applySave(entity: TEntity): void | Promise<void> {
+        this.replace(entity);
     }
 
     // Show delete dialog.
@@ -164,21 +166,24 @@ export abstract class ManagementPage<TEntity extends { id: string }, TRequest> i
         const entity = this.pendingDelete();
         if (!entity || this.busy()) return;
 
-        await this.run(
-            this.api.delete(entity.id),
-            () => {
-                // Archiving or removing the local entry is the concrete page's decision.
-                this.applyDeletion(entity);
+        await this.runWithBusyState(() =>
+            this.executeRequest(
+                this.api.delete(entity.id),
+                async () => {
+                    // Archiving or removing the local entry is the concrete page's decision.
+                    await this.applyDeletion(entity);
+                    if (this.destroyRef.destroyed) return;
 
-                // Close editor, if the deleted category is currently opened in the editor
-                if (this.editor()?.entity?.id === entity.id) this.editor.set(null);
+                    // Close editor, if the deleted category is currently opened in the editor
+                    if (this.editor()?.entity?.id === entity.id) this.editor.set(null);
 
-                this.pendingDelete.set(null);
-                this.message.set(this.deleteSuccessMessage(entity));
-                this.focusHeadingAfterRender();
-            },
-            this.deleteFailedError,
-            this.deleteError,
+                    this.pendingDelete.set(null);
+                    this.message.set(this.deleteSuccessMessage(entity));
+                    this.focusHeadingAfterRender();
+                },
+                this.deleteFailedError,
+                this.deleteError,
+            ),
         );
     }
 
@@ -190,28 +195,46 @@ export abstract class ManagementPage<TEntity extends { id: string }, TRequest> i
         ]);
     }
 
-    // Unified loading / error handling.
-    // Cancels requests on switching pages.
-    protected async run<T>(
+    // Allow one page action at a time. Keep the UI busy until the action and its
+    // awaited follow-up requests finish, such as refreshing the list after a save.
+    // Pass a callback that returns or awaits the promises from its executeRequest() calls.
+    protected async runWithBusyState(action: () => Promise<void>, loading = false) {
+        if (this.busy()) return;
+
+        this.busy.set(true);
+        this.loading.set(loading);
+        this.message.set('');
+
+        try {
+            await action();
+        } finally {
+            if (!this.destroyRef.destroyed) {
+                this.loading.set(false);
+                this.busy.set(false);
+            }
+        }
+    }
+
+    // Execute the API request and pass its result to the supplied handler.
+    // Report request and handler failures through the supplied error signal.
+    protected async executeRequest<T>(
         request: Observable<T>,
         apply: (value: T) => void | Promise<void>,
         fallback: string,
         target: WritableSignal<string> = this.error,
     ) {
-        if (this.busy()) return;
-
-        this.busy.set(true);
         target.set('');
-        this.message.set('');
 
         try {
+            // firstValueFrom subscribes to start the request.
+            // takeUntilDestroyed ends the subscription when the page is destroyed.
             const result = await firstValueFrom(request.pipe(takeUntilDestroyed(this.destroyRef)));
+
             // Await extension hooks as well, so their failures use the same error handling.
             if (!this.destroyRef.destroyed) await apply(result);
         } catch (error: unknown) {
-            if (!this.destroyRef.destroyed) target.set(this.errorMessage(error, fallback));
-        } finally {
-            if (!this.destroyRef.destroyed) this.busy.set(false);
+            if (!this.destroyRef.destroyed)
+                target.set(this.errorMessage(error, fallback));
         }
     }
 

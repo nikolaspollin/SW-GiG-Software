@@ -33,7 +33,7 @@ const EMPTY_FILTERS: StationFilters = { name: '', type: '', active: '', targetId
     selector: 'app-preparation-stations-page',
     imports: [FormField, PreparationStationEditor],
     templateUrl: './preparation-stations-page.html',
-    styleUrls: ['../shared/styles/management-page.css', './preparation-stations-page.css'],
+    styleUrl: '../shared/styles/management-page.css',
 })
 export class PreparationStationsPage {
     private readonly api = inject(PreparationApi);

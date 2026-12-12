@@ -42,14 +42,39 @@
         >
             <div class="list-heading">
                 <h2 id="product-list-title">Bestehende Produkte</h2>
-                @if (items(); as current) {
-                    <span class="count" [attr.aria-label]="current.length + ' Produkte insgesamt'">
-                        {{ current.length }}
+                @if (pagination(); as page) {
+                    <span
+                        class="count"
+                        [attr.aria-label]="page.totalElements + ' Produkte gefunden'"
+                    >
+                        {{ page.totalElements }}
                     </span>
                 }
             </div>
-            @if (items() !== null) {
-                @for (product of productList(); track product.id) {
+            <form class="filters" (submit)="search($event)">
+                <label>Name <input type="search" [formField]="filterForm.name" /></label>
+                <label>
+                    Status
+                    <select [formField]="filterForm.lifecycleStatus">
+                        <option value="">Alle</option>
+                        <option value="DRAFT">{{ statusLabels.DRAFT }}</option>
+                        <option value="ACTIVE">{{ statusLabels.ACTIVE }}</option>
+                        <option value="ARCHIVED">{{ statusLabels.ARCHIVED }}</option>
+                    </select>
+                </label>
+                <label>
+                    Verfügbarkeit
+                    <select [formField]="filterForm.available">
+                        <option value="">Alle</option>
+                        <option value="true">Verfügbar</option>
+                        <option value="false">Ausverkauft</option>
+                    </select>
+                </label>
+                <button type="submit" [disabled]="busy() || filterForm().invalid()">Suchen</button>
+            </form>
+
+            @if (pagination(); as page) {
+                @for (product of items() ?? []; track product.id) {
                     <article
                         class="product-card"
                         [class.archived]="product.lifecycleStatus === 'ARCHIVED'"
@@ -111,8 +136,27 @@
                     </article>
                 } @empty {
                     <div class="empty-state">
-                        <h3>Noch keine Produkte vorhanden</h3>
+                        <p class="muted">Keine Produkte gefunden.</p>
                     </div>
+                }
+                @if (page.totalPages > 1) {
+                    <nav class="actions pagination" aria-label="Seiten der Produktliste">
+                        <button
+                            type="button"
+                            (click)="loadPage(page.number - 1)"
+                            [disabled]="busy() || page.number === 0"
+                        >
+                            Zurück
+                        </button>
+                        <span>Seite {{ page.number + 1 }} von {{ page.totalPages }}</span>
+                        <button
+                            type="button"
+                            (click)="loadPage(page.number + 1)"
+                            [disabled]="busy() || page.number + 1 >= page.totalPages"
+                        >
+                            Weiter
+                        </button>
+                    </nav>
                 }
             }
         </section>
@@ -137,7 +181,7 @@
     [description]="
         'Das Produkt „' +
         pendingDelete()?.name +
-        '“ wird archiviert. Es bleibt in der Übersicht sichtbar und kann anschließend nicht mehr bearbeitet werden.'
+        '“ wird archiviert und ist anschließend nur noch lesbar.'
     "
     confirmLabel="Produkt löschen"
     busyLabel="Produkt wird gelöscht …"

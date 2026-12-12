@@ -40,9 +40,18 @@ export class CategoryPage extends ManagementPage<CategoryResponse, CategoryReque
     override async reload() {
         if (this.busy()) return;
 
-        for (const usage of this.categoryUsages()) usage.reloadIfOpen();
+        for (const usage of this.categoryUsages())
+            usage.reloadIfOpen();
 
-        await super.reload();
+        await this.runWithBusyState(
+            () =>
+                this.executeRequest(
+                    this.api.list(),
+                    (categories) => this.items.set(categories),
+                    this.loadError,
+                ),
+            true,
+        );
     }
 
     protected override canEdit(category: CategoryResponse): boolean {

@@ -3,7 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import type { CategoryResponse } from '../categories/api/category-models';
-import type { ProductRequest, ProductResponse } from './api/product-models';
+import type { ProductPageResponse, ProductRequest, ProductResponse } from './api/product-models';
 import { ProductEditor } from './editor/product-editor';
 import { ProductPage } from './product-page';
 
@@ -49,14 +49,29 @@ describe('ProductPage integration', () => {
         await fixture.whenStable();
     }
 
-    // Product data and category choices come from their respective CRUD APIs.
-    async function load(products: ProductResponse[], categories = [category]) {
-        http.expectOne({ method: 'GET', url: '/api/products' }).flush(products);
+    function expectPage(number: number, filters = '') {
+        return http.expectOne({ method: 'GET', url: `/api/products?page=${number}${filters}` });
+    }
+
+    function pageResponse(
+        content: ProductResponse[],
+        number = 0,
+        totalElements = content.length,
+    ): ProductPageResponse {
+        return {
+            content,
+            page: { number, size: 20, totalElements, totalPages: Math.ceil(totalElements / 20) },
+        };
+    }
+
+    // Product results and category choices come from their respective APIs.
+    async function load(products: ProductResponse[], totalElements = products.length) {
+        expectPage(0).flush(pageResponse(products, 0, totalElements));
 
         const categoryRequest = await vi.waitFor(() =>
             http.expectOne({ method: 'GET', url: '/api/categories' }),
         );
-        categoryRequest.flush(categories);
+        categoryRequest.flush([category]);
 
         await settle();
     }
@@ -76,6 +91,50 @@ describe('ProductPage integration', () => {
         expect(active.textContent).toContain('Mit Milchschaum');
         expect(archived.querySelector('.badge')?.textContent?.trim()).toBe('Archiviert');
         expect(archived.querySelector('button')).toBeNull();
+    });
+
+    // Submit all three filters on the first page, then reuse them while browsing results.
+    it('applies filters from the first page and keeps them when paging', async () => {
+        await load([coffee], 21);
+
+        // Switch to next page.
+        const next = root.querySelector<HTMLButtonElement>('.pagination button:last-child')!;
+        next.click();
+
+        expectPage(1).flush(pageResponse([coffee], 1, 21));
+        await settle();
+        expect(next.disabled).toBe(true);
+
+        // Set all available filters.
+        const filters = root.querySelector<HTMLFormElement>('.filters')!;
+        const name = filters.querySelector<HTMLInputElement>('input[type=search]')!;
+        const [status, availability] = filters.querySelectorAll('select');
+        name.value = ' Capp ';
+        name.dispatchEvent(new Event('input'));
+        status.value = 'ACTIVE';
+        status.dispatchEvent(new Event('input'));
+        availability.value = 'false';
+        availability.dispatchEvent(new Event('input'));
+        filters.querySelector<HTMLButtonElement>('button[type=submit]')!.click();
+
+        // The number of matches comes from the response metadata.
+        const applied = '&name=Capp&lifecycleStatus=ACTIVE&available=false';
+        expectPage(0, applied).flush(pageResponse([coffee], 0, 21));
+        await settle();
+        expect(root.querySelector('.count')?.textContent?.trim()).toBe('21');
+        expect(root.querySelector('.pagination')?.textContent).toContain('Seite 1 von 2');
+
+        // An unsubmitted search term does not affect the current results.
+        name.value = 'Espresso';
+        name.dispatchEvent(new Event('input'));
+        next.click();
+
+        const secondProduct = { ...coffee, id: 'large-coffee', name: 'Cappuccino groß' };
+        expectPage(1, applied).flush(pageResponse([secondProduct], 1, 21));
+        await settle();
+
+        expect(root.querySelector('article h3')?.textContent).toBe(secondProduct.name);
+        expect(root.querySelector('.pagination')?.textContent).toContain('Seite 2 von 2');
     });
 
     // The real editor receives category choices and its output is forwarded to the product API.
@@ -102,9 +161,60 @@ describe('ProductPage integration', () => {
         const create = http.expectOne({ method: 'POST', url: '/api/products' });
         expect(create.request.body).toEqual(request);
         create.flush(coffee);
+
+        // The refreshed page supplies the saved product and the updated result count.
+        const refreshed = await vi.waitFor(() => expectPage(0));
+        refreshed.flush(pageResponse([coffee]));
         await settle();
 
         expect(root.querySelector('app-product-editor')).toBeNull();
         expect(root.querySelector('article h3')?.textContent).toBe(coffee.name);
+        expect(root.querySelector('.status-message')?.textContent).toContain('wurde gespeichert');
+    });
+
+    // Archiving the last matching item on a page sends the user back to the first result page.
+    it('returns to the first page when archiving shrinks the filtered results', async () => {
+        await load([coffee], 21);
+
+        // Set status filter and apply it
+        const status = root.querySelector<HTMLSelectElement>('.filters select')!;
+        status.value = 'ACTIVE';
+        status.dispatchEvent(new Event('input'));
+        root.querySelector<HTMLButtonElement>('.filters button[type=submit]')!.click();
+
+        const applied = '&lifecycleStatus=ACTIVE';
+        expectPage(0, applied).flush(pageResponse([coffee], 0, 21));
+        await settle();
+
+        // Switch page.
+        root.querySelector<HTMLButtonElement>('.pagination button:last-child')!.click();
+
+        const lastProduct = { ...coffee, id: 'last-coffee', name: 'Letzter Cappuccino' };
+        expectPage(1, applied).flush(pageResponse([lastProduct], 1, 21));
+        await settle();
+
+        // jsdom needs a stub for the native dialog methods.
+        const dialog = root.querySelector('dialog')!;
+        Object.defineProperties(dialog, {
+            showModal: { value: () => dialog.setAttribute('open', ''), configurable: true },
+            close: { value: () => dialog.removeAttribute('open'), configurable: true },
+        });
+
+        // Open delete dialog and confirm deletion.
+        root.querySelector<HTMLButtonElement>('article button.danger')!.click();
+        fixture.detectChanges();
+        dialog.querySelector<HTMLButtonElement>('button.danger')!.click();
+
+        http.expectOne({ method: 'DELETE', url: '/api/products/last-coffee' }).flush(null);
+
+        // Product page should detect the missing page after the first page fetch call.
+        const refreshed = await vi.waitFor(() => expectPage(1, applied));
+        refreshed.flush(pageResponse([], 1, 20));
+        expectPage(0, applied).flush(pageResponse([coffee], 0, 20));
+        await settle();
+
+        expect(root.querySelector('.pagination')).toBeNull();
+        expect(root.querySelector('article h3')?.textContent).toBe(coffee.name);
+        expect(root.querySelector('.status-message')?.textContent).toContain('wurde archiviert');
     });
 });

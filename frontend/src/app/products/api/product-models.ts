@@ -22,6 +22,22 @@ export interface ProductResponse {
     category: CategoryResponse;
 }
 
+export interface ProductFilters {
+    name: string;
+    lifecycleStatus: LifecycleStatus | '';
+    available: 'true' | 'false' | '';
+}
+
+export interface ProductPageResponse {
+    content: ProductResponse[];
+    page: {
+        number: number;
+        size: number;
+        totalElements: number;
+        totalPages: number;
+    };
+}
+
 export interface CategoryProductResponse {
     id: string;
     name: string;

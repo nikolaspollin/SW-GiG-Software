@@ -32,19 +32,22 @@ the create/update payload. See [`MenuPage`](src/app/menus/menu-page.ts) and
   templates and additional domain actions belong to the concrete page.
 - **API contract:** Services implement
   [`CrudApi<TEntity, TRequest>`](src/app/shared/management/crud-api.ts), exposing
-  `list`, `get`, `create`, `update` and `delete` as Observables. The base class uses
-  this interface; the concrete page supplies its service.
-- **Deletion and success messages:** `applyDeletion()` updates local data after a
+  `get`, `create`, `update` and `delete` as Observables. Each page implements
+  `reload()` and supplies its own list query and response handling.
+- **Deletion and success messages:** `applyDeletion()` updates the list after a
   successful DELETE. Menus and categories archive entries; other domains may remove
-  them. Supply the respective texts through `saveSuccessMessage()` and
+  them. Pages with server-side pagination can reload their results in `applySave()`
+  and `applyDeletion()`. Supply the respective texts through `saveSuccessMessage()` and
   `deleteSuccessMessage()`.
 - **Editors and dialogs:** Domain editors own form state and validation and emit
   save/cancel events; the page performs API calls. The shared
   [`DeleteDialog`](src/app/shared/management/delete-dialog/delete-dialog.ts) receives
   texts, busy/error state and `[open]="pendingDelete() !== null"`. Bind its
   `confirmed` and `cancelled` outputs to `confirmDelete()` and `cancelDelete()`.
-- **Extensions:** Reuse `run()` for request/error handling and `replace()` to update
-  stored entries. Override `afterEditLoaded()` for extra work when editing; async
+- **Extensions:** Use `runWithBusyState()` to keep a page action busy and `executeRequest()` to
+  execute each request with shared error and cancellation handling. Pass `true` as
+  the second argument to `runWithBusyState()` to show the loading state. Use `replace()`
+  to update stored entries. Override `afterEditLoaded()` for extra work when editing; async
   hooks are awaited. If overriding `ngOnInit()`, call `super.ngOnInit()` to preserve
   the initial load.
 - **Tests:** Cover shared workflows in `ManagementPage` tests and dialog behavior

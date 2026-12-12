@@ -31,7 +31,6 @@ import {
 import { MenuEditor } from './editor/menu-editor';
 import { MenuCategoryEditor } from './category-editor/menu-category-editor';
 
-// TODO Could be generic interface for future use cases like products
 interface AssignmentList {
     entries: readonly MenuCategoryResponse[];
     loading: boolean;
@@ -102,6 +101,18 @@ export class MenuPage extends ManagementPage<MenuResponse, MenuRequest> {
     protected readonly assignmentLoadError = computed(
         () => this.editorAssignments().error || this.catalogError(),
     );
+
+    override reload() {
+        return this.runWithBusyState(
+            () =>
+                this.executeRequest(
+                    this.api.list(),
+                    (menus) => this.items.set(menus),
+                    this.loadError,
+                ),
+            true,
+        );
+    }
 
     protected async refreshOverview() {
         await this.reload();

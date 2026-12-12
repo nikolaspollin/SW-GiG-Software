@@ -1,15 +1,30 @@
-import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse, HttpParams } from '@angular/common/http';
 import { inject, Service } from '@angular/core';
 import type { CrudApi } from '../../shared/management/crud-api';
-import type { ProductRequest, ProductResponse } from './product-models';
+import type {
+    ProductFilters,
+    ProductPageResponse,
+    ProductRequest,
+    ProductResponse,
+} from './product-models';
 
 @Service()
 export class ProductApi implements CrudApi<ProductResponse, ProductRequest> {
     private readonly http = inject(HttpClient);
     private readonly root = '/api/products';
 
-    list() {
-        return this.http.get<ProductResponse[]>(this.root);
+    list(filters: ProductFilters, page: number) {
+        let params = new HttpParams().set('page', page);
+        const name = filters.name.trim();
+
+        if (name)
+            params = params.set('name', name);
+        if (filters.lifecycleStatus)
+            params = params.set('lifecycleStatus', filters.lifecycleStatus);
+        if (filters.available)
+            params = params.set('available', filters.available);
+
+        return this.http.get<ProductPageResponse>(this.root, { params });
     }
 
     get(id: string) {
