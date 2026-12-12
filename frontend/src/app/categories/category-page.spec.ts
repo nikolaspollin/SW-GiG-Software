@@ -2,6 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import type { MenuResponse } from '../menus/api/menu-models';
+import type { CategoryProductResponse } from '../products/api/product-models';
 import { CategoryResponse } from './api/category-models';
 import { CategoryPage } from './category-page';
 
@@ -95,19 +96,20 @@ describe('CategoryPage integration', () => {
 
     it('loads menu usage for an archived category on demand and lets the user retry', async () => {
         // Mock backend response categories & trigger actual page load
-        await load([
-            category,
-            {
-                id: 'archived',
-                displayName: 'Desserts',
-                internalName: 'desserts',
-                lifecycleStatus: 'ARCHIVED',
-            },
-        ]);
+        const archivedCategory: CategoryResponse = {
+            id: 'archived',
+            displayName: 'Desserts',
+            internalName: 'desserts',
+            lifecycleStatus: 'ARCHIVED',
+        };
+        await load([category, archivedCategory]);
 
         const [archived, active] = root.querySelectorAll('article');
         const url = '/api/categories/archived/menus';
-        const disclosure = archived.querySelector('summary')!;
+        const disclosure = archived.querySelector<HTMLElement>(
+            'app-category-usage[kind="menus"] summary',
+        )!;
+        expect(disclosure.textContent?.trim()).toBe('Verwendet in');
 
         http.expectNone(url);
 
@@ -129,21 +131,140 @@ describe('CategoryPage integration', () => {
         // Retry after failed api request
         button('Erneut versuchen', archived).click();
         fixture.detectChanges();
-        const menus: MenuResponse[] = [
-            {
-                id: 'menu-1',
-                name: 'Abendkarte',
-                lifecycleStatus: 'ARCHIVED',
-                servingDays: { regularDays: ['FRIDAY'] },
-                servingTimeWindow: { startTime: '18:00', endTime: '22:00' },
-            },
-        ];
-        http.expectOne(url).flush(menus);
+        const menu: MenuResponse = {
+            id: 'menu-1',
+            name: 'Abendkarte',
+            lifecycleStatus: 'ARCHIVED',
+            servingDays: { regularDays: ['FRIDAY'] },
+            servingTimeWindow: { startTime: '18:00', endTime: '22:00' },
+        };
+        http.expectOne(url).flush([menu]);
         await settle();
 
         expect(archived.querySelector('li')?.textContent).toContain('Abendkarte');
         expect(active.textContent).not.toContain('Abendkarte');
         http.expectNone('/api/categories/category-1/menus');
+
+        // Refresh reloads the open menu list and leaves the closed list idle.
+        button('Aktualisieren').click();
+        fixture.detectChanges();
+
+        http.expectOne('/api/categories').flush([category, archivedCategory]);
+        http.expectOne(url).flush([{ ...menu, name: 'Festtagskarte' }]);
+        await settle();
+
+        expect(archived.querySelector('li')?.textContent).toContain('Festtagskarte');
+        // Closed summary must not issue a request.
+        http.expectNone('/api/categories/category-1/menus');
+    });
+
+    // Each card loads only its own products once opened and refreshes while it is open.
+    it('loads the products of expanded categories on demand', async () => {
+        const desserts: CategoryResponse = {
+            id: 'category-2',
+            displayName: 'Desserts',
+            internalName: 'desserts',
+            lifecycleStatus: 'ACTIVE',
+        };
+        await load([category, desserts]);
+        const [dessertCard, drinksCard] = root.querySelectorAll('article');
+        const dessertDetails = dessertCard.querySelector(
+            'app-category-usage[kind="products"] details',
+        )!;
+        const drinksDetails = drinksCard.querySelector(
+            'app-category-usage[kind="products"] details',
+        )!;
+
+        const drinksUrl = `/api/categories/${category.id}/products`;
+        const dessertsUrl = `/api/categories/${desserts.id}/products`;
+        const coffee: CategoryProductResponse = {
+            id: 'product-1',
+            name: 'Kaffee',
+            lifecycleStatus: 'ACTIVE',
+        };
+
+        // Closed summary must not issue a request.
+        http.expectNone(drinksUrl);
+        http.expectNone(dessertsUrl);
+
+        // Opening the drinks section leaves the dessert products unloaded.
+        drinksDetails.querySelector('summary')!.click();
+        const drinksRequest = await vi.waitFor(() => {
+            fixture.detectChanges();
+            return http.expectOne({ method: 'GET', url: drinksUrl });
+        });
+        http.expectNone(dessertsUrl);
+
+        drinksRequest.flush([
+            { id: 'product-3', name: 'Zitronenlimonade', lifecycleStatus: 'ACTIVE' },
+            coffee,
+        ] satisfies CategoryProductResponse[]);
+
+        dessertDetails.querySelector('summary')!.click();
+        const dessertsRequest = await vi.waitFor(() => {
+            fixture.detectChanges();
+            return http.expectOne({ method: 'GET', url: dessertsUrl });
+        });
+
+        dessertsRequest.flush([
+            { id: 'product-2', name: 'Kuchen', lifecycleStatus: 'ARCHIVED' },
+        ] satisfies CategoryProductResponse[]);
+        await settle();
+
+        expect(
+            [...drinksDetails.querySelectorAll('li')].map((item) => item.textContent?.trim()),
+        ).toEqual(['Kaffee', 'Zitronenlimonade']);
+
+        expect(dessertDetails.querySelectorAll('li')).toHaveLength(1);
+        expect(dessertDetails.querySelector('li')?.textContent).toContain('Kuchen');
+        expect(dessertDetails.querySelector('li')?.textContent).toContain('(archiviert)');
+
+        // Refresh reloads the still-open list and leaves the closed list idle.
+        // Close desserts list
+        dessertDetails.querySelector('summary')!.click();
+
+        button('Aktualisieren').click();
+        fixture.detectChanges();
+
+        http.expectOne('/api/categories').flush([category, desserts]);
+        http.expectOne(drinksUrl).flush([{ ...coffee, name: 'Espresso' }]);
+
+        await settle();
+        expect(drinksDetails.querySelector('li')?.textContent).toContain('Espresso');
+
+        // No further requests
+        http.expectNone(dessertsUrl);
+        http.expectNone('/api/products');
+    });
+
+    // Retry a failed category request, then distinguish an empty list from an error.
+    it('retries a failed product preview and shows the empty state', async () => {
+        await load();
+
+        const details = root.querySelector('app-category-usage[kind="products"] details')!;
+        const url = `/api/categories/${category.id}/products`;
+
+        details.querySelector('summary')!.click();
+        const request = await vi.waitFor(() => {
+            fixture.detectChanges();
+            return http.expectOne(url);
+        });
+
+        request.flush(null, { status: 500, statusText: 'Server Error' });
+        await settle();
+
+        expect(details.querySelector('[role=alert]')?.textContent).toContain(
+            'Die Produkte konnten nicht geladen werden.',
+        );
+
+        // Retry product fetching
+        button('Erneut versuchen', details).click();
+
+        fixture.detectChanges();
+        http.expectOne(url).flush([]);
+        await settle();
+
+        expect(details.textContent).toContain('Keine Produkte zugeordnet.');
     });
 
     // Check feature wiring: show name conflicts, create from the real editor and archive via the dialog.

@@ -1,0 +1,45 @@
+import type { CategoryResponse } from '../../categories/api/category-models';
+import type { LifecycleStatus } from '../../shared/lifecycle-status';
+
+export type EditableProductStatus = Exclude<LifecycleStatus, 'ARCHIVED'>;
+
+export interface ProductRequest {
+    name: string;
+    description: string | null;
+    price: number;
+    lifecycleStatus: EditableProductStatus;
+    available: boolean;
+    categoryId: string;
+}
+
+export interface ProductResponse {
+    id: string;
+    name: string;
+    description: string | null;
+    price: number;
+    lifecycleStatus: LifecycleStatus;
+    available: boolean;
+    category: CategoryResponse;
+}
+
+export interface ProductFilters {
+    name: string;
+    lifecycleStatus: LifecycleStatus | '';
+    available: 'true' | 'false' | '';
+}
+
+export interface ProductPageResponse {
+    content: ProductResponse[];
+    page: {
+        number: number;
+        size: number;
+        totalElements: number;
+        totalPages: number;
+    };
+}
+
+export interface CategoryProductResponse {
+    id: string;
+    name: string;
+    lifecycleStatus: LifecycleStatus;
+}

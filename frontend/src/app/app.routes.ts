@@ -13,6 +13,11 @@ export const routes: Routes = [
         loadComponent: () => import('./categories/category-page').then((m) => m.CategoryPage),
     },
     {
+        path: 'admin/products',
+        title: 'Produkte verwalten | GIG',
+        loadComponent: () => import('./products/product-page').then((m) => m.ProductPage),
+    },
+    {
         path: 'admin/preparation-stations',
         title: 'Stationen verwalten | GIG',
         loadComponent: () =>

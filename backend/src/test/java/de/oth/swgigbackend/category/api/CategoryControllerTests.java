@@ -3,6 +3,8 @@ package de.oth.swgigbackend.category.api;
 import de.oth.swgigbackend.category.domain.Category;
 import de.oth.swgigbackend.category.persistence.CategoryRepository;
 import de.oth.swgigbackend.menu.domain.LifecycleStatus;
+import de.oth.swgigbackend.product.domain.Product;
+import de.oth.swgigbackend.product.persistence.ProductRepository;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -12,6 +14,7 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import tools.jackson.databind.json.JsonMapper;
 
+import java.math.BigDecimal;
 import java.util.UUID;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
@@ -29,9 +32,11 @@ class CategoryControllerTests {
     @Autowired MockMvc mvc;
     @Autowired JsonMapper json;
     @Autowired CategoryRepository categories;
+    @Autowired ProductRepository products;
 
     @AfterEach
     void cleanUp() {
+        products.deleteAll();
         categories.deleteAll();
     }
 
@@ -52,6 +57,36 @@ class CategoryControllerTests {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(1))
                 .andExpect(jsonPath("$[0].internalName").value("drinks"));
+    }
+
+    // The category filter returns a compact overview, including archived products.
+    @Test
+    void listsProductsOfRequestedCategory() throws Exception {
+        var drinks = save("drinks", LifecycleStatus.ACTIVE);
+        var desserts = save("desserts", LifecycleStatus.ACTIVE);
+
+        var coffee = products.save(new Product("Cappuccino", null, new BigDecimal("3.25"),
+                LifecycleStatus.ARCHIVED, true, drinks));
+        products.save(new Product("Tiramisu", null, new BigDecimal("4.50"),
+                LifecycleStatus.ACTIVE, true, desserts));
+
+        mvc.perform(get("/categories/{id}/products", drinks.getId()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].id").value(coffee.getId().toString()))
+                .andExpect(jsonPath("$[0].name").value("Cappuccino"))
+                .andExpect(jsonPath("$[0].lifecycleStatus").value("ARCHIVED"))
+                .andExpect(jsonPath("$[0].category").doesNotHaveJsonPath());
+    }
+
+    // An existing category without any products returns an empty list.
+    @Test
+    void listsNoProductsForEmptyCategory() throws Exception {
+        var category = save("empty", LifecycleStatus.DRAFT);
+
+        mvc.perform(get("/categories/{id}/products", category.getId()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(0));
     }
 
     // Follow-up GETs verify that PUT and DELETE really commit changes, including archiving.
@@ -92,7 +127,12 @@ class CategoryControllerTests {
     // Translate the service's missing-category exception into an HTTP 404 problem response.
     @Test
     void returnsNotFoundForMissingCategory() throws Exception {
-        mvc.perform(get("/categories/{id}", UUID.randomUUID()))
+        var missingId = UUID.randomUUID();
+
+        mvc.perform(get("/categories/{id}", missingId))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.detail").value("Category not found"));
+        mvc.perform(get("/categories/{id}/products", missingId))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.detail").value("Category not found"));
     }
