@@ -1,20 +1,34 @@
 import { Routes } from '@angular/router';
+import { roleGuard } from './auth/auth-guard';
 
 export const routes: Routes = [
     { path: '', pathMatch: 'full', redirectTo: 'admin/menus' },
     {
+        path: 'login',
+        title: 'Anmelden | GIG',
+        loadComponent: () => import('./auth/login-page').then((m) => m.LoginPage),
+    },
+    {
+        path: 'no-access',
+        title: 'Keine Berechtigung | GIG',
+        loadComponent: () => import('./auth/no-access-page').then((m) => m.NoAccessPage),
+    },
+    {
         path: 'admin/menus',
         title: 'Menüs verwalten | GIG',
+        canActivate: [roleGuard('MANAGER')],
         loadComponent: () => import('./menus/menu-page').then((m) => m.MenuPage),
     },
     {
         path: 'admin/categories',
         title: 'Kategorien verwalten | GIG',
+        canActivate: [roleGuard('MANAGER')],
         loadComponent: () => import('./categories/category-page').then((m) => m.CategoryPage),
     },
     {
         path: 'admin/preparation-stations',
         title: 'Stationen verwalten | GIG',
+        canActivate: [roleGuard('MANAGER')],
         loadComponent: () =>
             import('./preparation/preparation-stations-page').then((m) => m.PreparationStationsPage),
     },
