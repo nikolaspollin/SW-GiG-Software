@@ -1,0 +1,182 @@
+<section
+    class="editor"
+    aria-labelledby="menu-category-editor-title"
+    [attr.aria-busy]="busy() || loading()"
+>
+    <header class="editor-heading">
+        <div>
+            <h2 id="menu-category-editor-title" tabindex="-1" #heading>Kategorien zuordnen</h2>
+            <p>{{ menu().name }}</p>
+            <p class="muted hint">Angebotszeit: {{ windowLabel(menu().servingTimeWindow) }}</p>
+        </div>
+        <button type="button" (click)="closed.emit()" [disabled]="busy()">Schließen</button>
+    </header>
+
+    @if (loading()) {
+        <p role="status">Kategorien werden geladen …</p>
+    } @else if (loadError()) {
+        <p class="error feedback" role="alert">{{ loadError() }}</p>
+        <button type="button" (click)="retryRequested.emit()" [disabled]="busy()">
+            Erneut versuchen
+        </button>
+    } @else {
+        @if (serverError()) {
+            <div class="feedback">
+                <p class="error" role="alert">{{ serverError() }}</p>
+                <button type="button" (click)="retryRequested.emit()" [disabled]="busy()">
+                    Daten neu laden
+                </button>
+            </div>
+        }
+
+        <section aria-labelledby="existing-menu-categories-title">
+            <h3 id="existing-menu-categories-title">Vorhandene Zuordnungen</h3>
+            @if (assignments().length) {
+                <ul class="assignment-list">
+                    @for (assignment of assignments(); track assignment.id) {
+                        <li>
+                            <h4>{{ categoryLabel(assignment.category) }}</h4>
+                            <p class="muted hint">
+                                Position {{ assignment.displayOrder }} ·
+                                {{ statusLabels[assignment.category.lifecycleStatus] }}
+                            </p>
+                            @if (assignment.servingTimeWindow; as window) {
+                                <p>{{ windowLabel(window) }}</p>
+                            } @else {
+                                <p class="muted hint">Zeitfenster wie Menü</p>
+                            }
+
+                            @if (editing()?.id === assignment.id) {
+                                <form
+                                    class="assignment-edit"
+                                    aria-label="Zuordnung bearbeiten"
+                                    #editForm
+                                    (submit)="submitEdit($event)"
+                                    novalidate
+                                >
+                                    <fieldset [disabled]="blocked()">
+                                        <ng-container
+                                            *ngTemplateOutlet="
+                                                assignmentFields;
+                                                context: { $implicit: editFields }
+                                            "
+                                        />
+                                        @if (editError()) {
+                                            <p class="error feedback" role="alert">
+                                                {{ editError() }}
+                                            </p>
+                                        }
+                                        <div class="form-actions">
+                                            <button type="submit" class="primary">
+                                                Zuordnung speichern
+                                            </button>
+                                            <button type="button" (click)="cancelEdit()">
+                                                Abbrechen
+                                            </button>
+                                        </div>
+                                    </fieldset>
+                                </form>
+                            } @else if (!readonlyMenu()) {
+                                <div class="form-actions assignment-actions">
+                                    <button
+                                        type="button"
+                                        (click)="startEdit(assignment)"
+                                        [disabled]="blocked() || !!editing()"
+                                        [attr.aria-label]="
+                                            'Zuordnung ' +
+                                            categoryLabel(assignment.category) +
+                                            ' bearbeiten'
+                                        "
+                                    >
+                                        Bearbeiten
+                                    </button>
+                                    <button
+                                        type="button"
+                                        class="danger"
+                                        (click)="removeRequested.emit(assignment)"
+                                        [disabled]="blocked() || !!editing()"
+                                        [attr.aria-label]="
+                                            'Zuordnung ' +
+                                            categoryLabel(assignment.category) +
+                                            ' entfernen'
+                                        "
+                                    >
+                                        Entfernen
+                                    </button>
+                                </div>
+                            }
+                        </li>
+                    }
+                </ul>
+            } @else {
+                <p class="muted">Diesem Menü sind noch keine Kategorien zugeordnet.</p>
+            }
+        </section>
+
+        @if (!readonlyMenu()) {
+            <section class="new-assignments" aria-labelledby="new-menu-categories-title">
+                <h3 id="new-menu-categories-title">Neue Zuordnungen</h3>
+                @if (availableCategories().length) {
+                    <fieldset class="category-picker" [disabled]="blocked()">
+                        <legend>Kategorien auswählen</legend>
+                        @for (category of availableCategories(); track category.id) {
+                            <label class="picker-option">
+                                <input
+                                    type="checkbox"
+                                    [checked]="selectedIds().has(category.id)"
+                                    (change)="toggleCategory(category, $event)"
+                                />
+                                <span>{{ categoryLabel(category) }}</span>
+                            </label>
+                        }
+                    </fieldset>
+                } @else {
+                    <p class="muted">Keine weiteren Kategorien verfügbar.</p>
+                }
+                
+                @if (newRows().length) {
+                    <form (submit)="submitAdd($event)" aria-label="Neue Zuordnungen" novalidate>
+                        @for (row of newRows(); track row.category.id) {
+                            <fieldset class="assignment-draft" [disabled]="blocked()">
+                                <legend>{{ categoryLabel(row.category) }}</legend>
+                                <ng-container
+                                    *ngTemplateOutlet="
+                                        assignmentFields;
+                                        context: { $implicit: newFields[$index] }
+                                    "
+                                />
+                                <button type="button" (click)="discardDraft(row.category.id)">
+                                    Aus Auswahl entfernen
+                                </button>
+                            </fieldset>
+                        }
+                        @if (addError()) {
+                            <p class="error feedback" role="alert">{{ addError() }}</p>
+                        }
+                        <button class="primary" type="submit" [disabled]="blocked()">
+                            Kategorien hinzufügen
+                        </button>
+                    </form>
+                }
+            </section>
+        }
+    }
+</section>
+
+<ng-template #assignmentFields let-fields>
+    <label class="field position-field">
+        Position
+        <input type="number" step="1" [formField]="fields.displayOrder" />
+    </label>
+    <p class="muted hint">Für die gesamte Menüzeit beide Uhrzeiten frei lassen.</p>
+    <div class="time-fields">
+        <label class="field">
+            Beginn
+            <input type="time" step="any" [formField]="fields.startTime" />
+        </label>
+        <label class="field">
+            Ende
+            <input type="time" step="any" [formField]="fields.endTime" />
+        </label>
+    </div>
+</ng-template>

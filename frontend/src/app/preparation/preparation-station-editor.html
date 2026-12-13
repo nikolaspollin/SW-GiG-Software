@@ -1,0 +1,148 @@
+<section class="editor" aria-labelledby="station-editor-title" [attr.aria-busy]="busy()">
+    <header>
+        <h2 id="station-editor-title" #heading tabindex="-1">
+            {{ initial() ? 'Station bearbeiten' : 'Station anlegen' }}
+        </h2>
+    </header>
+    @if (serverError()) {
+        <p role="alert" class="error feedback">{{ serverError() }}</p>
+    }
+    <form aria-label="Stationsdaten" (submit)="saveStation($event)">
+        <fieldset [disabled]="busy()">
+            <div class="field">
+                <label for="station-name">Name der Station</label>
+                <input id="station-name" [formField]="stationForm.name" />
+            </div>
+            <div class="field">
+                <label for="station-type">Stationsart</label>
+                <select id="station-type" [formField]="stationForm.type">
+                    <option value="KITCHEN">Küche</option>
+                    <option value="BAR">Schänke</option>
+                </select>
+            </div>
+            <div class="field">
+                <label for="station-capacity">Kapazität (gleichzeitige Aufträge)</label>
+                <input
+                    id="station-capacity"
+                    type="number"
+                    step="1"
+                    [formField]="stationForm.capacity"
+                />
+            </div>
+            <label class="check">
+                <input type="checkbox" [formField]="stationForm.active" /> Station aktiv
+            </label>
+            @if (stationValues().active) {
+                <label class="check">
+                    <input type="checkbox" [formField]="stationForm.acceptingOrders" />
+                    Neue Bestellungen annehmen
+                </label>
+            }
+            <div class="form-actions">
+                <button type="submit" class="primary" [disabled]="stationForm().invalid()">
+                    Station speichern
+                </button>
+                <button type="button" (click)="cancelled.emit()">Schließen</button>
+            </div>
+        </fieldset>
+    </form>
+
+    @if (initial()) {
+        <section class="station-rules" aria-labelledby="routing-heading">
+            <h3 id="routing-heading">Zuordnungen</h3>
+            <ul class="rule-list">
+                @for (rule of rules(); track rule.id) {
+                    <li>
+                        <p>
+                            {{ rule.targetType === 'CATEGORY' ? 'Kategorie' : 'Produkt' }}
+                            {{ ruleLabel(rule) }}
+                            @if (!rule.active) {
+                                <span class="muted"> · Inaktiv</span>
+                            }
+                        </p>
+                        <div class="actions">
+                            <button
+                                type="button"
+                                [disabled]="busy()"
+                                (click)="editRule(rule)"
+                                [attr.aria-label]="'Zuordnung ' + ruleLabel(rule) + ' bearbeiten'"
+                            >
+                                Bearbeiten
+                            </button>
+                            <button
+                                type="button"
+                                [disabled]="busy()"
+                                class="danger"
+                                (click)="ruleRemoved.emit(rule.id)"
+                                [attr.aria-label]="'Zuordnung ' + ruleLabel(rule) + ' entfernen'"
+                            >
+                                Entfernen
+                            </button>
+                        </div>
+                    </li>
+                } @empty {
+                    <li class="muted">Noch keine Zuordnungen.</li>
+                }
+            </ul>
+            <form aria-label="Zuordnung" (submit)="saveRule($event)">
+                <fieldset [disabled]="busy()">
+                    <legend>
+                        {{ editingRule() ? 'Zuordnung bearbeiten' : 'Zuordnung hinzufügen' }}
+                    </legend>
+                    <div class="field">
+                        <label for="station-rule-target">Gilt für</label>
+                        <select
+                            id="station-rule-target"
+                            [formField]="ruleForm.targetType"
+                            (change)="ruleForm.targetId().reset('')"
+                        >
+                            <option value="CATEGORY">Kategorie</option>
+                            <option value="PRODUCT">Produkt</option>
+                        </select>
+                        <p class="muted hint">
+                            Eine Produktzuordnung hat Vorrang vor der Kategorie.
+                        </p>
+                    </div>
+                    <div class="field">
+                        <label for="station-rule-option">{{ targetName() }}</label>
+                        <select id="station-rule-option" [formField]="ruleForm.targetId">
+                            <option value="">{{ targetName() }} wählen</option>
+                            @if (missingTarget()) {
+                                <option [value]="ruleValues().targetId">
+                                    {{ ruleLabel(ruleValues()) }}
+                                </option>
+                            }
+                            @for (option of availableOptions(); track option.id) {
+                                <option [value]="option.id">{{ option.label }}</option>
+                            }
+                        </select>
+                        @if (!availableOptions()) {
+                            <p class="error hint">
+                                Die Auswahl konnte nicht geladen werden. Bitte aktualisieren.
+                            </p>
+                        } @else if (availableOptions()?.length === 0) {
+                            <p class="muted hint">Keine Einträge verfügbar.</p>
+                        }
+                    </div>
+                    <label class="check">
+                        <input type="checkbox" [formField]="ruleForm.active" /> Zuordnung aktiv
+                    </label>
+                    <div class="form-actions">
+                        <button
+                            type="submit"
+                            class="primary"
+                            [disabled]="
+                                ruleForm().invalid() || (ruleValues().active && missingTarget())
+                            "
+                        >
+                            Zuordnung speichern
+                        </button>
+                        @if (editingRule()) {
+                            <button type="button" (click)="cancelRuleEdit()">Abbrechen</button>
+                        }
+                    </div>
+                </fieldset>
+            </form>
+        </section>
+    }
+</section>

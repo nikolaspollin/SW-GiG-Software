@@ -1,0 +1,107 @@
+package de.oth.swgigbackend.product.application;
+
+import de.oth.swgigbackend.category.application.ArchivedCategoryException;
+import de.oth.swgigbackend.category.application.CategoryNotFoundException;
+import de.oth.swgigbackend.category.domain.Category;
+import de.oth.swgigbackend.category.persistence.CategoryRepository;
+import de.oth.swgigbackend.menu.domain.LifecycleStatus;
+import de.oth.swgigbackend.product.api.CategoryProductResponse;
+import de.oth.swgigbackend.product.api.ProductRequest;
+import de.oth.swgigbackend.product.api.ProductResponse;
+import de.oth.swgigbackend.product.domain.Product;
+import de.oth.swgigbackend.product.persistence.ProductRepository;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.List;
+import java.util.UUID;
+
+@Service
+public class ProductService {
+    private final ProductRepository productRepository;
+    private final CategoryRepository categoryRepository;
+
+    public ProductService(ProductRepository productRepository, CategoryRepository categoryRepository) {
+        this.productRepository = productRepository;
+        this.categoryRepository = categoryRepository;
+    }
+
+    @Transactional(readOnly = true)
+    public Page<ProductResponse> getProducts(String name, LifecycleStatus lifecycleStatus,
+                                             Boolean available, Pageable pageable) {
+        // Treat SQL LIKE wildcards in the search term as literal characters.
+        String pattern = "%" + name.strip().replace("!", "!!").replace("%", "!%").replace("_", "!_") + "%";
+
+        return productRepository.search(pattern, lifecycleStatus, available, pageable)
+                .map(ProductResponse::from);
+    }
+
+    @Transactional(readOnly = true)
+    public List<CategoryProductResponse> getProductsByCategory(UUID categoryId) {
+        if (!categoryRepository.existsById(categoryId))
+            throw new CategoryNotFoundException();
+
+        return productRepository.findAllByCategoryId(categoryId)
+                .stream()
+                .map(CategoryProductResponse::from)
+                .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public ProductResponse getProduct(UUID productId) {
+        return ProductResponse.from(requireProduct(productId));
+    }
+
+    @Transactional
+    public ProductResponse createProduct(ProductRequest request) {
+        if (request.lifecycleStatus() == LifecycleStatus.ARCHIVED)
+            throw new ArchivedProductException();
+
+        var category = requireAssignableCategory(request.categoryId());
+
+        var product = new Product(request.name(), request.description(), request.price(),
+                request.lifecycleStatus(), request.available(), category);
+
+        return ProductResponse.from(productRepository.save(product));
+    }
+
+    @Transactional
+    public ProductResponse updateProduct(UUID productId, ProductRequest request) {
+        var product = requireProduct(productId);
+        // Archived state should only be created through delete call
+        if (product.getLifecycleStatus() == LifecycleStatus.ARCHIVED || request.lifecycleStatus() == LifecycleStatus.ARCHIVED)
+            throw new ArchivedProductException();
+
+        // Existing associations survive category archiving. A move requires an assignable category.
+        var category = product.getCategory();
+        if (!category.getId().equals(request.categoryId()))
+            category = requireAssignableCategory(request.categoryId());
+
+        // Database entry stays up to date as JPA object is requested through requireProduct
+        product.update(request.name(), request.description(), request.price(),
+                request.lifecycleStatus(), request.available(), category);
+
+        return ProductResponse.from(product);
+    }
+
+    @Transactional
+    public void deleteProduct(UUID productId) {
+        requireProduct(productId).archive();
+    }
+
+    private Product requireProduct(UUID productId) {
+        return productRepository.findById(productId).orElseThrow(ProductNotFoundException::new);
+    }
+
+    private Category requireAssignableCategory(UUID categoryId) {
+        // Keep the category's status stable until the new association is committed.
+        var category = categoryRepository.findByIdForUpdate(categoryId).orElseThrow(CategoryNotFoundException::new);
+
+        if (category.getLifecycleStatus() == LifecycleStatus.ARCHIVED)
+            throw new ArchivedCategoryException("Archived categories cannot be assigned to a product");
+
+        return category;
+    }
+}

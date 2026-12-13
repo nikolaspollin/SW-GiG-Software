@@ -40,7 +40,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @AutoConfigureMockMvc
 @ActiveProfiles("cart-demo")
 class CartIntegrationTests {
-    private static final String ROOT = "/api/order-drafts";
+    private static final String ROOT = "/order-drafts";
     private static final String TABLE_ONE = "Bearer demo-table-1";
     private static final String TABLE_TWO = "Bearer demo-table-2";
 

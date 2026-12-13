@@ -21,7 +21,7 @@ class SwGiGBackendApplicationTests {
 
     @Test
     void demoTablesAreOnlyAvailableInTheDemoProfile() throws Exception {
-        mvc.perform(get("/api/order-drafts/current").header("Authorization", "Bearer demo-table-1"))
+        mvc.perform(get("/order-drafts/current").header("Authorization", "Bearer demo-table-1"))
                 .andExpect(status().isServiceUnavailable());
     }
 }

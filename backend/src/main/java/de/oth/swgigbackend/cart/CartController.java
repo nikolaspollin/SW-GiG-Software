@@ -20,7 +20,7 @@ import org.springframework.web.server.ResponseStatusException;
 import java.util.UUID;
 
 @RestController
-@RequestMapping("/api/order-drafts")
+@RequestMapping("/order-drafts")
 public class CartController {
     private static final String BEARER_PREFIX = "Bearer ";
 

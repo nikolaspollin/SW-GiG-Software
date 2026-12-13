@@ -1,0 +1,82 @@
+<section class="editor" aria-labelledby="category-editor-title" [attr.aria-busy]="busy()">
+    <header>
+        <p class="eyebrow">{{ initial() ? 'Kategorie bearbeiten' : 'Kategorie anlegen' }}</p>
+        <h2 id="category-editor-title" tabindex="-1" #heading>
+            {{ initial() ? initial()?.displayName : 'Neue Kategorie' }}
+        </h2>
+    </header>
+
+    @if (serverError()) {
+        <p class="error feedback" role="alert">{{ serverError() }}</p>
+    }
+
+    <form (submit)="submit($event)" novalidate>
+        <fieldset [disabled]="busy()">
+            <legend>Grunddaten</legend>
+            <div class="field">
+                <label for="category-display-name">Anzeigename</label>
+                <input
+                    id="category-display-name"
+                    type="text"
+                    [formField]="fields.displayName"
+                    placeholder="z. B. Getränke"
+                    autocomplete="off"
+                    aria-describedby="category-display-name-error"
+                />
+                @if (
+                    fields.displayName().invalid() &&
+                    (fields.displayName().touched() || attempted())
+                ) {
+                    <p class="error" id="category-display-name-error">
+                        Bitte gib einen Anzeigenamen mit 1 bis 255 Zeichen ein.
+                    </p>
+                } @else {
+                    <span id="category-display-name-error"></span>
+                }
+            </div>
+            <div class="field">
+                <label for="category-internal-name">Interner Name</label>
+                <input
+                    id="category-internal-name"
+                    type="text"
+                    [formField]="fields.internalName"
+                    placeholder="z. B. getraenke"
+                    autocomplete="off"
+                    spellcheck="false"
+                    aria-describedby="category-internal-name-hint category-internal-name-error"
+                />
+                <p class="muted hint" id="category-internal-name-hint">
+                    Der interne Name muss eindeutig sein. Auch archivierte Kategorien behalten ihren
+                    Namen.
+                </p>
+                @if (
+                    fields.internalName().invalid() &&
+                    (fields.internalName().touched() || attempted())
+                ) {
+                    <p class="error" id="category-internal-name-error">
+                        Bitte gib einen internen Namen mit 1 bis 255 Zeichen ein.
+                    </p>
+                } @else {
+                    <span id="category-internal-name-error"></span>
+                }
+            </div>
+            <div class="field">
+                <label for="category-status">Status</label>
+                <select id="category-status" [formField]="fields.lifecycleStatus">
+                    <option value="DRAFT">Entwurf</option>
+                    <option value="ACTIVE">Aktiv</option>
+                </select>
+            </div>
+        </fieldset>
+
+        @if (attempted() && fields().invalid()) {
+            <p class="error" role="alert">Bitte vervollständige die markierten Angaben.</p>
+        }
+        <div class="form-actions">
+            <button class="primary" type="submit" [disabled]="busy()">
+                {{ busy() ? 'Bitte warten …' : 'Kategorie speichern' }}
+            </button>
+            <button type="button" (click)="cancelled.emit()" [disabled]="busy()">Abbrechen</button>
+        </div>
+    </form>
+</section>

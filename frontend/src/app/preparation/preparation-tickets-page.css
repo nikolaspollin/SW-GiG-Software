@@ -1,0 +1,89 @@
+.status-message:empty {
+    min-height: 0;
+}
+
+.queues {
+    margin-bottom: 1rem;
+}
+
+.filters label:first-child {
+    flex-grow: 0;
+}
+
+.period {
+    max-width: 100%;
+}
+
+.period summary {
+    color: #173b31;
+    padding: 0.65rem 0.5rem;
+}
+
+.badge {
+    white-space: normal;
+    max-width: 60%;
+}
+
+[aria-pressed='true'] {
+    background: #173b31;
+    color: white;
+}
+
+.tickets {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 21rem), 1fr));
+    gap: 1rem;
+    margin-bottom: 1rem;
+}
+
+.station-card {
+    min-width: 0;
+    overflow-wrap: anywhere;
+    margin-bottom: 0;
+}
+
+.urgent {
+    border-color: #9c4b00;
+    box-shadow: inset 4px 0 #9c4b00;
+}
+
+.priority {
+    margin-left: 0.75rem;
+    color: #854000;
+}
+
+ul {
+    list-style: none;
+    padding: 0;
+}
+
+li {
+    padding: 0.6rem 0;
+    border-top: 1px solid #dce2dd;
+}
+
+summary {
+    cursor: pointer;
+    padding-top: 0.75rem;
+    min-height: 44px;
+}
+
+details form,
+details label {
+    display: grid;
+    gap: 0.5rem;
+    min-width: 0;
+}
+
+input,
+select,
+.filters label,
+.list-heading {
+    min-width: 0;
+    max-width: 100%;
+}
+
+.list-heading {
+    flex-wrap: wrap;
+    overflow-wrap: anywhere;
+}

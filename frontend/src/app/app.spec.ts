@@ -1,8 +1,10 @@
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
 import { App } from './app';
+import { provideRouter } from '@angular/router';
 
+/** Checks the shared application shell. */
 describe('App', () => {
+  /** Resets test state and providers. */
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [App],
@@ -10,13 +12,15 @@ describe('App', () => {
     }).compileComponents();
   });
 
+  /** Should create the app. */
   it('should create the app', () => {
     const fixture = TestBed.createComponent(App);
     const app = fixture.componentInstance;
     expect(app).toBeTruthy();
   });
 
-  it('renders the header and the router outlet', async () => {
+  /** Renders the navigation and routed content outlet. */
+  it('renders the navigation and routed content outlet', async () => {
     const fixture = TestBed.createComponent(App);
     await fixture.whenStable();
     const compiled = fixture.nativeElement as HTMLElement;

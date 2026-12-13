@@ -10,11 +10,13 @@ body {
 }
 button,
 input,
+select,
 textarea {
   font: inherit;
 }
 button,
 input,
+select,
 textarea,
 a {
   touch-action: manipulation;
@@ -37,11 +39,15 @@ button.primary {
   color: white;
 }
 input,
+select,
 textarea {
   padding: 0.5rem;
   border: 1px solid #69766e;
   border-radius: 0.3rem;
   max-width: 100%;
+  min-height: 44px;
+  background: white;
+  color: inherit;
 }
 input[type='number'] {
   width: 6rem;

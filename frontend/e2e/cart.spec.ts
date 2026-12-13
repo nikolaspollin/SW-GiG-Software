@@ -75,19 +75,20 @@ test('tables only see their own cart and invalid access shows no cart', async ({
   page,
   request,
   browser,
+  baseURL,
 }) => {
   await addItem(request, 'demo-table-1', { productId: WATER, quantity: 1 });
   await page.goto('/cart#access=demo-table-1');
   await expect(page.getByText('Total: €3.20')).toBeVisible();
 
   // A separate context has its own sessionStorage, like a second guest's phone.
-  const otherGuest = await browser.newContext();
+  const otherGuest = await browser.newContext({ baseURL });
   try {
     const guest = await otherGuest.newPage();
-    await guest.goto('http://127.0.0.1:4200/cart#access=demo-table-2');
+    await guest.goto('/cart#access=demo-table-2');
     await expect(guest.getByText('Your cart is empty.')).toBeVisible();
 
-    await guest.goto('http://127.0.0.1:4200/cart#access=revoked');
+    await guest.goto('/cart#access=revoked');
     await expect(guest.getByRole('alert')).toContainText('Invalid or expired guest access');
     await expect(guest.getByRole('button', { name: 'Check cart', exact: true })).toHaveCount(0);
   } finally {

@@ -1,0 +1,68 @@
+.weekdays {
+    margin: 0.75rem 0 0.5rem;
+}
+.weekdays legend {
+    font-size: 0.9rem;
+    font-weight: 600;
+}
+.day-options {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+.day-option {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.5rem 0.65rem;
+    min-height: 44px;
+    border: 1px solid #c2ccc4;
+    border-radius: 0.4rem;
+    font-weight: 400;
+    cursor: pointer;
+}
+.day-option:has(input:checked) {
+    background: #edf3ee;
+    border-color: #476357;
+}
+input[type='checkbox'] {
+    min-height: 0;
+    padding: 0;
+    width: 1.1rem;
+    height: 1.1rem;
+    accent-color: #173b31;
+}
+.date-entry {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+.date-entry input {
+    flex: 1 1 10rem;
+}
+.dates {
+    list-style: none;
+    padding: 0;
+    display: grid;
+    gap: 0.4rem;
+}
+.dates li {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.25rem 0.5rem;
+    background: #f5f5f0;
+    border-radius: 0.4rem;
+}
+.time-fields {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1rem;
+}
+@media (max-width: 30rem) {
+    .time-fields {
+        grid-template-columns: 1fr;
+        gap: 0;
+    }
+}
