@@ -8,17 +8,8 @@ import {
     signal,
     viewChild,
 } from '@angular/core';
-import {
-    form,
-    FormField,
-    maxLength,
-    min,
-    pattern,
-    required,
-    validate,
-} from '@angular/forms/signals';
-import { CategoryResponse } from '../categories/api/category-models';
-import { RoutingRule, RuleFields, Station, StationFields, UUID_PATTERN } from './preparation-api';
+import { form, FormField, maxLength, min, required, validate } from '@angular/forms/signals';
+import { RoutingOptions, RoutingRule, RuleFields, Station, StationFields } from './preparation-api';
 
 const NEW_STATION: StationFields = {
     name: '',
@@ -27,7 +18,7 @@ const NEW_STATION: StationFields = {
     acceptingOrders: true,
     capacity: 1,
 };
-const NEW_RULE: RuleFields = { targetType: 'PRODUCT', targetId: '', active: true };
+const NEW_RULE: RuleFields = { targetType: 'CATEGORY', targetId: '', active: true };
 
 @Component({
     selector: 'app-preparation-station-editor',
@@ -43,7 +34,7 @@ export class PreparationStationEditor {
     private readonly heading = viewChild.required<ElementRef<HTMLElement>>('heading');
     readonly initial = input<Station | null>(null);
     readonly rules = input<RoutingRule[]>([]);
-    readonly categories = input<CategoryResponse[] | null>(null);
+    readonly options = input.required<RoutingOptions>();
     readonly busy = input(false);
     readonly serverError = input('');
     readonly saved = output<StationFields>();
@@ -52,11 +43,6 @@ export class PreparationStationEditor {
     readonly ruleRemoved = output<string>();
     readonly ruleEdited = output<void>();
 
-    readonly availableCategories = computed(() =>
-        (this.categories() ?? [])
-            .filter((category) => category.lifecycleStatus !== 'ARCHIVED')
-            .sort((a, b) => a.displayName.localeCompare(b.displayName, 'de')),
-    );
     readonly editingRule = signal<string | null>(null);
     readonly stationValues = linkedSignal<StationFields>(() => {
         const { name, type, active, acceptingOrders, capacity } = this.initial() ?? NEW_STATION;
@@ -73,16 +59,18 @@ export class PreparationStationEditor {
         );
     });
     readonly ruleValues = signal<RuleFields>(NEW_RULE);
-    readonly ruleForm = form(this.ruleValues, (path) => {
-        required(path.targetId);
-        pattern(path.targetId, UUID_PATTERN);
-    });
-    readonly missingCategory = computed(() => {
+    readonly ruleForm = form(this.ruleValues, (path) => required(path.targetId));
+    readonly targetName = computed(() =>
+        this.ruleValues().targetType === 'CATEGORY' ? 'Kategorie' : 'Produkt',
+    );
+    readonly availableOptions = computed(() =>
+        this.options()[this.ruleValues().targetType]?.filter((option) => !option.archived),
+    );
+    readonly missingTarget = computed(() => {
         const rule = this.ruleValues();
         return (
-            rule.targetType === 'CATEGORY' &&
             rule.targetId !== '' &&
-            !this.availableCategories().some((category) => category.id === rule.targetId)
+            !this.availableOptions()?.some((option) => option.id === rule.targetId)
         );
     });
 
@@ -90,12 +78,10 @@ export class PreparationStationEditor {
         this.heading().nativeElement.focus();
     }
 
-    categoryLabel(id: string) {
-        return this.categories()?.find((category) => category.id === id)?.displayName ?? id;
-    }
-
-    ruleLabel(rule: RoutingRule) {
-        return rule.targetType === 'CATEGORY' ? this.categoryLabel(rule.targetId) : rule.targetId;
+    ruleLabel(rule: RuleFields) {
+        const option = this.options()[rule.targetType]?.find((entry) => entry.id === rule.targetId);
+        if (!option) return 'Nicht verfügbar';
+        return option.archived ? option.label + ' · Archiviert' : option.label;
     }
 
     saveStation(event: Event) {
@@ -126,7 +112,7 @@ export class PreparationStationEditor {
     saveRule(event: Event) {
         event.preventDefault();
         const fields = this.ruleValues();
-        if (this.busy() || this.ruleForm().invalid() || (fields.active && this.missingCategory()))
+        if (this.busy() || this.ruleForm().invalid() || (fields.active && this.missingTarget()))
             return;
         this.ruleSaved.emit({ fields, id: this.editingRule() });
     }

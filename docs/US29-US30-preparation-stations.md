@@ -1,6 +1,10 @@
-# US29 und US30 – Vorbereitungsstationen
+# US25 bis US30 – Stationen und Aufträge
 
-Die Verwaltung ist unter `/admin/preparation-stations` erreichbar. Der Manager kann Küche und Schänke anlegen, bearbeiten, deaktivieren und nach Name, Stationsart, Status und zugeordneter Produkt- oder Kategorie-ID suchen. Die Liste ist nach Name sortiert und paginiert. Sie zeigt die offenen Aufträge und die eingestellte Kapazität. Eine aktive Station kann die Annahme neuer Bestellungen vorübergehend pausieren. Deaktivieren lässt sie sich erst, wenn ihre offenen Aufträge abgeschlossen sind.
+Unter `/admin/preparation-stations` verwaltet die Leitung Küche und Schänke. Sie kann nach Name, Stationsart, Status und Zuordnung filtern. Die Liste zeigt Kapazität und offene Aufträge. Eine Pause stoppt neue Bestellungen. Vorhandene Aufträge bleiben sichtbar. Die Station lässt sich erst ohne offene Aufträge deaktivieren oder in eine andere Stationsart ändern.
+
+Die Leitung wählt Kategorien und Produkte nach Namen aus. Eine Kategorie gilt für alle zugehörigen Produkte. Eine aktive Produktregel hat Vorrang. So kann beim Mittagstisch die Apfelschorle an die Schänke gehen, während die übrigen Positionen in der Küche landen. Pausiert die Schänke, wird die Bestellung abgelehnt. Pro Produkt oder Kategorie gibt es höchstens eine Regel. Archivierte Einträge bleiben in bestehenden Zuordnungen sichtbar und können deaktiviert oder entfernt werden.
+
+Unter `/preparation-tickets` bearbeiten Küche und Schänke ihre Aufträge getrennt. Sie können einen Auftrag als eilig markieren, starten und fertig melden. Nur wartende Aufträge lassen sich mit einem Grund stornieren. Der Service sieht servierbereite Aufträge beider Bereiche mit Tisch und Abholstation und bestätigt die Auslieferung einzeln. Die Suche zeigt auch ausgelieferte und stornierte Aufträge. Die Liste aktualisiert sich alle zwei Sekunden. Bei einem Verbindungsfehler bleiben die letzten Daten mit einem Hinweis sichtbar und die Aktionen gesperrt.
 
 ## Geschäftsmodell
 
@@ -8,6 +12,7 @@ Die Verwaltung ist unter `/admin/preparation-stations` erreichbar. Der Manager k
 classDiagram
     PreparationStation "1" <-- "0..*" RoutingRule : station
     PreparationStation "1" <-- "0..*" PreparationTicket : station
+    PreparationTicket "1" *-- "1..*" PreparationItem : items
     PreparationTicket "1" <-- "0..*" TicketReassignment : ticketId
     class PreparationStation {
         UUID id
@@ -26,8 +31,19 @@ classDiagram
     class PreparationTicket {
         UUID id
         UUID orderId
-        Set~UUID~ orderItemIds
+        String tableName
+        Instant submittedAt
         Status status
+        boolean urgent
+        String cancellationReason
+    }
+    class PreparationItem {
+        UUID orderItemId
+        UUID productId
+        String productName
+        int quantity
+        String extras
+        String note
     }
     class TicketReassignment {
         UUID ticketId
@@ -38,17 +54,25 @@ classDiagram
     }
 ```
 
-Kategorien werden aus dem Katalog ausgewählt. Eine aktive Produktregel hat Vorrang vor einer aktiven Kategorieregel. Pro Produkt oder Kategorie gibt es höchstens eine Regel. Archivierte Kategorien bleiben in bestehenden Zuordnungen sichtbar, fallen aber aus der Bestellzuordnung. Die Stations-ID bleibt beim Deaktivieren erhalten.
-
 ## REST-API
 
 - `GET /api/preparation-stations?name=&type=KITCHEN&active=true&page=0&size=20`. Optional filtert `targetId` nach einer zugeordneten Produkt- oder Kategorie-UUID.
 - `POST /api/preparation-stations` und `GET`, `PUT`, `DELETE /api/preparation-stations/{id}`. Die Detailantwort enthält die Zuordnungen. `DELETE` deaktiviert die Station.
-- `POST /api/station-routing-rules` und `PUT`, `DELETE /api/station-routing-rules/{id}`.
-- `PUT /api/preparation-tickets/{id}/station` verschiebt einen offenen Auftrag. Die Anfrage enthält die neue `stationId`. Der Server prüft die Rolle `MANAGER` und protokolliert die Identität aus der Anmeldung, Zeit und beide Stationen.
+- `POST /api/station-routing-rules` und `PUT`, `DELETE /api/station-routing-rules/{id}`. Die Auswahl nutzt `GET /api/categories` und `GET /api/station-routing-rules/products`.
+- `GET /api/preparation-tickets/stations` liefert die Arbeitsbereiche der angemeldeten Person. Die laufende Anzeige lädt mit `GET /api/preparation-tickets/open?stationId=…` alle offenen Aufträge, damit neue Aufträge auch bei voller erster Seite erscheinen.
+- Die Suche über `GET /api/preparation-tickets?stationId=…&status=QUEUED,IN_PROGRESS&tableName=5&page=0&size=20` zeigt die ältesten Aufträge zuerst. Ohne Status sind alle Zustände enthalten. Der Zeitraum reicht von `from` inklusive bis `until` exklusive (ISO 8601 mit Zeitzone).
+- `PUT /api/preparation-tickets/{id}/priority` mit `{"urgent":true}` und `PUT /api/preparation-tickets/{id}/status` mit `{"status":"IN_PROGRESS"}`. Küche und Schänke wechseln von `QUEUED` über `IN_PROGRESS` zu `READY`. `DELETE /api/preparation-tickets/{id}` mit `{"reason":"Zutat fehlt"}` setzt einen wartenden Auftrag auf `CANCELLED`.
+- `GET /api/preparation-tickets/ready?tableName=5` zeigt dem Service die abholbereiten Aufträge. Nur der Service setzt sie über den Status-Endpunkt auf `DELIVERED`.
+- `PUT /api/preparation-tickets/{id}/station` mit `stationId` verschiebt einen offenen Auftrag zu einer aktiven Station derselben Art. Der Server prüft `MANAGER` und protokolliert die angemeldete Person, Zeit und beide Stationen.
 
 ## Anschluss an die übrigen Funktionen
 
-- F06 liefert die Produktdaten. Bis zur Anbindung des Produktkatalogs verwendet das Formular die Produkt-UUID.
-- F10 ruft `PreparationTicketService.createForOrder(orderId, items)` einmal in der Bestelltransaktion auf. Jede Position liefert die Bestellpositions-ID, Produkt-ID und optional die Kategorie-ID aus dem Katalog. Der Dienst legt pro beteiligter Station einen Auftrag an und gibt die Stations-ID pro Position zurück. Bei fehlender Zuordnung oder geschlossener Station bricht die Transaktion ab.
-- T01 übernimmt die Autorisierung der Verwaltungsrouten und die stationsbezogene Zuordnung des Personals. Die Umbuchung erwartet einen angemeldeten Benutzer mit der Servlet-Rolle `MANAGER`. F13 und F14 ergänzen die Bedienung der angelegten Tickets.
+- F10 muss vor Abschluss der Bestelltransaktion einmal `PreparationTicketService.createForOrder(orderId, tableName, items)` aufrufen. Jede Position ist ein `PreparationItem(orderItemId, productId, productName, quantity, extras, note)` mit den Daten bei Bestellabgabe. Die Kategorie ergibt sich aus dem Produkt im Katalog. Der Dienst legt pro beteiligter Station einen Auftrag an und gibt die Stations-ID pro Bestellposition zurück. Bei fehlender Zuordnung oder geschlossener Station wird die gesamte Transaktion zurückgerollt.
+- Die Auftrags-API prüft die Rollen `KITCHEN`, `BAR`, `SERVICE` und `MANAGER`. Ohne die Anmeldung aus T01 bleibt die Ansicht gesperrt. T01 muss auch die Verwaltung schützen. Die Zuordnung von Mitarbeitern zu einzelnen Stationen derselben Art steht noch aus.
+- Offen bleiben die externe Fertigmeldung (US26) und der Gesamtstatus der Bestellung (US28). Eine Stornierung betrifft bisher nur den Vorbereitungsauftrag.
+
+## Vorprüfung der Anzeige (US44)
+
+Im lokalen Test mit H2 und zwei geöffneten Stationsansichten gab es pro Tisch fünf Speisen und fünf Getränke, insgesamt 200 offene Positionen an 20 simulierten Tischen. Danach kam pro Tisch eine weitere Bestellung mit je einer Speise und einem Getränk hinzu. Alle 20 Bestellungen erschienen innerhalb von drei Sekunden auf beiden Anzeigen. Die längste gemessene Zeit betrug 2,34 Sekunden.
+
+Der Test lief mit den Rollen aus dem T01-Entwicklungszweig und rief die Auftragsanlage direkt auf. Für die Abnahme sind die Zeiten ab der tatsächlichen Bestellabgabe über F10 zu prüfen.

@@ -15,6 +15,7 @@ import de.oth.swgigbackend.preparation.persistence.PreparationStationRepository;
 import de.oth.swgigbackend.preparation.persistence.PreparationTicketRepository;
 import de.oth.swgigbackend.preparation.persistence.PreparationTicketRepository.StationWorkload;
 import de.oth.swgigbackend.preparation.persistence.RoutingRuleRepository;
+import de.oth.swgigbackend.product.persistence.ProductRepository;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
@@ -26,19 +27,23 @@ import java.util.List;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
+/** Manages stations and resolves catalog rules before checkout. */
 @Service
 @Transactional(readOnly = true)
 public class PreparationStationService {
     private final PreparationStationRepository stations;
     private final RoutingRuleRepository rules;
     private final CategoryRepository categories;
+    private final ProductRepository products;
     private final PreparationTicketRepository tickets;
 
     public PreparationStationService(PreparationStationRepository stations, RoutingRuleRepository rules,
-                                     CategoryRepository categories, PreparationTicketRepository tickets) {
+                                     CategoryRepository categories, ProductRepository products,
+                                     PreparationTicketRepository tickets) {
         this.stations = stations;
         this.rules = rules;
         this.categories = categories;
+        this.products = products;
         this.tickets = tickets;
     }
 
@@ -61,6 +66,10 @@ public class PreparationStationService {
         return new PreparationStationResponse.Details(station, routingRules);
     }
 
+    public List<RoutingRuleResponse.ProductOption> productOptions() {
+        return rules.findProductOptions();
+    }
+
     @Transactional
     public PreparationStationResponse createStation(PreparationStationRequest request) {
         var station = new PreparationStation(request.name(), request.type(), request.active(),
@@ -73,6 +82,10 @@ public class PreparationStationService {
         var station = requireStationForUpdate(id);
         long workload = openTickets(id);
         if (!request.active()) requireNoOpenTickets(workload);
+        if (workload > 0 && request.type() != station.getType()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Bei offenen Aufträgen kann die Stationsart nicht geändert werden.");
+        }
         station.update(request.name(), request.type(), request.active(), request.acceptingOrders(), request.capacity());
         return PreparationStationResponse.from(station, workload);
     }
@@ -109,15 +122,14 @@ public class PreparationStationService {
         rules.delete(requireRule(id));
     }
 
-    /** Order submission uses the product and category IDs from the catalog. */
-    public UUID resolveForOrder(UUID productId, UUID categoryId) {
-        var station = requireStation(findStationForItem(productId, categoryId));
+    public UUID resolveForOrder(UUID productId) {
+        var station = requireStation(findStationForItem(productId));
         requireAcceptingOrders(station);
         return station.getId();
     }
 
-    UUID findStationForItem(UUID productId, UUID categoryId) {
-        return rules.findMatchingStationIds(productId, categoryId).stream().findFirst()
+    UUID findStationForItem(UUID productId) {
+        return rules.findMatchingStationIds(productId).stream().findFirst()
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.CONFLICT,
                         "Für diesen Artikel ist keine Station zugeordnet."));
     }
@@ -156,9 +168,17 @@ public class PreparationStationService {
     }
 
     private void validateTarget(RoutingRuleRequest request) {
-        if (request.targetType() != TargetType.CATEGORY) return;
-
-        var category = categories.findAllByIdForUpdate(List.of(request.targetId())).stream().findFirst()
+        if (request.targetType() == TargetType.PRODUCT) {
+            var product = products.findById(request.targetId()).orElseThrow(() ->
+                    new ResponseStatusException(HttpStatus.NOT_FOUND, "Das Produkt wurde nicht gefunden."));
+            if (product.getLifecycleStatus() == LifecycleStatus.ARCHIVED
+                    || product.getCategory().getLifecycleStatus() == LifecycleStatus.ARCHIVED) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT,
+                        "Das Produkt oder seine Kategorie wurde archiviert.");
+            }
+            return;
+        }
+        var category = categories.findByIdForUpdate(request.targetId())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
                         "Die Kategorie wurde nicht gefunden."));
         if (category.getLifecycleStatus() == LifecycleStatus.ARCHIVED) {

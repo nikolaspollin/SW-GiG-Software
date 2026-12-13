@@ -1,0 +1,192 @@
+import { DatePipe } from '@angular/common';
+import { HttpErrorResponse } from '@angular/common/http';
+import { Component, computed, DestroyRef, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { form, FormField, maxLength } from '@angular/forms/signals';
+import { catchError, EMPTY, exhaustMap, finalize, Observable, Subscription, timer } from 'rxjs';
+import { preparationErrorMessage } from './preparation-api';
+import {
+    QueueAccess,
+    QueueStation,
+    Ticket,
+    TicketApi,
+    TicketFilters,
+    TicketPage,
+} from './ticket-api';
+
+const EMPTY_FILTERS: TicketFilters = { tableName: '', status: 'OPEN', from: '', until: '' };
+
+/** Kitchen and bar work on their own queues. Service sees the ready tickets together. */
+@Component({
+    selector: 'app-preparation-tickets-page',
+    imports: [DatePipe, FormField],
+    templateUrl: './preparation-tickets-page.html',
+    styleUrls: ['../shared/styles/management-page.css', './preparation-tickets-page.css'],
+})
+export class PreparationTicketsPage {
+    private readonly api = inject(TicketApi);
+    private readonly destroyRef = inject(DestroyRef);
+    private polling?: Subscription;
+    private appliedFilters = EMPTY_FILTERS;
+
+    readonly access = signal<QueueAccess | null>(null);
+    readonly station = signal<QueueStation | null>(null);
+    readonly results = signal<TicketPage | null>(null);
+    readonly busy = signal(false);
+    readonly error = signal('');
+    readonly loadError = signal('');
+    readonly message = signal('');
+    readonly filters = signal<TicketFilters>(EMPTY_FILTERS);
+    readonly filterForm = form(this.filters, (path) => maxLength(path.tableName, 120));
+    readonly statuses = {
+        QUEUED: 'Wartet',
+        IN_PROGRESS: 'In Arbeit',
+        READY: 'Servierbereit',
+        DELIVERED: 'Ausgeliefert',
+        CANCELLED: 'Storniert',
+    };
+    readonly destinations = computed(() => {
+        const current = this.station();
+        const access = this.access();
+        if (!access?.manager || !current) return [];
+        return access.stations.filter(
+            (s) => s.active && s.type === current.type && s.id !== current.id,
+        );
+    });
+
+    ngOnInit() {
+        this.refresh();
+    }
+
+    refresh() {
+        this.polling?.unsubscribe();
+        this.busy.set(true);
+        this.api
+            .access()
+            .pipe(takeUntilDestroyed(this.destroyRef))
+            .subscribe({
+                next: (access) => {
+                    this.access.set(access);
+                    this.busy.set(false);
+                    this.loadError.set('');
+                    const current = this.station();
+                    const selected = access.stations.find((s) => s.id === current?.id);
+                    if (selected || (!current && access.service)) {
+                        this.station.set(selected ?? null);
+                        this.load(this.results()?.page.number ?? 0);
+                    } else {
+                        this.select(access.stations[0] ?? null);
+                    }
+                },
+                error: (error) => {
+                    this.access.set(null);
+                    this.results.set(null);
+                    this.busy.set(false);
+                    this.loadError.set(
+                        preparationErrorMessage(
+                            error,
+                            'Die Stationen konnten nicht geladen werden.',
+                        ),
+                    );
+                },
+            });
+    }
+
+    select(station: QueueStation | null) {
+        this.station.set(station);
+        this.filterForm().reset(EMPTY_FILTERS);
+        this.search();
+    }
+
+    search() {
+        const filters = this.filters();
+        this.error.set('');
+        this.message.set('');
+        if (filters.from && filters.until && filters.from >= filters.until) {
+            this.error.set('Das Ende muss nach dem Beginn liegen.');
+            return;
+        }
+        this.appliedFilters = filters;
+        this.results.set(null);
+        if (this.station() || this.access()?.service) this.load(0);
+    }
+
+    load(page: number) {
+        this.polling?.unsubscribe();
+        this.polling = timer(0, 2000)
+            .pipe(
+                exhaustMap(() =>
+                    this.api.list(this.station(), this.appliedFilters, page).pipe(
+                        catchError((error: unknown) => {
+                            if (
+                                error instanceof HttpErrorResponse &&
+                                [401, 403].includes(error.status)
+                            ) {
+                                this.polling?.unsubscribe();
+                                this.access.set(null);
+                                this.results.set(null);
+                            }
+                            this.loadError.set(
+                                preparationErrorMessage(error, 'Aktualisierung fehlgeschlagen.'),
+                            );
+                            return EMPTY;
+                        }),
+                    ),
+                ),
+                takeUntilDestroyed(this.destroyRef),
+            )
+            .subscribe((result) => {
+                this.loadError.set('');
+                if (page > 0 && !result.content.length) {
+                    this.load(Math.max(0, result.page.totalPages - 1));
+                    return;
+                }
+                this.results.set(result);
+            });
+    }
+
+    advance(ticket: Ticket) {
+        if (ticket.status === 'QUEUED') {
+            this.save(this.api.changeStatus(ticket.id, 'IN_PROGRESS'), 'Auftrag gestartet.');
+        } else if (ticket.status === 'IN_PROGRESS') {
+            this.save(this.api.changeStatus(ticket.id, 'READY'), 'Auftrag ist servierbereit.');
+        } else if (ticket.status === 'READY') {
+            this.save(this.api.changeStatus(ticket.id, 'DELIVERED'), 'Auslieferung bestätigt.');
+        }
+    }
+
+    togglePriority(ticket: Ticket) {
+        this.save(this.api.changePriority(ticket.id, !ticket.urgent), 'Priorität geändert.');
+    }
+
+    cancel(id: string, reason: string) {
+        this.save(this.api.cancel(id, reason.trim()), 'Auftrag storniert.');
+    }
+
+    reassign(id: string, stationId: string) {
+        this.save(this.api.reassign(id, stationId), 'Auftrag verschoben.');
+    }
+
+    private save(request: Observable<void>, message: string) {
+        if (this.busy() || this.loadError()) return;
+        this.polling?.unsubscribe();
+        this.busy.set(true);
+        this.error.set('');
+        this.message.set('');
+        request
+            .pipe(
+                takeUntilDestroyed(this.destroyRef),
+                finalize(() => {
+                    this.busy.set(false);
+                    if (!this.destroyRef.destroyed) this.load(this.results()?.page.number ?? 0);
+                }),
+            )
+            .subscribe({
+                next: () => this.message.set(message),
+                error: (error) =>
+                    this.error.set(
+                        preparationErrorMessage(error, 'Auftrag konnte nicht geändert werden.'),
+                    ),
+            });
+    }
+}
