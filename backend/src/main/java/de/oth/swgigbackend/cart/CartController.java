@@ -1,83 +1,89 @@
 package de.oth.swgigbackend.cart;
 
-import jakarta.validation.Valid;
 import jakarta.servlet.http.HttpServletResponse;
-import jakarta.validation.constraints.*;
-import java.util.UUID;
+import jakarta.validation.Valid;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.ModelAttribute;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
-import org.springframework.validation.annotation.Validated;
-import org.springframework.web.bind.annotation.*;
 
-/** Exposes the current guest session’s cart over HTTP. */
+import java.util.UUID;
+
 @RestController
 @RequestMapping("/api/order-drafts")
-@Validated
 public class CartController {
-    private final CartService carts;
+    private static final String BEARER_PREFIX = "Bearer ";
 
-    /** Connects the cart service. */
-    public CartController(CartService carts) { this.carts = carts; }
+    private final CartService cartService;
 
-    /** Prevents guest data from entering HTTP caches. */
+    public CartController(CartService cartService) {
+        this.cartService = cartService;
+    }
+
+    // A cart belongs to one table, so it must never end up in a shared cache.
     @ModelAttribute
-    void preventCaching(HttpServletResponse response) { response.setHeader("Cache-Control", "no-store"); }
+    void disableCaching(HttpServletResponse response) {
+        response.setHeader(HttpHeaders.CACHE_CONTROL, "no-store");
+    }
 
-    /** Returns the caller’s cart. */
     @GetMapping("/current")
-    public CartDtos.DraftView current(@RequestHeader(value = "Authorization", required = false) String authorization) {
-        return carts.current(token(authorization));
+    public CartDtos.DraftView getCart(
+            @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
+        return cartService.getCart(token(authorization));
     }
 
-    /** Lists active menu products with search and pagination. */
-    @GetMapping("/products")
-    public CartDtos.ProductPage products(@RequestHeader(value = "Authorization", required = false) String authorization,
-            @RequestParam(defaultValue = "") @Size(max = 100) String search,
-            @RequestParam(defaultValue = "0") @Min(0) int page,
-            @RequestParam(defaultValue = "20") @Min(1) @Max(100) int size) {
-        return carts.products(token(authorization), search, page, size);
-    }
-
-    /** Adds a validated selection to the caller’s cart. */
     @PostMapping("/current/items")
     @ResponseStatus(HttpStatus.CREATED)
-    public CartDtos.DraftView add(@RequestHeader(value = "Authorization", required = false) String authorization,
+    public CartDtos.DraftView addItem(
+            @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @Valid @RequestBody CartDtos.ItemInput input) {
-        return carts.add(token(authorization), input);
+        return cartService.addItem(token(authorization), input);
     }
 
-    /** Loads current product options for editing. */
-    @GetMapping("/products/{productId}")
-    public CartCatalog.Product product(@RequestHeader(value = "Authorization", required = false) String authorization,
-            @PathVariable UUID productId) {
-        return carts.product(token(authorization), productId);
-    }
-
-    /** Replaces an item’s quantity, extras and note. */
     @PutMapping("/current/items/{itemId}")
-    public CartDtos.DraftView update(@RequestHeader(value = "Authorization", required = false) String authorization,
-            @PathVariable UUID itemId, @Valid @RequestBody CartDtos.ItemInput input) {
-        return carts.update(token(authorization), itemId, input);
+    public CartDtos.DraftView updateItem(
+            @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
+            @PathVariable UUID itemId,
+            @Valid @RequestBody CartDtos.ItemInput input) {
+        return cartService.updateItem(token(authorization), itemId, input);
     }
 
-    /** Removes an item owned by the caller’s session. */
     @DeleteMapping("/current/items/{itemId}")
-    public CartDtos.DraftView remove(@RequestHeader(value = "Authorization", required = false) String authorization,
+    public CartDtos.DraftView removeItem(
+            @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @PathVariable UUID itemId) {
-        return carts.remove(token(authorization), itemId);
+        return cartService.removeItem(token(authorization), itemId);
     }
 
-    /** Checks the cart without placing an order. */
     @PostMapping("/current/validate")
-    public CartDtos.DraftView validate(@RequestHeader(value = "Authorization", required = false) String authorization) {
-        return carts.validateForSubmission(token(authorization));
+    public CartDtos.DraftView validate(
+            @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
+        return cartService.validateForSubmission(token(authorization));
     }
 
-    /** Extracts the required bearer credential. */
-    private String token(String authorization) {
-        if (authorization == null || !authorization.startsWith("Bearer ") || authorization.substring(7).isBlank()) {
+    // Used by the item editor to show the current price and extras of a product.
+    @GetMapping("/products/{productId}")
+    public CartCatalog.Product getProduct(
+            @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
+            @PathVariable UUID productId) {
+        return cartService.getProduct(token(authorization), productId);
+    }
+
+    private static String token(String authorization) {
+        if (authorization == null || !authorization.startsWith(BEARER_PREFIX)
+                || authorization.substring(BEARER_PREFIX.length()).isBlank()) {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "A valid guest access token is required.");
         }
-        return authorization.substring(7);
+        return authorization.substring(BEARER_PREFIX.length());
     }
 }

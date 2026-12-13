@@ -1,7 +1,6 @@
-import { inject, Service } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
+import { inject, Service } from '@angular/core';
 
-/** An allowed extra with its per-serving price and limit. */
 export interface Extra {
   id: string;
   name: string;
@@ -9,7 +8,6 @@ export interface Extra {
   maximumQuantity: number;
 }
 
-/** Current product data supplied by the menu module. */
 export interface Product {
   id: string;
   name: string;
@@ -19,7 +17,6 @@ export interface Product {
   extras: Record<string, Extra>;
 }
 
-/** A selection sent to the server without client prices. */
 export interface ItemInput {
   productId: string;
   quantity: number;
@@ -27,7 +24,6 @@ export interface ItemInput {
   extras: { extraId: string; quantity: number }[];
 }
 
-/** A saved line with server prices and validation errors. */
 export interface CartItem {
   id: string;
   productId: string;
@@ -40,76 +36,55 @@ export interface CartItem {
   errors: string[];
 }
 
-/** The current session’s cart; invalid totals are null. */
 export interface Cart {
   id: string | null;
   items: CartItem[];
+  // null while at least one item is no longer valid
   total: number | null;
   currency: string;
   canSubmit: boolean;
 }
 
-/** A page of active menu products. */
-export interface ProductPage {
-  content: Product[];
-  page: number;
-  size: number;
-  totalElements: number;
-}
-
-/** Calls the cart API with the guest’s bearer credential. */
 @Service()
 export class CartApi {
   private readonly http = inject(HttpClient);
-  private readonly root = '/api/order-drafts';
+  private readonly baseUrl = '/api/order-drafts';
 
-  /** Loads the caller’s cart. */
-  current(token: string) {
-    return this.http.get<Cart>(`${this.root}/current`, this.options(token));
+  getCart(token: string) {
+    return this.http.get<Cart>(`${this.baseUrl}/current`, withToken(token));
   }
 
-  /** Searches a page of active menu products. */
-  products(token: string, search: string, page: number) {
-    return this.http.get<ProductPage>(`${this.root}/products`, {
-      ...this.options(token),
-      params: { search, page, size: 10 },
-    });
-  }
-
-  /** Loads current product options for editing. */
-  product(token: string, id: string) {
+  getProduct(token: string, productId: string) {
     return this.http.get<Product>(
-      `${this.root}/products/${encodeURIComponent(id)}`,
-      this.options(token),
+      `${this.baseUrl}/products/${encodeURIComponent(productId)}`,
+      withToken(token),
     );
   }
 
-  /** Adds or replaces a cart line. */
-  save(token: string, item: ItemInput, id?: string) {
-    return id
-      ? this.http.put<Cart>(
-          `${this.root}/current/items/${encodeURIComponent(id)}`,
-          item,
-          this.options(token),
-        )
-      : this.http.post<Cart>(`${this.root}/current/items`, item, this.options(token));
+  addItem(token: string, item: ItemInput) {
+    return this.http.post<Cart>(`${this.baseUrl}/current/items`, item, withToken(token));
   }
 
-  /** Deletes an item from the caller’s cart. */
-  remove(token: string, id: string) {
+  updateItem(token: string, itemId: string, item: ItemInput) {
+    return this.http.put<Cart>(
+      `${this.baseUrl}/current/items/${encodeURIComponent(itemId)}`,
+      item,
+      withToken(token),
+    );
+  }
+
+  removeItem(token: string, itemId: string) {
     return this.http.delete<Cart>(
-      `${this.root}/current/items/${encodeURIComponent(id)}`,
-      this.options(token),
+      `${this.baseUrl}/current/items/${encodeURIComponent(itemId)}`,
+      withToken(token),
     );
   }
 
-  /** Checks the cart without submitting an order. */
   validate(token: string) {
-    return this.http.post<Cart>(`${this.root}/current/validate`, {}, this.options(token));
+    return this.http.post<Cart>(`${this.baseUrl}/current/validate`, {}, withToken(token));
   }
+}
 
-  /** Authenticates only these cart requests. */
-  private options(token: string) {
-    return { headers: { Authorization: `Bearer ${token}` } };
-  }
+function withToken(token: string) {
+  return { headers: { Authorization: `Bearer ${token}` } };
 }

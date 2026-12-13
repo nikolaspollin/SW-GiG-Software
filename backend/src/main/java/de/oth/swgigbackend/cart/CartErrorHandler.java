@@ -1,42 +1,42 @@
 package de.oth.swgigbackend.cart;
 
-import jakarta.validation.ConstraintViolationException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.PessimisticLockingFailureException;
-import org.springframework.http.*;
+import org.springframework.http.CacheControl;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpStatusCode;
+import org.springframework.http.ProblemDetail;
+import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
-import org.springframework.web.bind.annotation.*;
-import org.springframework.web.method.annotation.HandlerMethodValidationException;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.server.ResponseStatusException;
 
-/** Returns concise Problem Details for cart failures. */
 @RestControllerAdvice(assignableTypes = CartController.class)
 class CartErrorHandler {
-    /** Preserves each business error's status and explanation. */
     @ExceptionHandler(ResponseStatusException.class)
-    ResponseEntity<ProblemDetail> cart(ResponseStatusException error) {
-        return problem(error.getStatusCode(), error.getReason());
+    ResponseEntity<ProblemDetail> handleStatus(ResponseStatusException exception) {
+        return problem(exception.getStatusCode(), exception.getReason());
     }
 
-    /** Reports malformed input without exposing internal details. */
-    @ExceptionHandler({MethodArgumentNotValidException.class, ConstraintViolationException.class,
-            HttpMessageNotReadableException.class, MethodArgumentTypeMismatchException.class,
-            HandlerMethodValidationException.class})
-    ResponseEntity<ProblemDetail> validation(Exception error) {
-        return problem(HttpStatus.BAD_REQUEST, "Check quantities (1–99), product/extra IDs and note length (max. 500).");
+    @ExceptionHandler({MethodArgumentNotValidException.class, HttpMessageNotReadableException.class,
+            MethodArgumentTypeMismatchException.class})
+    ResponseEntity<ProblemDetail> handleInvalidInput() {
+        return problem(HttpStatus.BAD_REQUEST,
+                "Check quantities (1–99), product/extra IDs and note length (max. 500).");
     }
 
-    /** Asks guests to refresh after conflicting writes. */
+    // Two guests at the same table changed the cart at the same time.
     @ExceptionHandler({DataIntegrityViolationException.class, PessimisticLockingFailureException.class})
-    ResponseEntity<ProblemDetail> conflict(Exception error) {
+    ResponseEntity<ProblemDetail> handleConcurrentChange() {
         return problem(HttpStatus.CONFLICT, "The cart changed concurrently. Reload it before retrying.");
     }
 
-    /** Builds an uncached error response. */
-    private ResponseEntity<ProblemDetail> problem(HttpStatusCode status, String detail) {
-        return ResponseEntity.status(status).cacheControl(CacheControl.noStore())
+    private static ResponseEntity<ProblemDetail> problem(HttpStatusCode status, String detail) {
+        return ResponseEntity.status(status)
+                .cacheControl(CacheControl.noStore())
                 .body(ProblemDetail.forStatusAndDetail(status, detail));
     }
 }

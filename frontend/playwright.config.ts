@@ -1,6 +1,5 @@
 import { defineConfig } from '@playwright/test';
 
-/** Runs browser checks against isolated local demo servers. */
 export default defineConfig({
   testDir: './e2e',
   fullyParallel: false,

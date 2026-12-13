@@ -1,120 +1,88 @@
-import { CartApi, Cart, CartItem, ItemInput, Product, ProductPage } from './cart-api';
 import { CurrencyPipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, DestroyRef, ElementRef, inject, signal, viewChild } from '@angular/core';
+import {
+  Component,
+  DestroyRef,
+  ElementRef,
+  inject,
+  OnInit,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
-import { firstValueFrom, forkJoin, Observable } from 'rxjs';
-
+import { firstValueFrom, Observable } from 'rxjs';
+import { Cart, CartApi, CartItem, ItemInput, Product } from './cart-api';
 import { ItemEditor } from './item-editor';
 
-/** Displays and edits the current table session’s cart. */
+const ACCESS_TOKEN_KEY = 'gig.guest-access';
+
+interface OpenEditor {
+  item: CartItem;
+  product: Product;
+}
+
 @Component({
   selector: 'app-cart-page',
   imports: [CurrencyPipe, ItemEditor],
   templateUrl: './cart-page.html',
   styleUrl: './cart-page.css',
 })
-export class CartPage {
+export class CartPage implements OnInit {
   private readonly api = inject(CartApi);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
   private readonly heading = viewChild.required<ElementRef<HTMLElement>>('heading');
+
   private token = '';
+  // Bumped whenever the table changes, so late responses for the previous table are ignored.
   private sessionRevision = 0;
+  private returnFocus: HTMLElement | null = null;
+
+  readonly hasAccess = signal(false);
   readonly cart = signal<Cart | null>(null);
-  readonly products = signal<ProductPage | null>(null);
+  readonly editor = signal<OpenEditor | null>(null);
   readonly busy = signal(false);
   readonly error = signal('');
   readonly message = signal('');
-  readonly search = signal('');
-  readonly editor = signal<{ product: Product; item: CartItem | null } | null>(null);
-  readonly hasAccess = signal(false);
-  private returnFocus: HTMLElement | null = null;
 
-  /** Watches table links and stops listening on destruction. */
   ngOnInit() {
     this.route.fragment
       .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe((fragment) => this.activate(fragment));
+      .subscribe((fragment) => this.useAccessFrom(fragment));
     this.destroyRef.onDestroy(() => this.sessionRevision++);
   }
 
-  /** Switches credentials and invalidates older session responses. */
-  private activate(fragment: string | null) {
-    const incoming = new URLSearchParams(fragment ?? '').get('access');
-    if (incoming) {
-      sessionStorage.setItem('gig.guest-access', incoming);
-      void this.router.navigate([], {
-        relativeTo: this.route,
-        fragment: undefined,
-        replaceUrl: true,
-      });
-    }
-    const token = sessionStorage.getItem('gig.guest-access') ?? '';
-    if (token === this.token) return;
-    this.token = token;
-    this.sessionRevision++;
-    this.busy.set(false);
-    this.cart.set(null);
-    this.products.set(null);
-    this.editor.set(null);
-    this.search.set('');
-    this.hasAccess.set(!!this.token);
-    if (this.token) void this.reload();
-  }
-
-  /** Refreshes the cart and first menu page. */
   async reload() {
     await this.run(
-      (token) =>
-        forkJoin({
-          cart: this.api.current(token),
-          products: this.api.products(token, this.search(), 0),
-        }),
-      (result) => {
-        this.cart.set(result.cart);
-        this.products.set(result.products);
+      (token) => this.api.getCart(token),
+      (cart) => {
+        this.cart.set(cart);
         this.editor.set(null);
       },
     );
   }
 
-  /** Searches or pages the menu. */
-  async findProducts(event?: Event, page = 0) {
-    event?.preventDefault();
-    await this.run(
-      (token) => this.api.products(token, this.search(), page),
-      (products) => this.products.set(products),
-    );
-  }
-
-  /** Opens an empty editor and remembers its trigger. */
-  open(product: Product, event: Event) {
-    this.returnFocus = event.currentTarget as HTMLElement;
-    this.editor.set({ product, item: null });
-  }
-
-  /** Loads current menu options for a saved item. */
   async edit(item: CartItem, event: Event) {
     this.returnFocus = event.currentTarget as HTMLElement;
     await this.run(
-      (token) => this.api.product(token, item.productId),
-      (product) => this.editor.set({ product, item }),
+      (token) => this.api.getProduct(token, item.productId),
+      (product) => this.editor.set({ item, product }),
     );
   }
 
-  /** Closes the editor and restores keyboard focus. */
-  cancelEditor() {
+  closeEditor() {
     this.editor.set(null);
     this.returnFocus?.focus();
   }
 
-  /** Saves a selection and announces the updated cart. */
   async save(input: ItemInput) {
+    const item = this.editor()?.item;
+    if (!item) return;
+
     await this.run(
-      (token) => this.api.save(token, input, this.editor()?.item?.id),
+      (token) => this.api.updateItem(token, item.id, input),
       (cart) => {
         this.cart.set(cart);
         this.editor.set(null);
@@ -124,10 +92,9 @@ export class CartPage {
     );
   }
 
-  /** Removes a line and returns focus to the cart. */
   async remove(item: CartItem) {
     await this.run(
-      (token) => this.api.remove(token, item.id),
+      (token) => this.api.removeItem(token, item.id),
       (cart) => {
         this.cart.set(cart);
         this.message.set(`${item.name} removed.`);
@@ -136,7 +103,6 @@ export class CartPage {
     );
   }
 
-  /** Revalidates the cart without ordering. */
   async check() {
     await this.run(
       (token) => this.api.validate(token),
@@ -147,43 +113,70 @@ export class CartPage {
     );
   }
 
-  /** Stores the menu search text. */
-  setSearch(event: Event) {
-    this.search.set((event.target as HTMLInputElement).value);
+  // The table's QR code opens the page with #access=<token>. The token is kept in
+  // sessionStorage and removed from the address bar so it is not shared by accident.
+  private useAccessFrom(fragment: string | null) {
+    const incoming = new URLSearchParams(fragment ?? '').get('access');
+    if (incoming) {
+      sessionStorage.setItem(ACCESS_TOKEN_KEY, incoming);
+      void this.router.navigate([], {
+        relativeTo: this.route,
+        fragment: undefined,
+        replaceUrl: true,
+      });
+    }
+
+    const token = sessionStorage.getItem(ACCESS_TOKEN_KEY) ?? '';
+    if (token === this.token) return;
+
+    this.token = token;
+    this.sessionRevision++;
+    this.busy.set(false);
+    this.cart.set(null);
+    this.editor.set(null);
+    this.hasAccess.set(!!token);
+    if (token) void this.reload();
   }
 
-  /** Handles request state and ignores responses from older sessions. */
-  private async run<T>(request: (token: string) => Observable<T>, apply: (value: T) => void) {
+  private async run<T>(request: (token: string) => Observable<T>, apply: (result: T) => void) {
     if (this.busy()) return;
-    const revision = this.sessionRevision;
+
     const token = this.token;
+    const revision = this.sessionRevision;
+    const isCurrent = () => revision === this.sessionRevision;
+
     this.busy.set(true);
     this.error.set('');
     this.message.set('');
     try {
       const result = await firstValueFrom(request(token));
-      if (revision === this.sessionRevision) apply(result);
+      if (isCurrent()) apply(result);
     } catch (error: unknown) {
-      if (revision !== this.sessionRevision) return;
-      const detail: unknown = error instanceof HttpErrorResponse ? error.error?.detail : null;
-      this.error.set(
-        typeof detail === 'string' ? detail : 'Could not reach the restaurant. Please try again.',
-      );
-      if (error instanceof HttpErrorResponse && error.status === 422) {
-        try {
-          const cart = await firstValueFrom(this.api.current(token));
-          if (revision === this.sessionRevision) this.cart.set(cart);
-        } catch {
-          /* Keep the original error. */
-        }
-      }
-      if (error instanceof HttpErrorResponse && [401, 403, 409].includes(error.status)) {
-        this.cart.set(null);
-        this.products.set(null);
-        this.editor.set(null);
-      }
+      if (isCurrent()) await this.showError(error, token, isCurrent);
     } finally {
-      if (revision === this.sessionRevision) this.busy.set(false);
+      if (isCurrent()) this.busy.set(false);
+    }
+  }
+
+  private async showError(error: unknown, token: string, isCurrent: () => boolean) {
+    const detail: unknown = error instanceof HttpErrorResponse ? error.error?.detail : null;
+    this.error.set(
+      typeof detail === 'string' ? detail : 'Could not reach the restaurant. Please try again.',
+    );
+    if (!(error instanceof HttpErrorResponse)) return;
+
+    if (error.status === 422) {
+      // The menu changed in the meantime. Reload so the affected items show their problems.
+      try {
+        const cart = await firstValueFrom(this.api.getCart(token));
+        if (isCurrent()) this.cart.set(cart);
+      } catch {
+        // keep showing the original error
+      }
+    }
+    if ([401, 403, 409].includes(error.status)) {
+      this.cart.set(null);
+      this.editor.set(null);
     }
   }
 }
