@@ -62,4 +62,4 @@ cd backend && ./mvnw test
 cd frontend && npm test -- --watch=false && npm run test:e2e
 ```
 
-Die Browsertests starten Backend und Frontend auf den Ports 8080/4200 mit einer In-Memory-Datenbank und nutzen das installierte Chrome.
+Die Browsertests starten Backend und Frontend auf den Ports 18080/4201 mit einer In-Memory-Datenbank und nutzen das installierte Chrome.
