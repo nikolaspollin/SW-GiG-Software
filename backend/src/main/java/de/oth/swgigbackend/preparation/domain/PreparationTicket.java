@@ -12,11 +12,16 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
+import jakarta.persistence.OrderColumn;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import org.hibernate.annotations.BatchSize;
 
-import java.util.Collection;
-import java.util.HashSet;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 
@@ -25,6 +30,10 @@ import java.util.UUID;
 @Table(name = "preparation_tickets")
 public class PreparationTicket {
     public enum Status { QUEUED, IN_PROGRESS, READY, DELIVERED, CANCELLED }
+
+    public static class InvalidChange extends RuntimeException {
+        public InvalidChange(String message) { super(message); }
+    }
 
     public static final Set<Status> OPEN_STATUSES = Set.of(Status.QUEUED, Status.IN_PROGRESS, Status.READY);
 
@@ -35,15 +44,26 @@ public class PreparationTicket {
     @Column(nullable = false)
     private UUID orderId;
 
+    @NotBlank
+    @Column(length = 120)
+    private String tableName;
+
+    private Instant submittedAt;
+    private boolean urgent;
+
+    @Column(length = 500)
+    private String cancellationReason;
+
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "station_id", nullable = false)
     private PreparationStation station;
 
     @ElementCollection
+    @BatchSize(size = 50)
     @CollectionTable(name = "preparation_ticket_items", joinColumns = @JoinColumn(name = "ticket_id"),
             uniqueConstraints = @UniqueConstraint(name = "uk_ticket_order_item", columnNames = "order_item_id"))
-    @Column(name = "order_item_id", nullable = false)
-    private Set<UUID> orderItemIds = new HashSet<>();
+    @OrderColumn(name = "item_position")
+    private List<@Valid PreparationItem> items = new ArrayList<>();
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
@@ -51,10 +71,42 @@ public class PreparationTicket {
 
     protected PreparationTicket() {}
 
-    public PreparationTicket(UUID orderId, PreparationStation station, Collection<UUID> orderItemIds) {
+    public PreparationTicket(UUID orderId, String tableName, Instant submittedAt,
+                             PreparationStation station, List<PreparationItem> items) {
         this.orderId = orderId;
+        this.tableName = tableName.strip();
+        this.submittedAt = submittedAt;
         this.station = station;
-        this.orderItemIds.addAll(orderItemIds);
+        this.items.addAll(items);
+    }
+
+    public void advanceTo(Status next) {
+        if (status == next) return;
+        if ((status == Status.QUEUED && next == Status.IN_PROGRESS)
+                || (status == Status.IN_PROGRESS && next == Status.READY)
+                || (status == Status.READY && next == Status.DELIVERED)) {
+            status = next;
+            return;
+        }
+        throw new InvalidChange("Dieser Statuswechsel ist nicht möglich.");
+    }
+
+    public void setUrgent(boolean urgent) {
+        if (status != Status.QUEUED && status != Status.IN_PROGRESS) {
+            throw new InvalidChange("Die Priorität kann nicht mehr geändert werden.");
+        }
+        this.urgent = urgent;
+    }
+
+    public void cancel(String reason) {
+        if (status != Status.QUEUED) {
+            throw new InvalidChange("Nur wartende Aufträge können storniert werden.");
+        }
+        if (reason == null || reason.isBlank()) {
+            throw new IllegalArgumentException("Bitte einen Stornogrund angeben.");
+        }
+        cancellationReason = reason.strip();
+        status = Status.CANCELLED;
     }
 
     public void reassignTo(PreparationStation station) {
@@ -64,6 +116,10 @@ public class PreparationTicket {
     public UUID getId() { return id; }
     public UUID getOrderId() { return orderId; }
     public PreparationStation getStation() { return station; }
-    public Set<UUID> getOrderItemIds() { return Set.copyOf(orderItemIds); }
+    public String getTableName() { return tableName; }
+    public Instant getSubmittedAt() { return submittedAt; }
+    public boolean isUrgent() { return urgent; }
+    public String getCancellationReason() { return cancellationReason; }
+    public List<PreparationItem> getItems() { return List.copyOf(items); }
     public Status getStatus() { return status; }
 }

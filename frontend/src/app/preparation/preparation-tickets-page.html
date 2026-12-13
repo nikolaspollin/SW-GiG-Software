@@ -1,0 +1,242 @@
+<main>
+    <header class="page-header">
+        <h1>Aufträge</h1>
+        <button type="button" (click)="refresh()" [disabled]="busy()">Aktualisieren</button>
+    </header>
+
+    <p role="status" class="status-message">{{ busy() ? 'Bitte warten …' : message() }}</p>
+    @if (loadError()) {
+        <p role="alert" class="error feedback">
+            {{ loadError() }}
+            @if (results()) {
+                Die angezeigten Aufträge sind möglicherweise veraltet.
+            }
+        </p>
+    }
+    @if (error()) {
+        <p role="alert" class="error feedback">{{ error() }}</p>
+    }
+
+    @if (access(); as user) {
+        @if (user.stations.length > 1 || (user.service && user.stations.length)) {
+            <div class="actions queues" role="group" aria-label="Arbeitsbereich">
+                @for (option of user.stations; track option.id) {
+                    <button
+                        type="button"
+                        (click)="select(option)"
+                        [disabled]="busy()"
+                        [attr.aria-pressed]="station()?.id === option.id"
+                    >
+                        {{ option.name }}
+                        @if (!option.active) {
+                            · Inaktiv
+                        } @else if (!option.acceptingOrders) {
+                            · Pausiert
+                        }
+                    </button>
+                }
+                @if (user.service) {
+                    <button
+                        type="button"
+                        (click)="select(null)"
+                        [disabled]="busy()"
+                        [attr.aria-pressed]="!station()"
+                    >
+                        Servierbereit
+                    </button>
+                }
+            </div>
+        }
+        @if (station() || user.service) {
+            <form class="filters" (submit)="$event.preventDefault(); search()">
+                <label>Tisch <input type="search" [formField]="filterForm.tableName" /></label>
+                @if (station()) {
+                    <label>
+                        Status
+                        <select [formField]="filterForm.status">
+                            <option value="OPEN">Offene Aufträge</option>
+                            <option value="">Alle</option>
+                            <option value="QUEUED">Wartet</option>
+                            <option value="IN_PROGRESS">In Arbeit</option>
+                            <option value="READY">Servierbereit</option>
+                            <option value="DELIVERED">Ausgeliefert</option>
+                            <option value="CANCELLED">Storniert</option>
+                        </select>
+                    </label>
+                    <details class="period">
+                        <summary>
+                            {{
+                                filters().from || filters().until ? 'Zeitraum gewählt' : 'Zeitraum'
+                            }}
+                        </summary>
+                        <div class="actions">
+                            <label
+                                >Von <input type="datetime-local" [formField]="filterForm.from"
+                            /></label>
+                            <label
+                                >Bis <input type="datetime-local" [formField]="filterForm.until"
+                            /></label>
+                        </div>
+                    </details>
+                }
+                <button type="submit" [disabled]="busy() || filterForm().invalid()">Suchen</button>
+            </form>
+        } @else {
+            <p class="empty-state">Keine Station verfügbar.</p>
+        }
+
+        @if (results(); as result) {
+            <div class="list-heading">
+                <h2>{{ station()?.name ?? 'Servierbereit' }}</h2>
+                @if (station(); as current) {
+                    @if (!current.active) {
+                        <span class="badge archived">Inaktiv</span>
+                    } @else if (!current.acceptingOrders) {
+                        <span class="badge">Pausiert</span>
+                    }
+                }
+                <span class="count">{{ result.page.totalElements }}</span>
+                <span class="muted">Älteste zuerst</span>
+            </div>
+            <div class="tickets">
+                @for (ticket of result.content; track ticket.id) {
+                    <article class="station-card" [class.urgent]="ticket.urgent">
+                        <div class="card-heading">
+                            <h3>Tisch {{ ticket.tableName }}</h3>
+                            <span class="badge" [class.active]="ticket.status === 'READY'">
+                                {{ station() ? statuses[ticket.status] : ticket.stationName }}
+                            </span>
+                        </div>
+                        <time class="muted" [attr.datetime]="ticket.submittedAt">
+                            {{ ticket.submittedAt | date: 'dd.MM.yyyy · HH:mm' }}
+                        </time>
+                        @if (ticket.urgent) {
+                            <strong class="priority">Eilig</strong>
+                        }
+                        <ul>
+                            @for (item of ticket.items; track item.orderItemId) {
+                                <li>
+                                    <strong>{{ item.quantity }} × {{ item.productName }}</strong>
+                                    @if (item.extras) {
+                                        <p>Extras · {{ item.extras }}</p>
+                                    }
+                                    @if (item.note) {
+                                        <p>Hinweis · {{ item.note }}</p>
+                                    }
+                                </li>
+                            }
+                        </ul>
+                        @if (ticket.cancellationReason) {
+                            <p>Stornogrund · {{ ticket.cancellationReason }}</p>
+                        }
+                        @let queued = ticket.status === 'QUEUED';
+                        @let preparing = ticket.status === 'IN_PROGRESS';
+                        @let disabled = busy() || !!loadError();
+                        @if (station()?.canPrepare && (queued || preparing)) {
+                            <div class="actions">
+                                <button
+                                    type="button"
+                                    class="primary"
+                                    [disabled]="disabled"
+                                    (click)="advance(ticket)"
+                                >
+                                    {{ queued ? 'Starten' : 'Fertig melden' }}
+                                </button>
+                                <button
+                                    type="button"
+                                    [disabled]="disabled"
+                                    (click)="togglePriority(ticket)"
+                                >
+                                    {{
+                                        ticket.urgent ? 'Normale Priorität' : 'Als eilig markieren'
+                                    }}
+                                </button>
+                            </div>
+                            @if (queued) {
+                                <details>
+                                    <summary>Stornieren</summary>
+                                    <form
+                                        (submit)="
+                                            $event.preventDefault(); cancel(ticket.id, reason.value)
+                                        "
+                                    >
+                                        <label
+                                            >Stornogrund
+                                            <input
+                                                #reason
+                                                required
+                                                maxlength="500"
+                                                pattern=".*\S.*"
+                                            />
+                                        </label>
+                                        <button class="danger" [disabled]="disabled">
+                                            Stornierung bestätigen
+                                        </button>
+                                    </form>
+                                </details>
+                            }
+                        }
+                        @if (!station() && user.service) {
+                            <button
+                                type="button"
+                                class="primary"
+                                [disabled]="disabled"
+                                (click)="advance(ticket)"
+                            >
+                                Auslieferung bestätigen
+                            </button>
+                        }
+                        @if (
+                            destinations().length &&
+                            (queued || preparing || ticket.status === 'READY')
+                        ) {
+                            <details>
+                                <summary>Auftrag verschieben</summary>
+                                <form
+                                    (submit)="
+                                        $event.preventDefault();
+                                        reassign(ticket.id, destination.value)
+                                    "
+                                >
+                                    <label
+                                        >Zielstation
+                                        <select #destination required>
+                                            <option value="">Station wählen</option>
+                                            @for (option of destinations(); track option.id) {
+                                                <option [value]="option.id">
+                                                    {{ option.name }}
+                                                </option>
+                                            }
+                                        </select>
+                                    </label>
+                                    <button [disabled]="disabled">Verschieben</button>
+                                </form>
+                            </details>
+                        }
+                    </article>
+                } @empty {
+                    <p class="empty-state">Keine passenden Aufträge.</p>
+                }
+            </div>
+            @if (result.page.totalPages > 1) {
+                <nav aria-label="Seiten der Auftragsliste" class="actions pagination">
+                    <button
+                        type="button"
+                        (click)="load(result.page.number - 1)"
+                        [disabled]="busy() || result.page.number === 0"
+                    >
+                        Zurück
+                    </button>
+                    Seite {{ result.page.number + 1 }} von {{ result.page.totalPages }}
+                    <button
+                        type="button"
+                        (click)="load(result.page.number + 1)"
+                        [disabled]="busy() || result.page.number + 1 >= result.page.totalPages"
+                    >
+                        Weiter
+                    </button>
+                </nav>
+            }
+        }
+    }
+</main>

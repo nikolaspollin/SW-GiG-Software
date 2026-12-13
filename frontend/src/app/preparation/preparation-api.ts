@@ -3,7 +3,14 @@ import { inject, Service } from '@angular/core';
 
 export type StationType = 'KITCHEN' | 'BAR';
 export type RoutingTarget = 'PRODUCT' | 'CATEGORY';
-export const UUID_PATTERN = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+
+export interface RoutingOption {
+    id: string;
+    label: string;
+    archived: boolean;
+}
+
+export type RoutingOptions = Record<RoutingTarget, RoutingOption[] | null>;
 
 export interface StationFields {
     name: string;
@@ -64,6 +71,10 @@ export class PreparationApi {
         return this.http.get<StationDetails>(`${this.stations}/${id}`);
     }
 
+    productOptions() {
+        return this.http.get<RoutingOption[]>(`${this.rules}/products`);
+    }
+
     saveStation(fields: StationFields, id: string | null) {
         return id
             ? this.http.put<Station>(`${this.stations}/${id}`, fields)
@@ -85,6 +96,7 @@ export class PreparationApi {
 export function preparationErrorMessage(error: unknown, fallback: string): string {
     if (!(error instanceof HttpErrorResponse)) return fallback;
     if (error.status === 0) return 'Der Server ist nicht erreichbar.';
+    if (error.status === 401) return 'Bitte als Mitarbeiter anmelden.';
     const body: unknown = error.error;
     if (body && typeof body === 'object' && 'detail' in body && typeof body.detail === 'string') {
         return body.detail;

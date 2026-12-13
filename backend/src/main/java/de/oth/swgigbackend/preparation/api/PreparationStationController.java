@@ -25,8 +25,10 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.util.List;
 import java.util.UUID;
 
+/** Station management and catalog assignments for the manager. */
 @RestController
 public class PreparationStationController {
     private final PreparationStationService service;
@@ -68,6 +70,11 @@ public class PreparationStationController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void deactivateStation(@PathVariable UUID id) {
         service.deactivateStation(id);
+    }
+
+    @GetMapping("/station-routing-rules/products")
+    public List<RoutingRuleResponse.ProductOption> productOptions() {
+        return service.productOptions();
     }
 
     @PostMapping("/station-routing-rules")

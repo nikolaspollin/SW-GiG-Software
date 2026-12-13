@@ -23,4 +23,10 @@ export const routes: Routes = [
         loadComponent: () =>
             import('./preparation/preparation-stations-page').then((m) => m.PreparationStationsPage),
     },
+    {
+        path: 'preparation-tickets',
+        title: 'Aufträge | GIG',
+        loadComponent: () =>
+            import('./preparation/preparation-tickets-page').then((m) => m.PreparationTicketsPage),
+    },
 ];

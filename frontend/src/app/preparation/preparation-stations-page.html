@@ -56,14 +56,23 @@
                     </select>
                 </label>
                 <label>
-                    Zugeordnete Produkt- oder Kategorie-ID
-                    <input type="search" [formField]="filterForm.targetId" />
+                    Zuordnung
+                    <select [formField]="filterForm.targetId">
+                        <option value="">Alle</option>
+                        <optgroup label="Kategorien">
+                            @for (category of options().CATEGORY; track category.id) {
+                                <option [value]="category.id">{{ category.label }}</option>
+                            }
+                        </optgroup>
+                        <optgroup label="Produkte">
+                            @for (product of options().PRODUCT; track product.id) {
+                                <option [value]="product.id">{{ product.label }}</option>
+                            }
+                        </optgroup>
+                    </select>
                 </label>
                 <button type="submit" [disabled]="busy() || filterForm().invalid()">Suchen</button>
             </form>
-            @if (filterForm.targetId().touched() && filterForm.targetId().invalid()) {
-                <p class="error feedback">Gib eine gültige UUID ein.</p>
-            }
 
             @if (results(); as result) {
                 @for (station of result.content; track station.id) {
@@ -135,7 +144,7 @@
             <app-preparation-station-editor
                 [initial]="current.station"
                 [rules]="current.routingRules"
-                [categories]="categories()"
+                [options]="options()"
                 [busy]="busy()"
                 [serverError]="error()"
                 (saved)="saveStation($event)"

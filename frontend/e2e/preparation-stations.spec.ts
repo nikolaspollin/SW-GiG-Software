@@ -2,7 +2,6 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
 
 test('manages a station and its rules against the real API', async ({ page, request }) => {
-    const productId = 'c41e2713-3046-47a1-b0b0-1c25f776d04a';
     const category = await request.post('/api/categories', {
         data: {
             displayName: 'Alkoholfreie Getränke',
@@ -11,6 +10,17 @@ test('manages a station and its rules against the real API', async ({ page, requ
         },
     });
     expect(category.ok()).toBe(true);
+    const drink = await request.post('/api/products', {
+        data: {
+            name: 'Apfelschorle',
+            categoryId: (await category.json()).id,
+            price: 3.5,
+            lifecycleStatus: 'ACTIVE',
+            available: true,
+        },
+    });
+    expect(drink.ok()).toBe(true);
+    const productId = (await drink.json()).id;
     await page.goto('/');
     await page.getByRole('link', { name: 'Stationen' }).click();
     await page.getByRole('button', { name: 'Neue Station' }).click();
@@ -26,20 +36,25 @@ test('manages a station and its rules against the real API', async ({ page, requ
     await expect(card.getByText('4', { exact: true })).toBeVisible();
 
     const saveRule = page.getByRole('button', { name: 'Zuordnung speichern' });
-    await page.getByLabel('Gilt für').selectOption('CATEGORY');
+    await expect(page.getByLabel('Gilt für')).toHaveValue('CATEGORY');
     await page
         .getByLabel('Kategorie', { exact: true })
         .selectOption({ label: 'Alkoholfreie Getränke (station-drinks)' });
     await saveRule.click();
-    const categoryRule = page.getByRole('listitem').filter({ hasText: 'Alkoholfreie Getränke' });
+    const categoryRule = page
+        .getByRole('listitem')
+        .filter({ hasText: 'Kategorie Alkoholfreie Getränke' });
     await expect(categoryRule).toBeVisible();
 
-    const product = page.getByLabel('Produkt-ID (UUID)', { exact: true });
-    await product.fill(productId);
+    const scope = page.getByLabel('Gilt für');
+    const product = page.getByLabel('Produkt', { exact: true });
+    await scope.selectOption('PRODUCT');
+    await product.selectOption({ label: 'Apfelschorle (Alkoholfreie Getränke)' });
     await saveRule.click();
-    const rule = page.getByRole('listitem').filter({ hasText: productId });
+    const rule = page.getByRole('listitem').filter({ hasText: 'Apfelschorle' });
     await expect(rule).toBeVisible();
-    await product.fill(productId);
+    await scope.selectOption('PRODUCT');
+    await product.selectOption(productId);
     await saveRule.click();
     await expect(page.getByRole('alert')).toContainText('bereits eine Zuordnung');
     await expect(product).toHaveValue(productId);
@@ -48,10 +63,15 @@ test('manages a station and its rules against the real API', async ({ page, requ
     await page.getByRole('button', { name: 'Station speichern' }).click();
     await expect(card).toContainText('Geschlossen');
     await page.reload();
+    const target = page.getByRole('combobox', { name: 'Zuordnung', exact: true });
+    await target.selectOption({ label: 'Apfelschorle (Alkoholfreie Getränke)' });
+    await page.getByRole('button', { name: 'Suchen' }).click();
+    await expect(card).toBeVisible();
     await card.getByRole('button', { name: 'Station Schänke Gastraum bearbeiten' }).click();
     await expect(categoryRule).toBeVisible();
     await expect(rule).toBeVisible();
     await rule.getByRole('button', { name: /bearbeiten/ }).click();
+    await expect(product).toHaveValue(productId);
     await page.getByLabel('Zuordnung aktiv').uncheck();
     await saveRule.click();
     await expect(rule).toContainText('Inaktiv');
@@ -63,6 +83,9 @@ test('manages a station and its rules against the real API', async ({ page, requ
     expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
     await rule.getByRole('button', { name: /entfernen/ }).click();
     await expect(rule).toHaveCount(0);
+    await expect(card).toHaveCount(0);
+    await target.selectOption('');
+    await page.getByRole('button', { name: 'Suchen' }).click();
 
     await page.getByLabel('Station aktiv', { exact: true }).uncheck();
     await page.getByRole('button', { name: 'Station speichern' }).click();

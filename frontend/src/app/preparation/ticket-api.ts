@@ -1,0 +1,92 @@
+import { HttpClient, HttpParams } from '@angular/common/http';
+import { inject, Service } from '@angular/core';
+import type { Station, StationPage } from './preparation-api';
+
+export type TicketStatus = 'QUEUED' | 'IN_PROGRESS' | 'READY' | 'DELIVERED' | 'CANCELLED';
+
+export interface QueueStation extends Pick<
+    Station,
+    'id' | 'name' | 'type' | 'active' | 'acceptingOrders'
+> {
+    canPrepare: boolean;
+}
+
+export interface QueueAccess {
+    stations: QueueStation[];
+    manager: boolean;
+    service: boolean;
+}
+
+export interface Ticket {
+    id: string;
+    stationName: string;
+    tableName: string;
+    submittedAt: string;
+    status: TicketStatus;
+    urgent: boolean;
+    cancellationReason: string | null;
+    items: {
+        orderItemId: string;
+        productName: string;
+        quantity: number;
+        extras: string | null;
+        note: string | null;
+    }[];
+}
+
+export interface TicketFilters {
+    tableName: string;
+    status: TicketStatus | 'OPEN' | '';
+    from: string;
+    until: string;
+}
+
+export interface TicketPage {
+    content: Ticket[];
+    page: StationPage['page'];
+}
+
+@Service()
+export class TicketApi {
+    private readonly http = inject(HttpClient);
+    private readonly root = '/api/preparation-tickets';
+
+    access() {
+        return this.http.get<QueueAccess>(`${this.root}/stations`);
+    }
+
+    list(station: QueueStation | null, filters: TicketFilters, page: number) {
+        const tableName = filters.tableName.trim();
+        let params = new HttpParams().set('tableName', tableName).set('page', page);
+        if (!station) return this.http.get<TicketPage>(`${this.root}/ready`, { params });
+        if (filters.status === 'OPEN' && !tableName && !filters.from && !filters.until) {
+            return this.http.get<TicketPage>(`${this.root}/open`, {
+                params: { stationId: station.id },
+            });
+        }
+        params = params.set('stationId', station.id);
+        if (filters.status) {
+            const status = filters.status === 'OPEN' ? 'QUEUED,IN_PROGRESS,READY' : filters.status;
+            params = params.set('status', status);
+        }
+        if (filters.from) params = params.set('from', new Date(filters.from).toISOString());
+        if (filters.until) params = params.set('until', new Date(filters.until).toISOString());
+        return this.http.get<TicketPage>(this.root, { params });
+    }
+
+    changeStatus(id: string, status: TicketStatus) {
+        return this.http.put<void>(`${this.root}/${id}/status`, { status });
+    }
+
+    changePriority(id: string, urgent: boolean) {
+        return this.http.put<void>(`${this.root}/${id}/priority`, { urgent });
+    }
+
+    cancel(id: string, reason: string) {
+        return this.http.delete<void>(`${this.root}/${id}`, { body: { reason } });
+    }
+
+    reassign(id: string, stationId: string) {
+        return this.http.put<void>(`${this.root}/${id}/station`, { stationId });
+    }
+}
