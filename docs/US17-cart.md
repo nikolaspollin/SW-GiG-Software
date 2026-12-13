@@ -1,55 +1,65 @@
-# US17 — Guest cart
+# US17 – Warenkorb
 
-Persistent, session-scoped cart with quantities, extras, notes and server pricing. Extras apply per serving. Current EUR prices are recalculated on every operation; invalid lines have errors and no total.
+Alle Gäste an einem Tisch teilen sich einen Warenkorb. Sie können bei einer Position Portionen, Extras und Notiz ändern oder die Position entfernen. Preise kommen immer vom Server und werden bei jeder Anfrage mit dem aktuellen Menü neu berechnet. Ist ein Produkt oder Extra nicht mehr verfügbar, zeigt die Position einen Fehler und der Warenkorb hat keine Summe, bis sie angepasst oder entfernt wird.
 
-## Local demo
+Positionen werden über die Menüseite (US10) hinzugefügt. Der Editor (`frontend/src/app/cart/item-editor.ts`) funktioniert auch ohne bestehende Position und kann dort zum Hinzufügen eingebunden werden.
 
-Requires Java 25, Angular-compatible Node and npm 11.20.0. Run in separate terminals:
+Domänenmodell: [cart_domain.mmd](cart_domain.mmd)
 
-```powershell
+## Lokal starten
+
+Benötigt Java 25 und Node/npm.
+
+```bash
 cd backend
-.\mvnw.cmd spring-boot:run "-Dspring-boot.run.profiles=cart-demo"
+./mvnw spring-boot:run -Dspring-boot.run.profiles=cart-demo
 ```
 
-```powershell
+```bash
 cd frontend
 npm ci
 npm start
 ```
 
-Open `http://localhost:4200/cart#access=demo-table-1`. Other tokens: `demo-table-2` (separate table), `demo-closed-table` (closed session). These public credentials work **only in the local demo profile**. The browser stores access per tab and removes it from the URL. Without real adapters or the demo profile, access returns 503.
+Danach `http://localhost:4200/cart#access=demo-table-1` öffnen. `demo-table-2` ist ein zweiter Tisch, `demo-closed-table` eine geschlossene Sitzung. Diese Zugänge gibt es nur im Profil `cart-demo`, das auch zwei Beispielprodukte liefert (Pasta mit Parmesan, Mineralwasser). Ohne das Profil antworten alle Warenkorb-Routen mit 503, bis Gast-Login und Produktkatalog angebunden sind.
 
-## Integration
+Solange es die Menüseite noch nicht gibt, lassen sich Positionen über die API anlegen:
 
-- **F03/T01:** replace `CartDependencies.guestSessionAccess` with credential validation, expiry/revocation checks and open-session lookup. The client never supplies a session ID.
-- **F06/F07:** replace `CartDependencies.cartCatalog` with maintained products and permitted extras. Use stable UUIDs and nonnegative EUR prices with at most two decimal places.
-- **US19:** call `CartService.validateForSubmission` inside the submission transaction, including the owning modules' session/menu locks and station checks. HTTP validation is advisory; snapshots and idempotency belong to submission.
-
-Each session owns one draft with many items. Edits lock that draft; concurrent first creation may return 409. Refresh before retrying; mutations are not automatically retried.
+```bash
+curl -X POST http://localhost:8080/api/order-drafts/current/items \
+  -H "Authorization: Bearer demo-table-1" -H "Content-Type: application/json" \
+  -d '{"productId":"10000000-0000-0000-0000-000000000001","quantity":2,"note":"","extras":[]}'
+```
 
 ## API
 
-Prefix: `/api/order-drafts`. Every route requires `Authorization: Bearer <token>` and disables caching.
+Alle Routen liegen unter `/api/order-drafts` und brauchen `Authorization: Bearer <token>`. Die Sitzung wird aus dem Token bestimmt, nie aus der Anfrage.
 
-- `GET /current`: read the cart without creating empty database records.
-- `POST /current/items`: add `{ productId, quantity, note, extras: [{ extraId, quantity }] }`.
-- `PUT /current/items/{id}` / `DELETE /current/items/{id}`: edit/remove an owned line.
-- `POST /current/validate`: recheck a nonempty cart; never places an order.
-- `GET /products?search=&page=0&size=20` / `GET /products/{id}`: current menu choices.
+| Route | Zweck |
+| --- | --- |
+| `GET /current` | Warenkorb lesen (legt keinen an) |
+| `POST /current/items` | Position hinzufügen: `{ productId, quantity, note, extras: [{ extraId, quantity }] }` |
+| `PUT /current/items/{id}` | Position ändern |
+| `DELETE /current/items/{id}` | Position entfernen |
+| `POST /current/validate` | Warenkorb prüfen, bestellt nichts |
+| `GET /products/{id}` | Aktueller Preis und Extras eines Produkts für den Editor |
 
-Limits: integer quantities 1–99, 500-character notes, 100 lines/cart, 50 distinct extras/line, and product-specific extra limits. Errors use Problem Details: 400 invalid input, 401 invalid access, 404 missing/out-of-scope item, 409 closed session/conflict, 422 invalid selection/cart, 503 missing adapter.
+Grenzen: 1–99 Portionen, Notiz bis 500 Zeichen, 100 Positionen pro Warenkorb, 50 Extras pro Position.
 
-## Storage and tests
+Fehler kommen als Problem Details: 400 ungültige Eingabe, 401 ungültiger Zugang, 404 unbekannte Position, 409 geschlossene Sitzung oder gleichzeitige Änderung, 422 Produkt/Extra nicht verfügbar, 503 noch nicht angebunden.
 
-Local H2 data persists in ignored `backend/data/gig`. Override with `GIG_DATABASE_URL`, `GIG_DATABASE_USER`, `GIG_DATABASE_PASSWORD` and `GIG_SCHEMA_MODE`. Default schema mode `update` is for development; production migrations/database checks remain integration work.
+## Offen
 
-```powershell
-cd backend
-.\mvnw.cmd test
-cd ../frontend
-npm test -- --watch=false
-npm run build
-npm run test:e2e
+- Gast-Login (F03/T01): `guestSessionAccess` in `CartDependencies` ersetzen.
+- Produktkatalog (F06/F07): `cartCatalog` in `CartDependencies` durch das Produktmodul ersetzen.
+- Menüseite (US10): Positionen über den Editor hinzufügen.
+- Bestellung (US19): `CartService.validateForSubmission` innerhalb der Bestell-Transaktion aufrufen.
+
+## Tests
+
+```bash
+cd backend && ./mvnw test
+cd frontend && npm test -- --watch=false && npm run test:e2e
 ```
 
-Browser tests start both servers on free ports 8080/4200, use isolated in-memory data and installed Chrome, and stop the servers afterward. `GIG_MAVEN_ARGS` supplies optional Maven arguments. Coverage includes persistence, pricing, session isolation, invalid inputs, menu changes, concurrent edits, browser CRUD, mobile focus/layout and axe accessibility. Real F03/F06/F07 integration and order submission remain pending.
+Die Browsertests starten Backend und Frontend auf den Ports 8080/4200 mit einer In-Memory-Datenbank und nutzen das installierte Chrome.
