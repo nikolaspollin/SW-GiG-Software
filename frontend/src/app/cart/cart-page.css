@@ -1,0 +1,38 @@
+main {
+    max-width: 48rem;
+    padding: 1.5rem 1rem 4rem;
+    margin: auto;
+}
+h1 {
+    margin-bottom: 0.25rem;
+}
+section {
+    margin-top: 1.5rem;
+}
+article {
+    padding: 1rem;
+    margin-bottom: 1rem;
+    border: 1px solid #c2ccc4;
+    border-radius: 0.6rem;
+    background: white;
+}
+h3 {
+    margin: 0;
+}
+p {
+    overflow-wrap: anywhere;
+}
+.actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+.total {
+    font-size: 1.25rem;
+    font-weight: 700;
+}
+app-item-editor {
+    display: block;
+    margin-top: 1.5rem;
+}

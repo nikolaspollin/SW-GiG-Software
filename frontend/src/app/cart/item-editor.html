@@ -1,0 +1,47 @@
+<section aria-labelledby="editor-title">
+    <h2 id="editor-title" tabindex="-1" #heading>
+        {{ initial() ? 'Edit' : 'Add' }} {{ product().name }}
+    </h2>
+    <p>
+        Base price: {{ product().price | currency: 'EUR' }}. Extra quantities apply to each serving.
+    </p>
+    <form (submit)="submit($event)">
+        <fieldset [disabled]="busy()">
+            <legend>Item details</legend>
+            <label for="item-quantity">Servings (1–99)</label>
+            <input
+                id="item-quantity"
+                type="number"
+                [formField]="fields.quantity"
+                aria-describedby="item-error"
+            />
+            @for (extra of extras(); track extra.id) {
+                <label [for]="'extra-' + extra.id">
+                    {{ extra.name }} (+{{ extra.surcharge | currency: 'EUR' }} each, max.
+                    {{ extra.maximumQuantity }})
+                </label>
+                <input
+                    [id]="'extra-' + extra.id"
+                    type="number"
+                    min="0"
+                    [max]="extra.maximumQuantity"
+                    [value]="extraQuantities()[extra.id] ?? 0"
+                    (input)="setExtra(extra.id, $event)"
+                />
+            }
+            <label for="item-note">Note (optional, up to 500 characters)</label>
+            <textarea id="item-note" rows="3" [formField]="fields.note"></textarea>
+            @if (fields().invalid() || !extrasValid()) {
+                <p class="error" id="item-error">
+                    Enter valid quantities and a note of at most 500 characters.
+                </p>
+            } @else {
+                <span id="item-error"></span>
+            }
+            <div class="actions">
+                <button class="primary" type="submit" [disabled]="!canSave()">Save item</button>
+                <button type="button" (click)="cancelled.emit()">Cancel</button>
+            </div>
+        </fieldset>
+    </form>
+</section>

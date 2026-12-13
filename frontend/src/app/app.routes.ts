@@ -29,4 +29,9 @@ export const routes: Routes = [
         loadComponent: () =>
             import('./preparation/preparation-tickets-page').then((m) => m.PreparationTicketsPage),
     },
+    {
+        path: 'cart',
+        title: 'Warenkorb | GIG',
+        loadComponent: () => import('./cart/cart-page').then((m) => m.CartPage),
+    },
 ];

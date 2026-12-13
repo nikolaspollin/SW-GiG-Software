@@ -1,0 +1,26 @@
+section {
+    padding: 1.25rem;
+    border: 2px solid #476357;
+    border-radius: 0.6rem;
+    background: white;
+}
+fieldset {
+    display: grid;
+    gap: 0.5rem;
+    border: 0;
+    padding: 0;
+    margin: 0;
+}
+legend {
+    margin-bottom: 0.75rem;
+    font-weight: 600;
+}
+textarea {
+    width: 100%;
+}
+.actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-top: 0.75rem;
+}
