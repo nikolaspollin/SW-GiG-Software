@@ -12,10 +12,10 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 import { firstValueFrom, Observable } from 'rxjs';
+import { newSubmissionKey, OrderApi } from '../order/order-api';
 import { Cart, CartApi, CartItem, ItemInput, Product } from './cart-api';
+import { GUEST_ACCESS_KEY, readGuestAccess } from './guest-access';
 import { ItemEditor } from './item-editor';
-
-const ACCESS_TOKEN_KEY = 'gig.guest-access';
 
 interface OpenEditor {
     item: CartItem;
@@ -30,6 +30,7 @@ interface OpenEditor {
 })
 export class CartPage implements OnInit {
     private readonly api = inject(CartApi);
+    private readonly orders = inject(OrderApi);
     private readonly route = inject(ActivatedRoute);
     private readonly router = inject(Router);
     private readonly destroyRef = inject(DestroyRef);
@@ -39,6 +40,8 @@ export class CartPage implements OnInit {
     // Bumped whenever the table changes, so late responses for the previous table are ignored.
     private sessionRevision = 0;
     private returnFocus: HTMLElement | null = null;
+    // Reused when an order attempt fails, so a retry cannot place the same order twice.
+    private submissionKey: string | null = null;
 
     readonly hasAccess = signal(false);
     readonly cart = signal<Cart | null>(null);
@@ -84,7 +87,7 @@ export class CartPage implements OnInit {
         await this.run(
             (token) => this.api.updateItem(token, item.id, input),
             (cart) => {
-                this.cart.set(cart);
+                this.cartChanged(cart);
                 this.editor.set(null);
                 this.message.set('Cart saved. Nothing has been ordered yet.');
                 this.heading().nativeElement.focus();
@@ -96,7 +99,7 @@ export class CartPage implements OnInit {
         await this.run(
             (token) => this.api.removeItem(token, item.id),
             (cart) => {
-                this.cart.set(cart);
+                this.cartChanged(cart);
                 this.message.set(`${item.name} removed.`);
                 this.heading().nativeElement.focus();
             },
@@ -113,12 +116,31 @@ export class CartPage implements OnInit {
         );
     }
 
+    async placeOrder() {
+        this.submissionKey ??= newSubmissionKey();
+        const submissionKey = this.submissionKey;
+
+        await this.run(
+            (token) => this.orders.submit(token, submissionKey),
+            (order) => {
+                this.submissionKey = null;
+                void this.router.navigate(['/orders', order.id]);
+            },
+        );
+    }
+
+    // After a change the guest is putting together a new order, which needs its own key.
+    private cartChanged(cart: Cart) {
+        this.cart.set(cart);
+        this.submissionKey = null;
+    }
+
     // The table's QR code opens the page with #access=<token>. The token is kept in
     // sessionStorage and removed from the address bar so it is not shared by accident.
     private useAccessFrom(fragment: string | null) {
         const incoming = new URLSearchParams(fragment ?? '').get('access');
         if (incoming) {
-            sessionStorage.setItem(ACCESS_TOKEN_KEY, incoming);
+            sessionStorage.setItem(GUEST_ACCESS_KEY, incoming);
             void this.router.navigate([], {
                 relativeTo: this.route,
                 fragment: undefined,
@@ -126,11 +148,12 @@ export class CartPage implements OnInit {
             });
         }
 
-        const token = sessionStorage.getItem(ACCESS_TOKEN_KEY) ?? '';
+        const token = readGuestAccess();
         if (token === this.token) return;
 
         this.token = token;
         this.sessionRevision++;
+        this.submissionKey = null;
         this.busy.set(false);
         this.cart.set(null);
         this.editor.set(null);

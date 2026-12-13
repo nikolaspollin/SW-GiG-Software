@@ -1,0 +1,42 @@
+<main [attr.aria-busy]="loading()">
+    <h1 tabindex="-1" #heading>Your order</h1>
+    <p role="status" aria-live="polite">{{ loading() ? 'Loading your order…' : '' }}</p>
+    @if (error()) {
+        <p class="error" role="alert">{{ error() }}</p>
+    }
+
+    @if (!hasAccess()) {
+        <p>Scan the QR code at your table to see your order.</p>
+    } @else if (order(); as current) {
+        <p class="confirmation">Order received. The kitchen and bar have your order.</p>
+        <dl>
+            <div>
+                <dt>Table</dt>
+                <dd>{{ current.tableName }}</dd>
+            </div>
+            <div>
+                <dt>Ordered at</dt>
+                <dd>{{ current.submittedAt | date: 'shortTime' }}</dd>
+            </div>
+        </dl>
+
+        <section aria-labelledby="ordered-items-title">
+            <h2 id="ordered-items-title">Ordered items</h2>
+            @for (item of current.items; track item.id) {
+                <article>
+                    <h3>{{ item.quantity }} × {{ item.name }}</h3>
+                    @for (extra of item.extras; track extra.extraId) {
+                        <p>{{ extra.quantity }} × {{ extra.name }} per serving</p>
+                    }
+                    @if (item.note) {
+                        <p>Note: {{ item.note }}</p>
+                    }
+                    <p>{{ item.total | currency: current.currency }}</p>
+                </article>
+            }
+            <p class="total">Total: {{ current.total | currency: current.currency }}</p>
+        </section>
+    }
+
+    <p><a routerLink="/cart">Back to your cart</a></p>
+</main>

@@ -21,14 +21,16 @@ npm ci
 npm start
 ```
 
-Danach `http://localhost:4200/cart#access=demo-table-1` öffnen. `demo-table-2` ist ein zweiter Tisch, `demo-closed-table` eine geschlossene Sitzung. Diese Zugänge gibt es nur im Profil `cart-demo`, das auch zwei Beispielprodukte liefert (Pasta mit Parmesan, Mineralwasser). Ohne das Profil antworten alle Warenkorb-Routen mit 503, bis Gast-Login und Produktkatalog angebunden sind.
+Danach `http://localhost:4200/cart#access=demo-table-1` öffnen. `demo-table-2` ist ein zweiter Tisch, `demo-closed-table` eine geschlossene Sitzung. Diese Zugänge gibt es nur im Profil `cart-demo`. Ohne das Profil antworten alle Warenkorb-Routen mit 503, bis der Gast-Login angebunden ist.
 
-Solange es die Menüseite noch nicht gibt, lassen sich Positionen über die API anlegen:
+Die Produkte kommen aus der Produktverwaltung (US11). Bestellbar sind aktive Produkte in aktiven Kategorien. Mit dem zusätzlichen Profil `demo-data` (`-Dspring-boot.run.profiles=cart-demo,demo-data`) gibt es Pasta und Mineralwasser samt Stationen, siehe [US19](US19-order.md).
+
+Solange es die Menüseite noch nicht gibt, lassen sich Positionen über die API anlegen. Die Produkt-ID liefert `GET /api/products?name=Pasta`:
 
 ```bash
 curl -X POST http://localhost:8080/api/order-drafts/current/items \
   -H "Authorization: Bearer demo-table-1" -H "Content-Type: application/json" \
-  -d '{"productId":"10000000-0000-0000-0000-000000000001","quantity":2,"note":"","extras":[]}'
+  -d '{"productId":"<Produkt-ID>","quantity":2,"note":"","extras":[]}'
 ```
 
 ## API
@@ -41,7 +43,7 @@ Alle Routen liegen unter `/api/order-drafts` und brauchen `Authorization: Bearer
 | `POST /current/items` | Position hinzufügen: `{ productId, quantity, note, extras: [{ extraId, quantity }] }` |
 | `PUT /current/items/{id}` | Position ändern |
 | `DELETE /current/items/{id}` | Position entfernen |
-| `POST /current/validate` | Warenkorb prüfen, bestellt nichts |
+| `POST /current/validate` | Warenkorb prüfen, bestellt nichts (bestellen: [US19](US19-order.md)) |
 | `GET /products/{id}` | Aktueller Preis und Extras eines Produkts für den Editor |
 
 Grenzen: 1–99 Portionen, Notiz bis 500 Zeichen, 100 Positionen pro Warenkorb, 50 Extras pro Position.
@@ -51,9 +53,8 @@ Fehler kommen als Problem Details: 400 ungültige Eingabe, 401 ungültiger Zugan
 ## Offen
 
 - Gast-Login (F03/T01): `guestSessionAccess` in `CartDependencies` ersetzen.
-- Produktkatalog (F06/F07): `cartCatalog` in `CartDependencies` durch das Produktmodul ersetzen.
+- Extras (F07/US13): `ProductCartCatalog` liefert noch keine Extras. Die Browsertests geben dem Editor deshalb ein Extra vor.
 - Menüseite (US10): Positionen über den Editor hinzufügen.
-- Bestellung (US19): `CartService.validateForSubmission` innerhalb der Bestell-Transaktion aufrufen.
 
 ## Tests
 
@@ -62,4 +63,4 @@ cd backend && ./mvnw test
 cd frontend && npm test -- --watch=false && npm run test:e2e
 ```
 
-Die Browsertests starten Backend und Frontend auf den Ports 18080/4201 mit einer In-Memory-Datenbank und nutzen das installierte Chrome.
+Die Browsertests starten Backend und Frontend auf den Ports 18080/4201 mit einer In-Memory-Datenbank und nutzen das installierte Chrome. `e2e/guest-cart.spec.ts` legt sich dafür eigene Produkte und Stationen an.

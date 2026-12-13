@@ -2,6 +2,7 @@ package de.oth.swgigbackend.cart;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -34,7 +35,7 @@ public class CartService {
     // Reading never creates a cart. Until the first item is added an empty cart is returned.
     @Transactional(readOnly = true)
     public CartDtos.DraftView getCart(String token) {
-        var sessionId = guestSessionAccess.requireOpenSession(token);
+        var sessionId = guestSessionAccess.requireOpenSession(token).id();
         var draft = draftRepository.findBySessionId(sessionId).orElse(null);
 
         return cartView(draft, productsById());
@@ -53,7 +54,7 @@ public class CartService {
     }
 
     public CartDtos.DraftView addItem(String token, CartDtos.ItemInput input) {
-        var sessionId = guestSessionAccess.requireOpenSession(token);
+        var sessionId = guestSessionAccess.requireOpenSession(token).id();
         var products = productsById();
         validate(input, products);
 
@@ -72,7 +73,7 @@ public class CartService {
     }
 
     public CartDtos.DraftView updateItem(String token, UUID itemId, CartDtos.ItemInput input) {
-        var draft = lockDraft(guestSessionAccess.requireOpenSession(token));
+        var draft = lockDraft(guestSessionAccess.requireOpenSession(token).id());
         var item = findItem(draft, itemId);
         if (!item.productId.equals(input.productId())) {
             throw unprocessable("Remove the item and add the new product instead.");
@@ -87,20 +88,46 @@ public class CartService {
     }
 
     public CartDtos.DraftView removeItem(String token, UUID itemId) {
-        var draft = lockDraft(guestSessionAccess.requireOpenSession(token));
+        var draft = lockDraft(guestSessionAccess.requireOpenSession(token).id());
         draft.items.remove(findItem(draft, itemId));
         draftRepository.flush();
 
         return cartView(draft, productsById());
     }
 
-    // Order submission (US19) has to call this inside its own transaction,
-    // so the cart cannot change between the check and the order.
+    // Lets guests check their cart without ordering anything.
+    @Transactional(readOnly = true)
     public CartDtos.DraftView validateForSubmission(String token) {
-        var sessionId = guestSessionAccess.requireOpenSession(token);
-        var draft = draftRepository.lockBySessionId(sessionId).orElse(null);
+        var sessionId = guestSessionAccess.requireOpenSession(token).id();
+        var draft = draftRepository.findBySessionId(sessionId).orElse(null);
 
-        var cart = cartView(draft, productsById());
+        return requireSubmittable(cartView(draft, productsById()));
+    }
+
+    /**
+     * Blocks other changes and submissions for the table's cart until the order transaction ends.
+     * Order submission (US19) calls this first, so two guests cannot order the same items twice.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void lockCart(UUID sessionId) {
+        draftRepository.lockBySessionId(sessionId);
+    }
+
+    /**
+     * Checks the cart against the current menu and empties it for the order.
+     * Runs inside the order transaction, so a failed order keeps the cart unchanged.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public CartDtos.DraftView checkOut(UUID sessionId) {
+        var draft = draftRepository.lockBySessionId(sessionId).orElse(null);
+        var cart = requireSubmittable(cartView(draft, productsById()));
+
+        draft.items.clear();
+        draftRepository.flush();
+        return cart;
+    }
+
+    private static CartDtos.DraftView requireSubmittable(CartDtos.DraftView cart) {
         if (!cart.canSubmit()) {
             throw unprocessable("The cart is empty or contains unavailable/invalid items. Review your cart.");
         }

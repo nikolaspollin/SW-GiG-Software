@@ -3,8 +3,12 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, provideRouter, Router } from '@angular/router';
 import { BehaviorSubject } from 'rxjs';
+import { Order } from '../order/order-api';
 import { Cart, CartApi, Product } from './cart-api';
 import { CartPage } from './cart-page';
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+const conflict = { status: 409, statusText: 'Conflict' };
 
 const emptyCart: Cart = { id: null, items: [], total: 0, currency: 'EUR', canSubmit: false };
 
@@ -26,6 +30,16 @@ const cartWithPasta: Cart = {
     total: 12.5,
     currency: 'EUR',
     canSubmit: true,
+};
+
+const order: Order = {
+    id: 'order-1',
+    tableName: 'Tisch 1',
+    source: 'QR',
+    submittedAt: '2026-12-13T18:30:00Z',
+    items: [{ ...cartWithPasta.items[0], extras: [], unitPrice: 12.5, total: 12.5 }],
+    total: 12.5,
+    currency: 'EUR',
 };
 
 const pasta: Product = {
@@ -86,12 +100,13 @@ describe('CartPage', () => {
         http.expectNone((request) => request.url.startsWith('/api/'));
     });
 
-    it('shows an empty cart and does not allow checking it', async () => {
+    it('shows an empty cart and does not allow checking or ordering it', async () => {
         const fixture = await openCart('table-1', emptyCart);
         const element = fixture.nativeElement as HTMLElement;
 
         expect(element.textContent).toContain('Your cart is empty');
         expect(button(element, 'Check cart')?.disabled).toBe(true);
+        expect(button(element, 'Place order')?.disabled).toBe(true);
     });
 
     it('edits an item with the current product options', async () => {
@@ -110,6 +125,75 @@ describe('CartPage', () => {
         await vi.waitFor(() => expect(page.cart()?.total).toBe(25));
         expect(page.editor()).toBeNull();
         expect(page.message()).toContain('Cart saved');
+    });
+
+    it('places the order and opens its confirmation', async () => {
+        const fixture = await openCart('table-1', cartWithPasta);
+        const router = TestBed.inject(Router);
+
+        button(fixture.nativeElement, 'Place order')?.click();
+        const submit = http.expectOne('/api/orders');
+        expect(submit.request.method).toBe('POST');
+        expect(submit.request.headers.get('Authorization')).toBe('Bearer table-1');
+        expect(submit.request.body.submissionKey).toMatch(UUID);
+        submit.flush(order);
+
+        await vi.waitFor(() =>
+            expect(router.navigate).toHaveBeenCalledWith(['/orders', 'order-1']),
+        );
+    });
+
+    it('retries a failed order with the same key and uses a new key after a cart change', async () => {
+        const fixture = await openCart('table-1', cartWithPasta);
+        const page = fixture.componentInstance;
+
+        void page.placeOrder();
+        const lost = http.expectOne('/api/orders');
+        const key = lost.request.body.submissionKey;
+        lost.error(new ProgressEvent('error'));
+        await vi.waitFor(() => expect(page.busy()).toBe(false));
+        expect(page.error()).toContain('Could not reach the restaurant');
+        expect(page.cart()).toEqual(cartWithPasta);
+
+        void page.placeOrder();
+        const retry = http.expectOne('/api/orders');
+        expect(retry.request.body.submissionKey).toBe(key);
+        retry.flush({ detail: 'Your table is already placing an order.' }, conflict);
+        await vi.waitFor(() => expect(page.busy()).toBe(false));
+
+        // The conflict hid the cart, so the guest reloads it before changing it.
+        void page.reload();
+        http.expectOne('/api/order-drafts/current').flush(cartWithPasta);
+        await vi.waitFor(() => expect(page.cart()).toEqual(cartWithPasta));
+        void page.remove(cartWithPasta.items[0]);
+        http.expectOne('/api/order-drafts/current/items/item-1').flush(cartWithPasta);
+        await vi.waitFor(() => expect(page.busy()).toBe(false));
+
+        void page.placeOrder();
+        const afterChange = http.expectOne('/api/orders');
+        expect(afterChange.request.body.submissionKey).not.toBe(key);
+        afterChange.flush(order);
+        await vi.waitFor(() => expect(page.busy()).toBe(false));
+    });
+
+    it('keeps the cart and shows which items cannot be prepared', async () => {
+        const fixture = await openCart('table-1', cartWithPasta);
+        const page = fixture.componentInstance;
+
+        void page.placeOrder();
+        http.expectOne('/api/orders').flush(
+            { detail: "Pasta can't be prepared right now." },
+            { status: 422, statusText: 'Unprocessable Entity' },
+        );
+        // The cart is reloaded so the guest sees its current state.
+        await vi.waitFor(() => http.expectOne('/api/order-drafts/current').flush(cartWithPasta));
+        await vi.waitFor(() => expect(page.busy()).toBe(false));
+        fixture.detectChanges();
+
+        const alert = (fixture.nativeElement as HTMLElement).querySelector('[role=alert]');
+        expect(alert?.textContent).toContain("Pasta can't be prepared right now.");
+        expect(page.cart()).toEqual(cartWithPasta);
+        expect(TestBed.inject(Router).navigate).not.toHaveBeenCalled();
     });
 
     it('shows the error and hides the cart when access is rejected', async () => {

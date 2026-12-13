@@ -1,5 +1,6 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Service } from '@angular/core';
+import { withGuestToken } from './guest-access';
 
 export interface Extra {
     id: string;
@@ -51,40 +52,36 @@ export class CartApi {
     private readonly baseUrl = '/api/order-drafts';
 
     getCart(token: string) {
-        return this.http.get<Cart>(`${this.baseUrl}/current`, withToken(token));
+        return this.http.get<Cart>(`${this.baseUrl}/current`, withGuestToken(token));
     }
 
     getProduct(token: string, productId: string) {
         return this.http.get<Product>(
             `${this.baseUrl}/products/${encodeURIComponent(productId)}`,
-            withToken(token),
+            withGuestToken(token),
         );
     }
 
     addItem(token: string, item: ItemInput) {
-        return this.http.post<Cart>(`${this.baseUrl}/current/items`, item, withToken(token));
+        return this.http.post<Cart>(`${this.baseUrl}/current/items`, item, withGuestToken(token));
     }
 
     updateItem(token: string, itemId: string, item: ItemInput) {
         return this.http.put<Cart>(
             `${this.baseUrl}/current/items/${encodeURIComponent(itemId)}`,
             item,
-            withToken(token),
+            withGuestToken(token),
         );
     }
 
     removeItem(token: string, itemId: string) {
         return this.http.delete<Cart>(
             `${this.baseUrl}/current/items/${encodeURIComponent(itemId)}`,
-            withToken(token),
+            withGuestToken(token),
         );
     }
 
     validate(token: string) {
-        return this.http.post<Cart>(`${this.baseUrl}/current/validate`, {}, withToken(token));
+        return this.http.post<Cart>(`${this.baseUrl}/current/validate`, {}, withGuestToken(token));
     }
-}
-
-function withToken(token: string) {
-    return { headers: { Authorization: `Bearer ${token}` } };
 }
