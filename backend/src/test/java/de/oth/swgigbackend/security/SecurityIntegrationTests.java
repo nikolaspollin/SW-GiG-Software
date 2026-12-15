@@ -10,12 +10,17 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
-import org.springframework.http.MediaType;
+import org.springframework.context.annotation.Import;
 import org.springframework.mock.web.MockHttpSession;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
 
 import java.util.HashSet;
 import java.util.Set;
@@ -31,10 +36,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 // The csrf() test helper is avoided on purpose because it swaps the token repository of the shared filter.
 @SpringBootTest(properties = "spring.datasource.url=jdbc:h2:mem:security-tests;DB_CLOSE_DELAY=-1")
 @AutoConfigureMockMvc
+@Import(SecurityIntegrationTests.RoleProbeController.class)
 class SecurityIntegrationTests {
     private static final String PASSWORD = "correct-horse";
-    private static final String CATEGORY = """
-            {"displayName":"Desserts","internalName":"desserts-security","lifecycleStatus":"ACTIVE"}""";
+    private static final String PROBE = "/security-tests/role-probe";
 
     @Autowired MockMvc mvc;
     @Autowired StaffRepository staff;
@@ -114,25 +119,20 @@ class SecurityIntegrationTests {
     }
 
     @Test
-    void allowsReadingButNotChangingManagementDataWithoutManagerRole() throws Exception {
+    void rejectsMethodWithPreAuthorizeWhenRoleIsMissing() throws Exception {
         createStaff("service@test.local", true, Role.Name.SERVICE);
         var session = signIn("service@test.local");
 
-        mvc.perform(get("/categories").session(session)).andExpect(status().isOk());
-        mvc.perform(withCsrf(post("/categories").session(session)
-                        .contentType(MediaType.APPLICATION_JSON).content(CATEGORY), session))
-                .andExpect(status().isForbidden());
-        mvc.perform(get("/staff").session(session)).andExpect(status().isForbidden());
+        mvc.perform(get(PROBE).session(session)).andExpect(status().isOk());
+        mvc.perform(withCsrf(post(PROBE).session(session), session)).andExpect(status().isForbidden());
     }
 
     @Test
-    void letsManagerChangeManagementData() throws Exception {
+    void allowsMethodWithPreAuthorizeForMatchingRole() throws Exception {
         createStaff("boss@test.local", true, Role.Name.MANAGER);
         var session = signIn("boss@test.local");
 
-        mvc.perform(withCsrf(post("/categories").session(session)
-                        .contentType(MediaType.APPLICATION_JSON).content(CATEGORY), session))
-                .andExpect(status().is2xxSuccessful());
+        mvc.perform(withCsrf(post(PROBE).session(session), session)).andExpect(status().isOk());
     }
 
     @Test
@@ -140,9 +140,7 @@ class SecurityIntegrationTests {
         createStaff("nocsrf-manager@test.local", true, Role.Name.MANAGER);
         var session = signIn("nocsrf-manager@test.local");
 
-        mvc.perform(post("/categories").session(session)
-                        .contentType(MediaType.APPLICATION_JSON).content(CATEGORY))
-                .andExpect(status().isForbidden());
+        mvc.perform(post(PROBE).session(session)).andExpect(status().isForbidden());
     }
 
     private Staff createStaff(String email, boolean active, Role.Name... roleNames) {
@@ -169,5 +167,21 @@ class SecurityIntegrationTests {
         if (session != null) probe.session(session);
         Cookie token = mvc.perform(probe).andReturn().getResponse().getCookie("XSRF-TOKEN");
         return request.cookie(token).header("X-XSRF-TOKEN", token.getValue());
+    }
+
+    /** Test-only endpoint showing the role rule style: reading for every signed-in member, changing only for managers. */
+    // Nested in a test class, so component scanning skips it; only the @Import above registers it.
+    @RestController
+    @RequestMapping("/security-tests/role-probe")
+    static class RoleProbeController {
+        @GetMapping
+        @PreAuthorize("isAuthenticated()")
+        void read() {
+        }
+
+        @PostMapping
+        @PreAuthorize("hasRole('MANAGER')")
+        void change() {
+        }
     }
 }

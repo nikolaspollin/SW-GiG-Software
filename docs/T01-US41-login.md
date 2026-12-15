@@ -56,17 +56,52 @@ CSRF ist aktiv (nicht abschalten). Der Server legt das Token in das Cookie `XSRF
 
 ## Freigaben
 
-Alle Regeln stehen an einer Stelle in `security/SecurityConfiguration.java`:
+Die Regeln sind zweistufig („mehrschichtige Absicherung“ aus der Security-Vorlesung):
 
-| Pfad | Regel |
-|------|-------|
-| `/auth/login` | offen |
-| `/staff/**` | `MANAGER` |
-| `GET` auf `/menus/**`, `/categories/**`, `/preparation-stations/**`, `/station-routing-rules/**` | angemeldet |
-| Änderungen auf diesen Pfaden | `MANAGER` |
-| alles andere | angemeldet |
+1. **Grundregel** in `security/SecurityConfiguration.java`, gilt für alle Pfade:
 
-Neue Features tragen ihre Pfade dort ein. Im Code kann die angemeldete Person über `@AuthenticationPrincipal StaffUserDetails user` oder wie bisher über `request.getUserPrincipal()` und `request.isUserInRole("MANAGER")` gelesen werden.
+   | Pfad | Regel |
+   |------|-------|
+   | `/auth/login`, `/error` | offen |
+   | alles andere | angemeldet (sonst `401`) |
+
+2. **Regel pro Endpunkt** mit `@PreAuthorize` direkt am eigenen Controller (`@EnableMethodSecurity` ist aktiv). Falsche Rolle → `403`. Die Annotation über der Klasse gilt für alle Methoden. Eine Annotation an einer Methode ersetzt die der Klasse.
+
+**Jeder Endpunkt braucht eine Regel („deny by default“).** Der Test `security/EndpointRoleRuleTests` sucht alle Endpunkte unserer Controller und schlägt fehl, wenn einer weder an der Methode noch an der Klasse `@PreAuthorize` hat. Die Fehlermeldung listet die betroffenen Methoden. So fällt eine vergessene Regel in der CI auf und nicht erst, wenn die Küche Menüs ändert.
+
+```java
+@RestController
+@RequestMapping("/examples")
+@PreAuthorize("hasRole('MANAGER')")              // Standard für die Klasse: nur Leitung
+public class ExampleController {
+    @GetMapping
+    @PreAuthorize("isAuthenticated()")           // lesen: jede angemeldete Person
+    public List<ExampleResponse> list() { ... }
+
+    @PostMapping                                 // ändern: Regel der Klasse (Leitung)
+    public ExampleResponse create(@Valid @RequestBody ExampleRequest request) { ... }
+}
+```
+
+Ein lauffähiges Beispiel mit Tests steht in `SecurityIntegrationTests` (`RoleProbeController`).
+
+| Regel | Bedeutung |
+|-------|-----------|
+| `@PreAuthorize("isAuthenticated()")` | jede angemeldete Person |
+| `@PreAuthorize("hasRole('MANAGER')")` | nur Leitung |
+| `@PreAuthorize("hasAnyRole('KITCHEN', 'BAR', 'MANAGER')")` | eine dieser Rollen |
+| `@PreAuthorize("permitAll()")` | ohne Login, z. B. für Gäste. Der Pfad muss **zusätzlich** in `SecurityConfiguration` mit `permitAll()` freigegeben werden, weil die Grundregel vorher greift. |
+
+**Vorschlag für die bestehenden Controller** (bis die Regeln gesetzt sind, ist `EndpointRoleRuleTests` rot):
+
+| Controller | Pfad | Vorschlag |
+|------------|------|-----------|
+| `MenuController` | `/menus/**` | `GET` angemeldet, Änderungen `MANAGER` |
+| `CategoryController` | `/categories/**` | `GET` angemeldet, Änderungen `MANAGER` |
+| `PreparationStationController` | `/preparation-stations/**`, `/station-routing-rules/**` | `GET` angemeldet, Änderungen `MANAGER` |
+| `PreparationTicketController` | `/preparation-tickets/**` | angemeldet (die Leitungs-Prüfung per `isUserInRole` bleibt im Code) |
+
+`isUserInRole("MANAGER")` im Code (z. B. bei der Umbuchung von Tickets) funktioniert weiterhin. Die angemeldete Person lässt sich über `@AuthenticationPrincipal StaffUserDetails user` oder `request.getUserPrincipal()` lesen.
 
 Im Frontend schützt `roleGuard('MANAGER', ...)` eine Route. Nicht angemeldete Personen landen auf `/login` und kommen danach zur gewünschten Seite zurück. Ohne passende Rolle erscheint `/no-access`.
 

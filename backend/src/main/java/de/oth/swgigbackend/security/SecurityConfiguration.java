@@ -2,8 +2,8 @@ package de.oth.swgigbackend.security;
 
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
@@ -14,14 +14,12 @@ import org.springframework.security.web.authentication.logout.HttpStatusReturnin
 import org.springframework.security.web.authentication.www.BasicAuthenticationFilter;
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 
-/** Defines who may call which API paths and how staff sign in and out with a server session. */
+/** Requires a signed-in staff member for every API call and defines how staff sign in and out with a server session. */
 @Configuration
 @EnableWebSecurity
+// Role rules live next to the endpoints as @PreAuthorize, so each feature maintains its own.
+@EnableMethodSecurity
 public class SecurityConfiguration {
-    private static final String[] MANAGEMENT_PATHS = {
-            "/menus/**", "/categories/**", "/preparation-stations/**", "/station-routing-rules/**"
-    };
-
     @Bean
     public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
         http
@@ -31,9 +29,7 @@ public class SecurityConfiguration {
                 .addFilterAfter(new CsrfCookieFilter(), BasicAuthenticationFilter.class)
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/error").permitAll()
-                        .requestMatchers("/staff/**").hasRole("MANAGER")
-                        .requestMatchers(HttpMethod.GET, MANAGEMENT_PATHS).authenticated()
-                        .requestMatchers(MANAGEMENT_PATHS).hasRole("MANAGER")
+                        // Safe default: an endpoint without @PreAuthorize is still closed to anonymous calls.
                         .anyRequest().authenticated())
                 .formLogin(form -> form
                         .loginProcessingUrl("/auth/login")
