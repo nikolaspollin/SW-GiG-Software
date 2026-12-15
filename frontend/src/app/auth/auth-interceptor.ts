@@ -12,10 +12,12 @@ export const authInterceptor: HttpInterceptorFn = (request, next) => {
     return next(request).pipe(
         catchError((error: unknown) => {
             // Auth endpoints report 401 themselves, e.g. for wrong passwords.
+            // Guest requests carry their table token; a rejected token is not an expired staff session.
             if (
                 error instanceof HttpErrorResponse &&
                 error.status === 401 &&
-                !request.url.startsWith('/api/auth/')
+                !request.url.startsWith('/api/auth/') &&
+                !request.headers.has('Authorization')
             ) {
                 auth.forget();
                 void router.navigate(['/login'], { queryParams: { returnUrl: router.url } });

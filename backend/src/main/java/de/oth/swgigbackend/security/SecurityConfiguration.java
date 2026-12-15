@@ -14,21 +14,26 @@ import org.springframework.security.web.authentication.logout.HttpStatusReturnin
 import org.springframework.security.web.authentication.www.BasicAuthenticationFilter;
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 
-/** Requires a signed-in staff member for every API call and defines how staff sign in and out with a server session. */
+/** Requires a signed-in staff member for every API call except guest paths and defines how staff sign in and out with a server session. */
 @Configuration
 @EnableWebSecurity
 // Role rules live next to the endpoints as @PreAuthorize, so each feature maintains its own.
 @EnableMethodSecurity
 public class SecurityConfiguration {
+    // Guests are not signed in. Their endpoints check the table access token from the Authorization header themselves.
+    private static final String[] GUEST_PATHS = {"/order-drafts/**"};
+
     @Bean
     public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
         http
                 // Angular reads the token from the XSRF-TOKEN cookie and sends it back as a header.
                 // The cookie path is "/" because Angular pages live outside the /api context path.
-                .csrf(csrf -> csrf.spa().csrfTokenRepository(csrfCookieRepository()))
+                // Guest paths are exempt: browsers never attach the Authorization header on their own.
+                .csrf(csrf -> csrf.spa().csrfTokenRepository(csrfCookieRepository()).ignoringRequestMatchers(GUEST_PATHS))
                 .addFilterAfter(new CsrfCookieFilter(), BasicAuthenticationFilter.class)
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/error").permitAll()
+                        .requestMatchers(GUEST_PATHS).permitAll()
                         // Safe default: an endpoint without @PreAuthorize is still closed to anonymous calls.
                         .anyRequest().authenticated())
                 .formLogin(form -> form

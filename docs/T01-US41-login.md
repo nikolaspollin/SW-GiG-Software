@@ -63,6 +63,7 @@ Die Regeln sind zweistufig („mehrschichtige Absicherung“ aus der Security-Vo
    | Pfad | Regel |
    |------|-------|
    | `/auth/login`, `/error` | offen |
+   | `/order-drafts/**` (Warenkorb der Gäste) | offen, ohne CSRF-Prüfung. Der Controller prüft selbst das Tisch-Token aus dem Header `Authorization`. Der Browser schickt diesen Header nie von sich aus mit, deshalb ist CSRF hier nicht nötig. |
    | alles andere | angemeldet (sonst `401`) |
 
 2. **Regel pro Endpunkt** mit `@PreAuthorize` direkt am eigenen Controller (`@EnableMethodSecurity` ist aktiv). Falsche Rolle → `403`. Die Annotation über der Klasse gilt für alle Methoden. Eine Annotation an einer Methode ersetzt die der Klasse.
@@ -98,12 +99,14 @@ Ein lauffähiges Beispiel mit Tests steht in `SecurityIntegrationTests` (`RolePr
 |------------|------|-----------|
 | `MenuController` | `/menus/**` | `GET` angemeldet, Änderungen `MANAGER` |
 | `CategoryController` | `/categories/**` | `GET` angemeldet, Änderungen `MANAGER` |
+| `ProductController` | `/products/**` | `GET` angemeldet, Änderungen `MANAGER` |
+| `CartController` | `/order-drafts/**` | `permitAll()` (Gäste, siehe Grundregel) |
 | `PreparationStationController` | `/preparation-stations/**`, `/station-routing-rules/**` | `GET` angemeldet, Änderungen `MANAGER` |
-| `PreparationTicketController` | `/preparation-tickets/**` | angemeldet (die Leitungs-Prüfung per `isUserInRole` bleibt im Code) |
+| `PreparationTicketController` | `/preparation-tickets/**` | angemeldet (die Rollenprüfungen per `isUserInRole` bleiben im Code) |
 
 `isUserInRole("MANAGER")` im Code (z. B. bei der Umbuchung von Tickets) funktioniert weiterhin. Die angemeldete Person lässt sich über `@AuthenticationPrincipal StaffUserDetails user` oder `request.getUserPrincipal()` lesen.
 
-Im Frontend schützt `roleGuard('MANAGER', ...)` eine Route. Nicht angemeldete Personen landen auf `/login` und kommen danach zur gewünschten Seite zurück. Ohne passende Rolle erscheint `/no-access`.
+Im Frontend schützt `roleGuard('MANAGER', ...)` eine Route. Der Interceptor schickt bei `401` zur Login-Seite, außer bei Gast-Anfragen mit Header `Authorization` (ungültiges Tisch-Token ist kein abgelaufener Login). Nicht angemeldete Personen landen auf `/login` und kommen danach zur gewünschten Seite zurück. Ohne passende Rolle erscheint `/no-access`.
 
 ## Tests
 
