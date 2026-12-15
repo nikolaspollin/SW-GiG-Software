@@ -1,6 +1,7 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { inject, Service } from '@angular/core';
 import type { MenuResponse } from '../../menus/api/menu-models';
+import type { CategoryProductResponse } from '../../products/api/product-models';
 import type { CrudApi } from '../../shared/management/crud-api';
 import { CategoryRequest, CategoryResponse } from './category-models';
 
@@ -20,6 +21,12 @@ export class CategoryApi implements CrudApi<CategoryResponse, CategoryRequest> {
     getMenus(categoryId: string) {
         return this.http.get<MenuResponse[]>(
             `${this.root}/${encodeURIComponent(categoryId)}/menus`,
+        );
+    }
+
+    getProducts(categoryId: string) {
+        return this.http.get<CategoryProductResponse[]>(
+            `${this.root}/${encodeURIComponent(categoryId)}/products`,
         );
     }
 

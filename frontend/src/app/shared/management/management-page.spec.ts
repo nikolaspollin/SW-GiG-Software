@@ -1,6 +1,6 @@
 import { Component, inject, InjectionToken } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { finalize, firstValueFrom, of, Subject } from 'rxjs';
+import { firstValueFrom, type Observable, of, Subject } from 'rxjs';
 import { CrudApi } from './crud-api';
 import { ManagementPage } from './management-page';
 
@@ -14,7 +14,7 @@ interface TestRequest {
     label: string;
 }
 
-type TestApi = CrudApi<TestEntity, TestRequest>;
+type TestApi = CrudApi<TestEntity, TestRequest> & { list(): Observable<TestEntity[]> };
 const TEST_API = new InjectionToken<TestApi>('Management test API');
 const entity: TestEntity = { id: 'item-1', label: 'First item', editable: true };
 
@@ -34,6 +34,18 @@ class TestManagementPage extends ManagementPage<TestEntity, TestRequest> {
 
     override readonly focusHeading = vi.fn<() => void>();
     override readonly afterEditLoaded = vi.fn<(entity: TestEntity) => void | Promise<void>>();
+
+    override reload() {
+        return this.runWithBusyState(
+            () =>
+                this.executeRequest(
+                    this.api.list(),
+                    (items) => this.items.set(items),
+                    this.loadError,
+                ),
+            true,
+        );
+    }
 
     protected override errorMessage(error: unknown, fallback: string): string {
         return error instanceof Error ? error.message : fallback;
@@ -106,7 +118,6 @@ describe('ManagementPage', () => {
         api.list.mockReturnValue(response);
         // Triggers ngOnInit() -> reload() -> api.list()
         fixture.detectChanges();
-
 
         expect(page.loading()).toBe(true);
         expect(page.busy()).toBe(true);

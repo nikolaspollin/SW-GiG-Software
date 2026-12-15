@@ -1,0 +1,33 @@
+---
+title: Cart Domain Diagramm
+---
+classDiagram
+
+    note for OrderDraft "One cart per dining session, shared by
+          all guests at the table. Prices are not stored,
+          they are calculated from the current menu"
+
+    class OrderDraft {
+        -UUID id
+        %% Constraint: sessionId unique across OrderDrafts
+        -UUID sessionId
+    }
+
+    class DraftItem {
+        -UUID id
+        %% 1..99 servings
+        -int quantity
+        %% max. 500 characters
+        -String note
+        %% extra id -> quantity per serving
+        -Map~UUID, Integer~ extras
+    }
+
+    note for Product "Part of the menu domain"
+
+    class Product {
+        -UUID id
+    }
+
+    OrderDraft "1" *-- "0..100" DraftItem
+    DraftItem "0..*" --> "1" Product

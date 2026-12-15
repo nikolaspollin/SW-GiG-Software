@@ -2,6 +2,8 @@ package de.oth.swgigbackend.category.api;
 
 import de.oth.swgigbackend.category.application.CategoryService;
 import de.oth.swgigbackend.menu.api.MenuResponse;
+import de.oth.swgigbackend.product.api.CategoryProductResponse;
+import de.oth.swgigbackend.product.application.ProductService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -21,9 +23,11 @@ import java.util.UUID;
 @RequestMapping("/categories")
 public class CategoryController {
     private final CategoryService categoryService;
+    private final ProductService productService;
 
-    public CategoryController(CategoryService categoryService) {
+    public CategoryController(CategoryService categoryService, ProductService productService) {
         this.categoryService = categoryService;
+        this.productService = productService;
     }
 
     @GetMapping
@@ -39,6 +43,11 @@ public class CategoryController {
     @GetMapping("/{categoryId}/menus")
     public List<MenuResponse> getCategoryMenus(@PathVariable UUID categoryId) {
         return categoryService.getCategoryMenus(categoryId);
+    }
+
+    @GetMapping("/{categoryId}/products")
+    public List<CategoryProductResponse> getCategoryProducts(@PathVariable UUID categoryId) {
+        return productService.getProductsByCategory(categoryId);
     }
 
     @PostMapping

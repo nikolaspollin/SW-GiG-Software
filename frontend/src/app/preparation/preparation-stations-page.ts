@@ -9,13 +9,13 @@ import {
     viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { form, FormField, maxLength, pattern } from '@angular/forms/signals';
-import { catchError, firstValueFrom, Observable, of } from 'rxjs';
+import { form, FormField, maxLength } from '@angular/forms/signals';
+import { catchError, firstValueFrom, forkJoin, map, Observable, of } from 'rxjs';
 import { CategoryApi } from '../categories/api/category-api';
-import { CategoryResponse } from '../categories/api/category-models';
 import {
     PreparationApi,
     preparationErrorMessage,
+    RoutingOptions,
     RoutingRule,
     RuleFields,
     Station,
@@ -23,7 +23,6 @@ import {
     StationFields,
     StationFilters,
     StationPage,
-    UUID_PATTERN,
 } from './preparation-api';
 import { PreparationStationEditor } from './preparation-station-editor';
 
@@ -33,7 +32,8 @@ const EMPTY_FILTERS: StationFilters = { name: '', type: '', active: '', targetId
     selector: 'app-preparation-stations-page',
     imports: [FormField, PreparationStationEditor],
     templateUrl: './preparation-stations-page.html',
-    styleUrls: ['../shared/styles/management-page.css', './preparation-stations-page.css'],
+    styleUrl: '../shared/styles/management-page.css',
+    styles: '.filters label, .filters select { min-width: 0; max-width: 100%; }',
 })
 export class PreparationStationsPage {
     private readonly api = inject(PreparationApi);
@@ -48,30 +48,37 @@ export class PreparationStationsPage {
 
     readonly stationTypes = { KITCHEN: 'Küche', BAR: 'Schänke' };
     readonly results = signal<StationPage | null>(null);
-    readonly categories = signal<CategoryResponse[] | null>(null);
+    readonly options = signal<RoutingOptions>({ CATEGORY: null, PRODUCT: null });
     readonly editor = signal<{ station: Station | null; routingRules: RoutingRule[] } | null>(null);
     readonly busy = signal(false);
     readonly error = signal('');
     readonly message = signal('');
 
     readonly filters = signal<StationFilters>(EMPTY_FILTERS);
-    readonly filterForm = form(this.filters, (path) => {
-        maxLength(path.name, 120);
-        pattern(path.targetId, UUID_PATTERN);
-    });
+    readonly filterForm = form(this.filters, (path) => maxLength(path.name, 120));
 
     ngOnInit() {
         this.refresh();
     }
 
     refresh() {
-        this.categoryApi
-            .list()
-            .pipe(
+        forkJoin({
+            CATEGORY: this.categoryApi.list().pipe(
+                map((categories) =>
+                    categories
+                        .map((c) => ({
+                            id: c.id,
+                            label: `${c.displayName} (${c.internalName})`,
+                            archived: c.lifecycleStatus === 'ARCHIVED',
+                        }))
+                        .sort((a, b) => a.label.localeCompare(b.label, 'de')),
+                ),
                 catchError(() => of(null)),
-                takeUntilDestroyed(this.destroyRef),
-            )
-            .subscribe((categories) => this.categories.set(categories));
+            ),
+            PRODUCT: this.api.productOptions().pipe(catchError(() => of(null))),
+        })
+            .pipe(takeUntilDestroyed(this.destroyRef))
+            .subscribe((options) => this.options.set(options));
         void this.load();
     }
 
@@ -137,23 +144,26 @@ export class PreparationStationsPage {
         const current = this.editor();
         if (!current?.station) return;
 
-        await this.run(
+        const saved = await this.run(
             this.api.saveRule(fields, current.station.id, id),
             (rule) => {
                 const routingRules = current.routingRules.filter((entry) => entry.id !== rule.id);
                 this.editor.set({ ...current, routingRules: [...routingRules, rule] });
                 this.stationEditor()?.resetRule();
-                this.message.set('Zuordnung gespeichert.');
             },
             'Die Zuordnung konnte nicht gespeichert werden.',
         );
+        if (saved) {
+            if (this.appliedFilters.targetId) await this.load();
+            this.message.set('Zuordnung gespeichert.');
+        }
     }
 
     async removeRule(id: string) {
         const current = this.editor();
         if (!current) return;
 
-        await this.run(
+        const removed = await this.run(
             this.api.deleteRule(id),
             () => {
                 this.editor.set({
@@ -161,10 +171,13 @@ export class PreparationStationsPage {
                     routingRules: current.routingRules.filter((rule) => rule.id !== id),
                 });
                 this.stationEditor()?.resetRule(id);
-                this.message.set('Zuordnung entfernt.');
             },
             'Die Zuordnung konnte nicht entfernt werden.',
         );
+        if (removed) {
+            if (this.appliedFilters.targetId) await this.load();
+            this.message.set('Zuordnung entfernt.');
+        }
     }
 
     private openEditor(details: StationDetails | null, trigger: HTMLElement) {

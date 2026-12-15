@@ -54,11 +54,8 @@
                 @for (rule of rules(); track rule.id) {
                     <li>
                         <p>
-                            @if (rule.targetType === 'CATEGORY') {
-                                Kategorie {{ categoryLabel(rule.targetId) }}
-                            } @else {
-                                Produkt <code>{{ rule.targetId }}</code>
-                            }
+                            {{ rule.targetType === 'CATEGORY' ? 'Kategorie' : 'Produkt' }}
+                            {{ ruleLabel(rule) }}
                             @if (!rule.active) {
                                 <span class="muted"> · Inaktiv</span>
                             }
@@ -99,48 +96,34 @@
                             [formField]="ruleForm.targetType"
                             (change)="ruleForm.targetId().reset('')"
                         >
-                            <option value="PRODUCT">Produkt</option>
                             <option value="CATEGORY">Kategorie</option>
+                            <option value="PRODUCT">Produkt</option>
                         </select>
+                        <p class="muted hint">
+                            Eine Produktzuordnung hat Vorrang vor der Kategorie.
+                        </p>
                     </div>
-                    @if (ruleValues().targetType === 'CATEGORY') {
-                        <div class="field">
-                            <label for="station-rule-category">Kategorie</label>
-                            <select id="station-rule-category" [formField]="ruleForm.targetId">
-                                <option value="">Kategorie wählen</option>
-                                @if (missingCategory()) {
-                                    <option [value]="ruleValues().targetId">
-                                        {{ categoryLabel(ruleValues().targetId) }} (nicht verfügbar)
-                                    </option>
-                                }
-                                @for (category of availableCategories(); track category.id) {
-                                    <option [value]="category.id">
-                                        {{ category.displayName }} ({{ category.internalName }})
-                                    </option>
-                                }
-                            </select>
-                            @if (categories() === null) {
-                                <p class="muted hint">
-                                    Die Kategorien konnten nicht geladen werden.
-                                </p>
-                            } @else if (availableCategories().length === 0) {
-                                <p class="muted hint">Lege zuerst eine Kategorie an.</p>
+                    <div class="field">
+                        <label for="station-rule-option">{{ targetName() }}</label>
+                        <select id="station-rule-option" [formField]="ruleForm.targetId">
+                            <option value="">{{ targetName() }} wählen</option>
+                            @if (missingTarget()) {
+                                <option [value]="ruleValues().targetId">
+                                    {{ ruleLabel(ruleValues()) }}
+                                </option>
                             }
-                        </div>
-                    } @else {
-                        <div class="field">
-                            <label for="station-rule-product">Produkt-ID (UUID)</label>
-                            <input
-                                id="station-rule-product"
-                                [formField]="ruleForm.targetId"
-                                autocomplete="off"
-                                spellcheck="false"
-                            />
-                            @if (ruleForm.targetId().touched() && ruleForm.targetId().invalid()) {
-                                <p class="error">Gib eine gültige UUID ein.</p>
+                            @for (option of availableOptions(); track option.id) {
+                                <option [value]="option.id">{{ option.label }}</option>
                             }
-                        </div>
-                    }
+                        </select>
+                        @if (!availableOptions()) {
+                            <p class="error hint">
+                                Die Auswahl konnte nicht geladen werden. Bitte aktualisieren.
+                            </p>
+                        } @else if (availableOptions()?.length === 0) {
+                            <p class="muted hint">Keine Einträge verfügbar.</p>
+                        }
+                    </div>
                     <label class="check">
                         <input type="checkbox" [formField]="ruleForm.active" /> Zuordnung aktiv
                     </label>
@@ -149,7 +132,7 @@
                             type="submit"
                             class="primary"
                             [disabled]="
-                                ruleForm().invalid() || (ruleValues().active && missingCategory())
+                                ruleForm().invalid() || (ruleValues().active && missingTarget())
                             "
                         >
                             Zuordnung speichern

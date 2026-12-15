@@ -1,0 +1,129 @@
+import {
+    afterRenderEffect,
+    Component,
+    computed,
+    ElementRef,
+    input,
+    linkedSignal,
+    output,
+    viewChild,
+} from '@angular/core';
+import { form, FormField, max, maxLength, min, required, validate } from '@angular/forms/signals';
+import type { CategoryResponse } from '../../categories/api/category-models';
+import type { ProductRequest, ProductResponse } from '../api/product-models';
+
+interface ProductEditorValues extends Omit<ProductRequest, 'description' | 'price' | 'available'> {
+    description: string;
+    price: number | null;
+    available: 'true' | 'false';
+}
+
+@Component({
+    selector: 'app-product-editor',
+    imports: [FormField],
+    templateUrl: './product-editor.html',
+    styleUrl: '../../shared/styles/management-editor.css',
+})
+
+export class ProductEditor {
+    readonly initial = input<ProductResponse | null>(null);
+    readonly categories = input<readonly CategoryResponse[]>([]);
+    readonly busy = input(false);
+    readonly serverError = input('');
+    readonly saved = output<ProductRequest>();
+    readonly cancelled = output<void>();
+    private readonly heading = viewChild.required<ElementRef<HTMLElement>>('heading');
+
+    readonly attempted = linkedSignal({ source: this.initial, computation: () => false });
+
+    // Parent page loads all categories into editor, editor needs to filter out archived categories
+    readonly categoryOptions = computed(() => {
+        const current = this.initial()?.category;
+        const options = this.categories().filter(
+            (category) => category.lifecycleStatus !== 'ARCHIVED' || category.id === current?.id,
+        );
+
+        // Keep the existing assignment available even if it is absent from the category list.
+        if (current && !options.some((category) => category.id === current.id))
+            options.push(current);
+
+        return options.sort(
+            (a, b) =>
+                a.displayName.localeCompare(b.displayName, 'de') ||
+                a.internalName.localeCompare(b.internalName, 'de'),
+        );
+    });
+
+    readonly values = linkedSignal<ProductEditorValues>(() => {
+        const product = this.initial();
+
+        return {
+            name: product?.name ?? '',
+            description: product?.description ?? '',
+            price: product?.price ?? null,
+            lifecycleStatus: product?.lifecycleStatus === 'ACTIVE' ? 'ACTIVE' : 'DRAFT',
+            available: product?.available === false ? 'false' : 'true',
+            categoryId: product?.category.id ?? '',
+        };
+    });
+
+    readonly fields = form(this.values, (path) => {
+        required(path.name);
+        maxLength(path.name, 255);
+        validate(path.name, ({ value }) => (value().trim() ? null : { kind: 'blank' }));
+
+        maxLength(path.description, 1000);
+
+        required(path.price);
+        min(path.price, 0);
+        max(path.price, 9_999_999_999.99);
+        // Validate decimal precision without multiplying a floating-point amount.
+        validate(path.price, ({ value }) =>
+            value() === null || /^\d+(?:\.\d{1,2})?$/.test(String(value()))
+                ? null
+                : { kind: 'price' },
+        );
+
+        required(path.categoryId);
+        validate(path.categoryId, ({ value }) =>
+            this.categoryOptions().some((category) => category.id === value())
+                ? null
+                : { kind: 'category' },
+        );
+    });
+
+    constructor() {
+        afterRenderEffect(() => {
+            this.initial();
+            this.focusHeading();
+        });
+    }
+
+    focusHeading() {
+        this.heading().nativeElement.focus();
+    }
+
+    submit(event: Event) {
+        event.preventDefault();
+        this.attempted.set(true);
+
+        const { name, description, price, lifecycleStatus, available, categoryId } = this.values();
+        if (
+            this.busy() ||
+            this.initial()?.lifecycleStatus === 'ARCHIVED' ||
+            this.fields().invalid() ||
+            price === null
+        ) {
+            return;
+        }
+
+        this.saved.emit({
+            name: name.trim(),
+            description: description.trim() || null,
+            price,
+            lifecycleStatus,
+            available: available === 'true',
+            categoryId,
+        });
+    }
+}
