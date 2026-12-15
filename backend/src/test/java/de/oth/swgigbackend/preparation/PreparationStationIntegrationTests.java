@@ -8,6 +8,7 @@ import de.oth.swgigbackend.preparation.persistence.PreparationStationRepository;
 import de.oth.swgigbackend.preparation.persistence.PreparationTicketRepository;
 import de.oth.swgigbackend.preparation.persistence.RoutingRuleRepository;
 import de.oth.swgigbackend.preparation.persistence.TicketReassignmentRepository;
+import de.oth.swgigbackend.security.WithManagerSession;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -27,6 +28,8 @@ import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.anonymous;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -36,6 +39,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @SpringBootTest(properties = "spring.datasource.url=jdbc:h2:mem:preparation-tests;DB_CLOSE_DELAY=-1")
 @AutoConfigureMockMvc
+@WithManagerSession
 class PreparationStationIntegrationTests {
     private static final String STATIONS = "/preparation-stations";
     private static final String RULES = "/station-routing-rules";
@@ -56,6 +60,22 @@ class PreparationStationIntegrationTests {
         tickets.deleteAll();
         rules.deleteAllInBatch();
         stations.deleteAllInBatch();
+    }
+
+    @Test
+    void onlyManagersCanChangeStationsAndRules() throws Exception {
+        var station = createStation("Küche", "KITCHEN");
+        var rule = createRule(station, "CATEGORY", createCategory());
+
+        mvc.perform(get(STATIONS).with(anonymous())).andExpect(status().isUnauthorized());
+        mvc.perform(get(STATIONS).with(staff("KITCHEN"))).andExpect(status().isOk());
+        mvc.perform(get(STATIONS + "/" + station).with(staff("KITCHEN"))).andExpect(status().isOk());
+        mvc.perform(get(RULES + "/products").with(staff("SERVICE"))).andExpect(status().isOk());
+        mvc.perform(get(STATIONS + "/" + UUID.randomUUID()).with(staff("BAR")))
+                .andExpect(status().isNotFound()).andExpect(jsonPath("$.detail").exists());
+
+        mvc.perform(delete(STATIONS + "/" + station).with(staff("KITCHEN"))).andExpect(status().isForbidden());
+        mvc.perform(delete(RULES + "/" + rule).with(staff("SERVICE"))).andExpect(status().isForbidden());
     }
 
     @Test
@@ -270,7 +290,7 @@ class PreparationStationIntegrationTests {
         transaction.executeWithoutResult(tx ->
                 ticketService.createForOrder(UUID.randomUUID(), "5", List.of(meal, drink)));
 
-        mvc.perform(get(TICKETS + "/stations")).andExpect(status().isUnauthorized());
+        mvc.perform(get(TICKETS + "/stations").with(anonymous())).andExpect(status().isUnauthorized());
         mvc.perform(get(TICKETS + "/stations").with(staff("BAR")))
                 .andExpect(jsonPath("$.stations.length()").value(1))
                 .andExpect(jsonPath("$.stations[0].id").value(bar.toString()));
@@ -361,8 +381,8 @@ class PreparationStationIntegrationTests {
         String path = "/preparation-tickets/" + ticket + "/station";
         String body = "{\"stationId\":\"" + destination + "\"}";
 
-        mvc.perform(put(path).contentType(MediaType.APPLICATION_JSON).content(body))
-                .andExpect(status().isForbidden());
+        mvc.perform(put(path).contentType(MediaType.APPLICATION_JSON).content(body).with(anonymous()))
+                .andExpect(status().isUnauthorized());
         mvc.perform(put(path).contentType(MediaType.APPLICATION_JSON).content(body).with(staff("KITCHEN")))
                 .andExpect(status().isForbidden());
         assertThat(reassignments.count()).isZero();
@@ -403,11 +423,7 @@ class PreparationStationIntegrationTests {
     }
 
     private RequestPostProcessor staff(String role) {
-        return request -> {
-            request.setUserPrincipal(() -> "employee-01");
-            request.addUserRole(role);
-            return request;
-        };
+        return user("employee-01").roles(role);
     }
 
     private PreparationItem item(UUID product) {
