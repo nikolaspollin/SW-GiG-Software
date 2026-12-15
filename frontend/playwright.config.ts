@@ -11,6 +11,19 @@ export default defineConfig({
     channel: 'chrome',
     trace: 'retain-on-failure',
   },
+  // Management tests reuse the session of the seeded demo manager.
+  projects: [
+    { name: 'setup', testMatch: /auth\.setup\.ts/ },
+    {
+      name: 'chrome',
+      dependencies: ['setup'],
+      use: {
+        storageState: 'test-results/.auth/manager.json',
+        // Matches the fixed XSRF-TOKEN cookie from e2e/auth.setup.ts for direct API calls.
+        extraHTTPHeaders: { 'X-XSRF-TOKEN': 'e2e-csrf-token' },
+      },
+    },
+  ],
   webServer: [
     {
       command: `${process.platform === 'win32' ? 'mvnw.cmd' : './mvnw'} -B -ntp spring-boot:run "-Dspring-boot.run.arguments=--server.port=18080 --spring.datasource.url=jdbc:h2:mem:menu-e2e --spring.jpa.hibernate.ddl-auto=create-drop"`,
