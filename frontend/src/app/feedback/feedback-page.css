@@ -1,0 +1,68 @@
+main {
+    max-width: 48rem;
+    padding: 1.5rem 1rem 4rem;
+    margin: auto;
+}
+
+h1 {
+    margin-bottom: 0.25rem;
+}
+
+section {
+    margin-top: 1.5rem;
+}
+
+article {
+    padding: 1rem;
+    margin-bottom: 1rem;
+    border: 1px solid #c2ccc4;
+    border-radius: 0.6rem;
+    background: white;
+}
+
+label {
+    display: block;
+    margin-top: 0.75rem;
+    font-weight: 600;
+}
+
+input,
+textarea {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 0.5rem;
+    font: inherit;
+}
+
+.actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-top: 0.75rem;
+}
+
+.rating {
+    margin: 0;
+}
+
+.text {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.muted {
+    color: #4a5a50;
+}
+
+.visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+}
