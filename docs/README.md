@@ -6,3 +6,4 @@
 - [Bestellentwurf durch den Service (US18)](US18-service-draft.md)
 - [Bestellung abschicken (US19)](US19-order.md)
 - [Bestellung sicher wiederholen (US43)](US43-retry.md)
+- [Gäste-Feedback (US35)](US35-feedback.md)
