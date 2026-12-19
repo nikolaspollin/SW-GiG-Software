@@ -158,6 +158,42 @@ describe('FeedbackPage', () => {
         expect(element.textContent).toContain('Even better');
     });
 
+    it('closes the editor and shows a message when the edited entry was deleted elsewhere', async () => {
+        const fixture = await openFeedback('table-1', [existingFeedback]);
+        const page = fixture.componentInstance;
+        const element = fixture.nativeElement as HTMLElement;
+
+        button(element, 'Edit')?.click();
+        fixture.detectChanges();
+        page.values.set({ rating: 5, text: 'Even better' });
+        fixture.detectChanges();
+        submitForm(element);
+
+        const update = http.expectOne('/api/feedback/feedback-1');
+        expect(update.request.method).toBe('PUT');
+        update.flush(
+            { detail: 'Feedback not found.' },
+            { status: 404, statusText: 'Not Found' },
+        );
+
+        const reload = await vi.waitFor(() => {
+            const requests = http.match('/api/feedback/current');
+            expect(requests).toHaveLength(1);
+            return requests[0];
+        });
+        reload.flush([]);
+        await vi.waitFor(() => expect(page.message()).toBe('This feedback was deleted.'));
+        fixture.detectChanges();
+
+        expect(page.editingId()).toBeNull();
+        expect(page.entries()).toEqual([]);
+        expect(page.values()).toEqual({ rating: 5, text: '' });
+        expect(page.error()).toBe('');
+        expect(element.textContent).toContain('Leave feedback');
+        expect(button(element, 'Save changes')).toBeUndefined();
+        expect(element.textContent).toContain('You have not left feedback for this visit yet.');
+    });
+
     it('deletes an entry after confirmation by the guest', async () => {
         const fixture = await openFeedback('table-1', [existingFeedback]);
         const page = fixture.componentInstance;
