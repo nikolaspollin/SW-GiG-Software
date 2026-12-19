@@ -1,0 +1,48 @@
+main {
+    max-width: 48rem;
+    padding: 1.5rem 1rem 4rem;
+    margin: auto;
+}
+h1 {
+    margin-bottom: 0.25rem;
+}
+.confirmation {
+    padding: 0.75rem 1rem;
+    border-left: 4px solid #173b31;
+    background: white;
+    font-weight: 700;
+}
+dl {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem 2rem;
+}
+dt {
+    font-weight: 700;
+}
+dd {
+    margin: 0;
+}
+section {
+    margin-top: 1.5rem;
+}
+article {
+    padding: 1rem;
+    margin-bottom: 1rem;
+    border: 1px solid #c2ccc4;
+    border-radius: 0.6rem;
+    background: white;
+}
+h3 {
+    margin: 0;
+}
+p {
+    overflow-wrap: anywhere;
+}
+.total {
+    font-size: 1.25rem;
+    font-weight: 700;
+}
+a {
+    color: #173b31;
+}

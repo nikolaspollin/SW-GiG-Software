@@ -15,15 +15,12 @@ import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
-import org.springframework.web.server.ResponseStatusException;
 
 import java.util.UUID;
 
 @RestController
 @RequestMapping("/order-drafts")
 public class CartController {
-    private static final String BEARER_PREFIX = "Bearer ";
-
     private final CartService cartService;
 
     public CartController(CartService cartService) {
@@ -80,10 +77,6 @@ public class CartController {
     }
 
     private static String token(String authorization) {
-        if (authorization == null || !authorization.startsWith(BEARER_PREFIX)
-                || authorization.substring(BEARER_PREFIX.length()).isBlank()) {
-            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "A valid guest access token is required.");
-        }
-        return authorization.substring(BEARER_PREFIX.length());
+        return GuestSessionAccess.bearerToken(authorization);
     }
 }

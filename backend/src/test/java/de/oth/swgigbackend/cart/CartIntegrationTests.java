@@ -23,9 +23,6 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.stream.IntStream;
 
-import static de.oth.swgigbackend.cart.CartDependencies.CHEESE;
-import static de.oth.swgigbackend.cart.CartDependencies.PASTA;
-import static de.oth.swgigbackend.cart.CartDependencies.WATER;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
@@ -43,6 +40,9 @@ class CartIntegrationTests {
     private static final String ROOT = "/order-drafts";
     private static final String TABLE_ONE = "Bearer demo-table-1";
     private static final String TABLE_TWO = "Bearer demo-table-2";
+    private static final UUID PASTA = UUID.fromString("10000000-0000-0000-0000-000000000001");
+    private static final UUID WATER = UUID.fromString("10000000-0000-0000-0000-000000000002");
+    private static final UUID CHEESE = UUID.fromString("20000000-0000-0000-0000-000000000001");
 
     @Autowired
     MockMvc mvc;

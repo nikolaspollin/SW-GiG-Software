@@ -1,61 +1,34 @@
-import AxeBuilder from '@axe-core/playwright';
-import { APIRequestContext, expect, Page, test } from '@playwright/test';
+import { expect, test } from '@playwright/test';
+import {
+    addItem,
+    createGuestMenu,
+    emptyCart,
+    expectNoAccessibilityViolations,
+    expectToFitScreen,
+    GuestMenu,
+} from './guest-menu';
 
-// Sample products of the backend's cart-demo profile
-const PASTA = '10000000-0000-0000-0000-000000000001';
-const WATER = '10000000-0000-0000-0000-000000000002';
-const PARMESAN = '20000000-0000-0000-0000-000000000001';
-
-interface NewItem {
-    productId: string;
-    quantity: number;
-    note?: string;
-    extras?: { extraId: string; quantity: number }[];
-}
-
-// Items are added from the menu page, which is not built yet,
-// so the tests put them into the cart through the API.
-async function addItem(request: APIRequestContext, table: string, item: NewItem) {
-    const response = await request.post('/api/order-drafts/current/items', {
-        headers: { Authorization: `Bearer ${table}` },
-        data: { note: '', extras: [], ...item },
-    });
-    expect(response.status()).toBe(201);
-}
-
-async function emptyCart(request: APIRequestContext, table: string) {
-    const headers = { Authorization: `Bearer ${table}` };
-    const cart = await (await request.get('/api/order-drafts/current', { headers })).json();
-    for (const item of cart.items) {
-        await request.delete(`/api/order-drafts/current/items/${item.id}`, { headers });
-    }
-}
-
-async function expectNoAccessibilityViolations(page: Page) {
-    const results = await new AxeBuilder({ page }).analyze();
-    expect(results.violations).toEqual([]);
-}
+let menu: GuestMenu | undefined;
 
 test.beforeEach(async ({ request }) => {
+    menu ??= await createGuestMenu(request);
     await emptyCart(request, 'demo-table-1');
     await emptyCart(request, 'demo-table-2');
 });
 
 test('guest edits, reloads and removes a saved cart item', async ({ page, request }) => {
     await addItem(request, 'demo-table-1', {
-        productId: PASTA,
+        productId: menu!.pasta,
         quantity: 2,
         note: 'No salt',
-        extras: [{ extraId: PARMESAN, quantity: 2 }],
     });
 
     await page.goto('/cart#access=demo-table-1');
     await expect(page.getByText('Note: No salt')).toBeVisible();
-    await expect(page.getByText('Total: €31.00')).toBeVisible();
+    await expect(page.getByText('Total: €25.00')).toBeVisible();
 
     await page.getByRole('button', { name: 'Edit Pasta', exact: true }).click();
     await page.getByLabel('Servings').fill('3');
-    await page.getByLabel('Parmesan').fill('0');
     await expectNoAccessibilityViolations(page);
     await page.getByRole('button', { name: 'Save item' }).click();
     await expect(page.getByText('Total: €37.50')).toBeVisible();
@@ -69,6 +42,7 @@ test('guest edits, reloads and removes a saved cart item', async ({ page, reques
     await page.getByRole('button', { name: 'Remove Pasta', exact: true }).click();
     await expect(page.getByText('Your cart is empty.')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Check cart', exact: true })).toBeDisabled();
+    await expect(page.getByRole('button', { name: 'Place order', exact: true })).toBeDisabled();
 });
 
 test('tables only see their own cart and invalid access shows no cart', async ({
@@ -77,7 +51,7 @@ test('tables only see their own cart and invalid access shows no cart', async ({
     browser,
     baseURL,
 }) => {
-    await addItem(request, 'demo-table-1', { productId: WATER, quantity: 1 });
+    await addItem(request, 'demo-table-1', { productId: menu!.water, quantity: 1 });
     await page.goto('/cart#access=demo-table-1');
     await expect(page.getByText('Total: €3.20')).toBeVisible();
 
@@ -97,7 +71,15 @@ test('tables only see their own cart and invalid access shows no cart', async ({
 });
 
 test('editor works on a phone and enforces extra limits', async ({ page, request }) => {
-    await addItem(request, 'demo-table-2', { productId: PASTA, quantity: 1 });
+    // Products get extras with US13. Until then the product lookup is given one here.
+    const parmesan = '20000000-0000-0000-0000-000000000001';
+    await page.route('**/api/order-drafts/products/*', async (route) => {
+        const response = await route.fetch();
+        const product = await response.json();
+        const extra = { id: parmesan, name: 'Parmesan', surcharge: 1.5, maximumQuantity: 2 };
+        await route.fulfill({ response, json: { ...product, extras: { [parmesan]: extra } } });
+    });
+    await addItem(request, 'demo-table-2', { productId: menu!.pasta, quantity: 1 });
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/cart#access=demo-table-2');
 
@@ -108,10 +90,7 @@ test('editor works on a phone and enforces extra limits', async ({ page, request
     await expect(page.getByRole('button', { name: 'Save item' })).toBeEnabled();
 
     await expectNoAccessibilityViolations(page);
-    const fitsScreen = await page.evaluate(
-        () => document.documentElement.scrollWidth <= window.innerWidth,
-    );
-    expect(fitsScreen).toBe(true);
+    await expectToFitScreen(page);
 
     await page.getByRole('button', { name: 'Cancel', exact: true }).click();
     await expect(page.getByRole('button', { name: 'Edit Pasta', exact: true })).toBeFocused();
