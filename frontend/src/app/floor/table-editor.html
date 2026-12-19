@@ -1,0 +1,64 @@
+<section class="editor" aria-labelledby="table-editor-title" [attr.aria-busy]="busy()">
+    <header>
+        <h2 id="table-editor-title" #heading tabindex="-1">
+            {{ initial() ? 'Tisch bearbeiten' : 'Tisch anlegen' }}
+        </h2>
+    </header>
+    @if (serverError()) {
+        <p role="alert" class="error feedback">{{ serverError() }}</p>
+    }
+    <form aria-label="Tischdaten" (submit)="save($event)">
+        <fieldset [disabled]="busy()">
+            @if (initial(); as table) {
+                <p class="room-name">Raum: {{ table.roomName }}</p>
+            } @else {
+                <div class="field">
+                    <label for="table-room">Raum</label>
+                    <select id="table-room" [formField]="tableForm.roomId">
+                        <option value="">Bitte wählen</option>
+                        @for (room of rooms(); track room.id) {
+                            <option [value]="room.id">{{ room.name }}</option>
+                        }
+                    </select>
+                    @if (tableForm.roomId().touched() && tableForm.roomId().invalid()) {
+                        <p class="error">Wähle einen aktiven Raum.</p>
+                    }
+                </div>
+            }
+            <div class="field">
+                <label for="table-label">Bezeichnung</label>
+                <input
+                    id="table-label"
+                    autocomplete="off"
+                    aria-describedby="table-label-hint"
+                    [formField]="tableForm.label"
+                />
+                <p id="table-label-hint" class="muted hint">z. B. T1, Fenster 2. Pro Raum nur einmal.</p>
+                @if (tableForm.label().touched() && tableForm.label().invalid()) {
+                    <p class="error">Gib eine Bezeichnung mit höchstens 20 Zeichen ein.</p>
+                }
+            </div>
+            <div class="field">
+                <label for="table-capacity">Plätze</label>
+                <input
+                    id="table-capacity"
+                    type="number"
+                    step="1"
+                    [formField]="tableForm.capacity"
+                />
+                @if (tableForm.capacity().invalid()) {
+                    <p class="error">Ein Tisch hat 1 bis 20 Plätze.</p>
+                }
+            </div>
+            <label class="check">
+                <input type="checkbox" [formField]="tableForm.active" /> Tisch aktiv
+            </label>
+            <div class="form-actions">
+                <button type="submit" class="primary" [disabled]="tableForm().invalid()">
+                    Tisch speichern
+                </button>
+                <button type="button" (click)="cancelled.emit()">Schließen</button>
+            </div>
+        </fieldset>
+    </form>
+</section>

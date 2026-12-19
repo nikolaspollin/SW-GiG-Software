@@ -108,4 +108,10 @@ export const routes: Routes = [
         title: 'Feedback | GIG',
         loadComponent: () => import('./feedback/feedback-page').then((m) => m.FeedbackPage),
     },
+    {
+        path: 'admin/floor',
+        title: 'Räume und Tische verwalten | GIG',
+        canActivate: [roleGuard('MANAGER')],
+        loadComponent: () => import('./floor/floor-page').then((m) => m.FloorPage),
+    },
 ];

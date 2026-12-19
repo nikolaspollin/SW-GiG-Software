@@ -1,0 +1,241 @@
+<main>
+    <header class="page-header">
+        <div><h1>Räume und Tische</h1></div>
+        <div class="actions">
+            <button type="button" (click)="refresh()" [disabled]="busy()">Aktualisieren</button>
+            <button
+                #newRoomButton
+                type="button"
+                (click)="newRoom($event)"
+                [disabled]="busy()"
+            >
+                Neuer Raum
+            </button>
+            <button
+                type="button"
+                class="primary"
+                (click)="newTable($event)"
+                [disabled]="busy() || activeRooms().length === 0"
+            >
+                Neuer Tisch
+            </button>
+        </div>
+    </header>
+
+    <p role="status" class="status-message">{{ busy() ? 'Bitte warten …' : message() }}</p>
+    @if (error() && !editor()) {
+        <p role="alert" class="error feedback">{{ error() }}</p>
+    }
+
+    <div class="workspace" [class.with-editor]="!!editor()">
+        <div class="lists">
+            <section aria-labelledby="room-list-title" [attr.aria-busy]="busy()">
+                <div class="list-heading">
+                    <h2 id="room-list-title">Räume</h2>
+                    <span class="count" [attr.aria-label]="rooms().length + ' Räume'">
+                        {{ rooms().length }}
+                    </span>
+                </div>
+                <div class="room-grid">
+                    @for (room of rooms(); track room.id) {
+                        <article class="floor-card" [class.archived]="!room.active">
+                            <div class="card-heading">
+                                <h3>{{ room.name }}</h3>
+                                <span
+                                    class="badge"
+                                    [class.active]="room.active"
+                                    [class.archived]="!room.active"
+                                >
+                                    {{ room.active ? 'Aktiv' : 'Stillgelegt' }}
+                                </span>
+                            </div>
+                            @if (room.description) {
+                                <p class="muted">{{ room.description }}</p>
+                            }
+                            <p>
+                                {{ room.activeTables }}
+                                {{ room.activeTables === 1 ? 'aktiver Tisch' : 'aktive Tische' }}
+                            </p>
+                            <div class="actions">
+                                <button
+                                    type="button"
+                                    (click)="showTablesOf(room)"
+                                    [disabled]="busy()"
+                                    [attr.aria-label]="'Tische von ' + room.name + ' anzeigen'"
+                                >
+                                    Tische
+                                </button>
+                                <button
+                                    type="button"
+                                    (click)="editRoom(room, $event)"
+                                    [disabled]="busy()"
+                                    [attr.aria-label]="room.name + ' bearbeiten'"
+                                >
+                                    Bearbeiten
+                                </button>
+                                @if (room.active) {
+                                    <button
+                                        type="button"
+                                        class="danger"
+                                        (click)="requestRetire({ kind: 'room', room })"
+                                        [disabled]="busy()"
+                                        [attr.aria-label]="room.name + ' stilllegen'"
+                                    >
+                                        Stilllegen
+                                    </button>
+                                }
+                            </div>
+                        </article>
+                    } @empty {
+                        <div class="empty-state">
+                            <p class="muted">Noch keine Räume. Lege zuerst einen Raum an.</p>
+                        </div>
+                    }
+                </div>
+            </section>
+
+            <section aria-labelledby="table-list-title" [attr.aria-busy]="busy()">
+                <div class="list-heading">
+                    <h2 id="table-list-title">Tische</h2>
+                    @if (tables(); as result) {
+                        <span
+                            class="count"
+                            [attr.aria-label]="result.page.totalElements + ' Tische gefunden'"
+                        >
+                            {{ result.page.totalElements }}
+                        </span>
+                    }
+                </div>
+                <form class="filters" (submit)="search($event)">
+                    <label>
+                        Raum
+                        <select id="table-filter-room" [formField]="filterForm.roomId">
+                            <option value="">Alle Räume</option>
+                            @for (room of rooms(); track room.id) {
+                                <option [value]="room.id">{{ room.name }}</option>
+                            }
+                        </select>
+                    </label>
+                    <label>
+                        Mindestens Plätze
+                        <input id="table-filter-capacity" type="number" [formField]="filterForm.minCapacity" />
+                    </label>
+                    <label>
+                        Status
+                        <select id="table-filter-active" [formField]="filterForm.active">
+                            <option value="">Alle</option>
+                            <option value="true">Aktiv</option>
+                            <option value="false">Stillgelegt</option>
+                        </select>
+                    </label>
+                    <button type="submit" [disabled]="busy() || filterForm().invalid()">Suchen</button>
+                </form>
+                @if (filterForm.minCapacity().invalid()) {
+                    <p class="error">Die Mindestzahl an Plätzen liegt zwischen 1 und 20.</p>
+                }
+
+                @if (tables(); as result) {
+                    @for (table of result.content; track table.id) {
+                        <article class="floor-card" [class.archived]="!table.active">
+                            <div class="card-heading">
+                                <h3>{{ table.label }}</h3>
+                                <span
+                                    class="badge"
+                                    [class.active]="table.active"
+                                    [class.archived]="!table.active"
+                                >
+                                    {{ table.active ? 'Aktiv' : 'Stillgelegt' }}
+                                </span>
+                            </div>
+                            <dl>
+                                <dt>Raum</dt>
+                                <dd>{{ table.roomName }}</dd>
+                                <dt>Plätze</dt>
+                                <dd>{{ table.capacity }}</dd>
+                            </dl>
+                            <div class="actions">
+                                <button
+                                    type="button"
+                                    (click)="editTable(table, $event)"
+                                    [disabled]="busy()"
+                                    [attr.aria-label]="table.label + ' in ' + table.roomName + ' bearbeiten'"
+                                >
+                                    Bearbeiten
+                                </button>
+                                @if (table.active) {
+                                    <button
+                                        type="button"
+                                        class="danger"
+                                        (click)="requestRetire({ kind: 'table', table })"
+                                        [disabled]="busy()"
+                                        [attr.aria-label]="table.label + ' in ' + table.roomName + ' stilllegen'"
+                                    >
+                                        Stilllegen
+                                    </button>
+                                }
+                            </div>
+                        </article>
+                    } @empty {
+                        <div class="empty-state"><p class="muted">Keine Tische gefunden.</p></div>
+                    }
+                    @if (result.page.totalPages > 1) {
+                        <nav class="actions pagination" aria-label="Seiten der Tischliste">
+                            <button
+                                type="button"
+                                (click)="loadTables(result.page.number - 1)"
+                                [disabled]="busy() || result.page.number === 0"
+                            >
+                                Zurück
+                            </button>
+                            <span
+                                >Seite {{ result.page.number + 1 }} von
+                                {{ result.page.totalPages }}</span
+                            >
+                            <button
+                                type="button"
+                                (click)="loadTables(result.page.number + 1)"
+                                [disabled]="busy() || result.page.number + 1 >= result.page.totalPages"
+                            >
+                                Weiter
+                            </button>
+                        </nav>
+                    }
+                }
+            </section>
+        </div>
+
+        @if (editor(); as current) {
+            @if (current.kind === 'room') {
+                <app-room-editor
+                    [initial]="current.room"
+                    [busy]="busy()"
+                    [serverError]="error()"
+                    (saved)="saveRoom($event)"
+                    (cancelled)="closeEditor()"
+                />
+            } @else {
+                <app-table-editor
+                    [initial]="current.table"
+                    [rooms]="activeRooms()"
+                    [preselectedRoomId]="preselectedRoomId()"
+                    [busy]="busy()"
+                    [serverError]="error()"
+                    (saved)="saveTable($event)"
+                    (cancelled)="closeEditor()"
+                />
+            }
+        }
+    </div>
+
+    <app-delete-dialog
+        [open]="!!pendingRetire()"
+        [title]="retireTitle()"
+        [description]="retireDescription()"
+        confirmLabel="Stilllegen"
+        busyLabel="Wird stillgelegt …"
+        [busy]="busy()"
+        [error]="retireError()"
+        (confirmed)="confirmRetire()"
+        (cancelled)="cancelRetire()"
+    />
+</main>
