@@ -11,14 +11,14 @@ Personal meldet sich mit E-Mail-Adresse und Passwort an. Der Server merkt sich d
 | `KITCHEN` | `kitchen@gig.local` | `gig-demo` |
 | `BAR` | `bar@gig.local` | `gig-demo` |
 
-`RoleSeeder` legt beim Start immer die vier Rollen an, falls sie fehlen. Die Demo-Zugänge legt `DemoStaffSeeder` nur im Spring-Profil `demo` an, damit es außerhalb der Demo keine Konten mit bekanntem Passwort gibt:
+`RoleSeeder` legt beim Start immer die vier Rollen an, falls sie fehlen. Die Demo-Zugänge legt `DemoStaffSeeder` nur im Spring-Profil `demo-accounts` an, damit es außerhalb der Demo keine Konten mit bekanntem Passwort gibt:
 
 ```powershell
 cd backend
-.\mvnw.cmd spring-boot:run "-Dspring-boot.run.profiles=demo"
+.\mvnw.cmd spring-boot:run "-Dspring-boot.run.profiles=demo-accounts"
 ```
 
-Ohne Profil startet das Backend ohne Konten, eine Anmeldung ist dann nicht möglich. Die E2E-Tests starten das Backend mit `cart-demo,demo`. Backend-Tests, die die Demo-Leitung brauchen, setzen `@ActiveProfiles("demo")`. Eine Person kann mehrere Rollen haben (`Staff` ↔ `Role`, `@ManyToMany` über die Tabelle `staff_roles`). Passwörter werden nur als BCrypt-Hash gespeichert.
+Ohne Profil startet das Backend ohne Konten, eine Anmeldung ist dann nicht möglich. Die E2E-Tests starten das Backend mit `cart-demo,demo-accounts`. Backend-Tests, die die Demo-Leitung brauchen, setzen `@ActiveProfiles("demo-accounts")`. Eine Person kann mehrere Rollen haben (`Staff` ↔ `Role`, `@ManyToMany` über die Tabelle `staff_roles`). Passwörter werden nur als BCrypt-Hash gespeichert.
 
 ## Geschäftsmodell
 

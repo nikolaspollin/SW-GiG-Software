@@ -11,7 +11,7 @@ import org.springframework.test.context.ActiveProfiles;
 import static org.assertj.core.api.Assertions.assertThat;
 
 @SpringBootTest(properties = "spring.datasource.url=jdbc:h2:mem:demo-staff-seeder-tests;DB_CLOSE_DELAY=-1")
-@ActiveProfiles("demo")
+@ActiveProfiles("demo-accounts")
 class DemoStaffSeederTests {
     @Autowired StaffRepository staff;
     @Autowired PasswordEncoder passwordEncoder;

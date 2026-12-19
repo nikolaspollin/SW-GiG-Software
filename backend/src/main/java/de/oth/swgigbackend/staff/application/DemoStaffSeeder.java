@@ -15,9 +15,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Set;
 
-/** Creates one demo account per role when they are missing, only in the demo profile. */
+/** Creates one demo account per role when they are missing, only in the demo-accounts profile. */
 @Component
-@Profile("demo")
+@Profile("demo-accounts")
 // Runs after RoleSeeder, because every demo account needs its role.
 @Order(Ordered.HIGHEST_PRECEDENCE + 1)
 public class DemoStaffSeeder implements ApplicationRunner {
