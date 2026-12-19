@@ -39,6 +39,7 @@ import static org.assertj.core.api.Assertions.tuple;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -158,9 +159,11 @@ class OrderIntegrationTests {
     void retryWithTheSameKeyReturnsTheSameOrder() throws Exception {
         addItem(TABLE_ONE, pasta, 1, "");
         var key = UUID.randomUUID();
+        String version = cartVersion(TABLE_ONE);
 
-        UUID first = id(submit(TABLE_ONE, key).andExpect(status().isCreated()).andReturn(), "$.id");
-        UUID retried = id(submit(TABLE_ONE, key).andExpect(status().isOk()).andReturn(), "$.id");
+        // A retry sends exactly the same request again.
+        UUID first = id(submit(TABLE_ONE, key, version).andExpect(status().isCreated()).andReturn(), "$.id");
+        UUID retried = id(submit(TABLE_ONE, key, version).andExpect(status().isOk()).andReturn(), "$.id");
 
         assertThat(retried).isEqualTo(first);
         assertThat(orders.count()).isOne();
@@ -169,6 +172,68 @@ class OrderIntegrationTests {
         // A new attempt finds the cart already ordered and empty.
         submit(TABLE_ONE, UUID.randomUUID()).andExpect(status().isUnprocessableEntity());
         assertThat(orders.count()).isOne();
+    }
+
+    @Test
+    void ordersOnlyTheCartTheGuestConfirmed() throws Exception {
+        addItem(TABLE_ONE, pasta, 1, "");
+        String seen = cartVersion(TABLE_ONE);
+
+        // Another guest at the table changes the quantity before the first one places the order.
+        String cart = mvc.perform(get(CART).header("Authorization", TABLE_ONE))
+                .andReturn().getResponse().getContentAsString();
+        List<String> pastaItem = JsonPath.read(cart, PASTA_ITEM + ".id");
+        mvc.perform(put(CART + "/items/" + pastaItem.getFirst()).header("Authorization", TABLE_ONE)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(itemJson(pasta, 3)))
+                .andExpect(status().isOk());
+
+        submit(TABLE_ONE, UUID.randomUUID(), seen)
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail").value(
+                        "Your cart changed since you last saw it. Check it and place your order again."))
+                .andExpect(jsonPath("$.cart" + PASTA_ITEM.substring(1) + ".quantity").value(3))
+                .andExpect(jsonPath("$.cart.total").value(37.50))
+                .andExpect(jsonPath("$.cart.version").value(cartVersion(TABLE_ONE)));
+        assertNothingOrdered(1);
+
+        // A price change also needs a new confirmation.
+        seen = cartVersion(TABLE_ONE);
+        inTransaction(() -> {
+            var current = products.findById(pasta.getId()).orElseThrow();
+            current.update("Pasta", null, new BigDecimal("13.00"), ACTIVE, true, current.getCategory());
+            return null;
+        });
+        submit(TABLE_ONE, UUID.randomUUID(), seen)
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.cart.total").value(39.00));
+        assertNothingOrdered(1);
+
+        submit(TABLE_ONE, UUID.randomUUID(), cartVersion(TABLE_ONE))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath(PASTA_ITEM + ".quantity").value(3))
+                .andExpect(jsonPath("$.total").value(39.00));
+    }
+
+    @Test
+    void aKeyIsNotReplayedForADifferentCart() throws Exception {
+        addItem(TABLE_ONE, pasta, 1, "");
+        var key = UUID.randomUUID();
+        // The guest never receives this response.
+        submit(TABLE_ONE, key).andExpect(status().isCreated());
+
+        addItem(TABLE_ONE, water, 1, "");
+        submit(TABLE_ONE, key)
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.detail").value(
+                        "This submission key was already used for a different cart. Use a new key for this cart."));
+        assertThat(orders.count()).isOne();
+        mvc.perform(get(CART).header("Authorization", TABLE_ONE))
+                .andExpect(jsonPath(WATER_ITEM + ".quantity").value(1));
+
+        submit(TABLE_ONE, UUID.randomUUID())
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.items[0].name").value("Mineralwasser"));
     }
 
     @Test
@@ -263,10 +328,14 @@ class OrderIntegrationTests {
     void rejectsMissingAccessClosedSessionsAndInvalidKeys() throws Exception {
         addItem(TABLE_ONE, pasta, 1, "");
 
-        mvc.perform(post(ORDERS).contentType(MediaType.APPLICATION_JSON).content(body(UUID.randomUUID())))
+        mvc.perform(post(ORDERS).contentType(MediaType.APPLICATION_JSON).content(body(UUID.randomUUID(), "any")))
                 .andExpect(status().isUnauthorized());
-        submit("Bearer demo-closed-table", UUID.randomUUID()).andExpect(status().isConflict());
-        for (String invalid : List.of("{}", "{\"submissionKey\":null}", "{\"submissionKey\":\"abc\"}", "[]")) {
+        submit("Bearer demo-closed-table", UUID.randomUUID(), "any").andExpect(status().isConflict());
+        var key = UUID.randomUUID();
+        for (String invalid : List.of("{}", "{\"submissionKey\":null}", "[]",
+                "{\"submissionKey\":\"abc\",\"cartVersion\":\"%s\"}".formatted(cartVersion(TABLE_ONE)),
+                "{\"submissionKey\":\"%s\"}".formatted(key),
+                "{\"submissionKey\":\"%s\",\"cartVersion\":\" \"}".formatted(key))) {
             mvc.perform(post(ORDERS).header("Authorization", TABLE_ONE)
                             .contentType(MediaType.APPLICATION_JSON).content(invalid))
                     .andExpect(status().isBadRequest());
@@ -286,6 +355,8 @@ class OrderIntegrationTests {
 
     private List<MvcResult> submitInParallel(int requests, Supplier<UUID> keys) throws Exception {
         var results = new ArrayList<MvcResult>();
+        // All guests saw the same cart.
+        String version = cartVersion(TABLE_ONE);
         try (var pool = Executors.newFixedThreadPool(requests)) {
             var start = new CountDownLatch(1);
             var pending = new ArrayList<Future<MvcResult>>();
@@ -293,7 +364,7 @@ class OrderIntegrationTests {
                 var key = keys.get();
                 pending.add(pool.submit(() -> {
                     start.await();
-                    return submit(TABLE_ONE, key).andReturn();
+                    return submit(TABLE_ONE, key, version).andReturn();
                 }));
             }
             start.countDown();
@@ -320,6 +391,11 @@ class OrderIntegrationTests {
                 .andExpect(status().isCreated());
     }
 
+    private static String itemJson(Product product, int quantity) {
+        return "{\"productId\":\"%s\",\"quantity\":%d,\"note\":\"\",\"extras\":[]}"
+                .formatted(product.getId(), quantity);
+    }
+
     private void emptyCart(String table) throws Exception {
         String cart = mvc.perform(get(CART).header("Authorization", table))
                 .andReturn().getResponse().getContentAsString();
@@ -329,14 +405,26 @@ class OrderIntegrationTests {
         }
     }
 
+    // Places the order for the cart as the guest currently sees it.
     private ResultActions submit(String table, UUID key) throws Exception {
-        return mvc.perform(post(ORDERS).header("Authorization", table)
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(body(key)));
+        return submit(table, key, cartVersion(table));
     }
 
-    private static String body(UUID key) {
-        return "{\"submissionKey\":\"%s\"}".formatted(key);
+    private ResultActions submit(String table, UUID key, String cartVersion) throws Exception {
+        return mvc.perform(post(ORDERS).header("Authorization", table)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body(key, cartVersion)));
+    }
+
+    private String cartVersion(String table) throws Exception {
+        String cart = mvc.perform(get(CART).header("Authorization", table))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        return JsonPath.read(cart, "$.version");
+    }
+
+    private static String body(UUID key, String cartVersion) {
+        return "{\"submissionKey\":\"%s\",\"cartVersion\":\"%s\"}".formatted(key, cartVersion);
     }
 
     private static UUID id(MvcResult result, String path) {

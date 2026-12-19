@@ -12,6 +12,8 @@ classDiagram
         -UUID sessionId
         %% Constraint: (sessionId, submissionKey) unique
         -UUID submissionKey
+        %% cart version the guest confirmed
+        -String cartVersion
         -String tableName
         -OrderSource source
         -Instant submittedAt

@@ -1,5 +1,6 @@
 package de.oth.swgigbackend.order;
 
+import de.oth.swgigbackend.cart.CartChangedException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.http.CacheControl;
@@ -24,7 +25,17 @@ class OrderErrorHandler {
     @ExceptionHandler({MethodArgumentNotValidException.class, HttpMessageNotReadableException.class,
             MethodArgumentTypeMismatchException.class})
     ResponseEntity<ProblemDetail> handleInvalidInput() {
-        return problem(HttpStatus.BAD_REQUEST, "Send the order with a submission key (UUID).");
+        return problem(HttpStatus.BAD_REQUEST,
+                "Send the order with a submission key (UUID) and the cart version you confirmed.");
+    }
+
+    // Nothing is ordered. The guest checks the current cart and confirms it again.
+    @ExceptionHandler(CartChangedException.class)
+    ResponseEntity<ProblemDetail> handleChangedCart(CartChangedException exception) {
+        var response = problem(HttpStatus.CONFLICT,
+                "Your cart changed since you last saw it. Check it and place your order again.");
+        response.getBody().setProperty("cart", exception.currentCart());
+        return response;
     }
 
     // Another device of the same table is submitting right now.

@@ -39,6 +39,10 @@ class CustomerOrder {
     @Column(name = "submission_key", nullable = false)
     UUID submissionKey;
 
+    // The cart version the guest confirmed. A retry has to send the same one.
+    @Column(name = "cart_version", nullable = false, length = 64)
+    String cartVersion;
+
     @Column(nullable = false, length = 120)
     String tableName;
 
@@ -67,6 +71,7 @@ class CustomerOrder {
         this.id = UUID.randomUUID();
         this.sessionId = session.id();
         this.submissionKey = submissionKey;
+        this.cartVersion = cart.version();
         this.tableName = session.tableName();
         this.source = source;
         this.submittedAt = submittedAt;

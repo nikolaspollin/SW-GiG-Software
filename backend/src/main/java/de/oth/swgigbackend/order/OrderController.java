@@ -37,7 +37,8 @@ public class OrderController {
     public ResponseEntity<OrderDtos.OrderView> submit(
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @Valid @RequestBody OrderDtos.SubmitInput input) {
-        var submission = orderService.submit(GuestSessionAccess.bearerToken(authorization), input.submissionKey());
+        var submission = orderService.submit(
+                GuestSessionAccess.bearerToken(authorization), input.submissionKey(), input.cartVersion());
         var order = submission.order();
         if (!submission.created()) {
             return ResponseEntity.ok(order);

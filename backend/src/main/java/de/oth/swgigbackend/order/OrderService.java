@@ -45,7 +45,7 @@ public class OrderService {
      * Either the order, its tickets and the emptied cart are all saved, or nothing changes.
      */
     @Transactional
-    public Submission submit(String token, UUID submissionKey) {
+    public Submission submit(String token, UUID submissionKey, String cartVersion) {
         var session = guestSessionAccess.requireOpenSession(token);
 
         // Submissions of one table wait for each other here. A retry that waited
@@ -53,10 +53,16 @@ public class OrderService {
         cartService.lockCart(session.id());
         var existing = orders.findBySessionIdAndSubmissionKey(session.id(), submissionKey);
         if (existing.isPresent()) {
+            // A key belongs to one cart. Returning its order for another cart would confirm
+            // items the guest did not order and leave the new ones in the cart.
+            if (!existing.get().cartVersion.equals(cartVersion)) {
+                throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY,
+                        "This submission key was already used for a different cart. Use a new key for this cart.");
+            }
             return new Submission(view(existing.get()), false);
         }
 
-        var cart = cartService.checkOut(session.id());
+        var cart = cartService.checkOut(session.id(), cartVersion);
         var order = new CustomerOrder(session, submissionKey, OrderSource.QR, Instant.now(), cart);
         sendToStations(order);
         // persist, not save: the order has its own ID, so save would try to merge it

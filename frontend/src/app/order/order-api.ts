@@ -36,9 +36,14 @@ export class OrderApi {
     private readonly http = inject(HttpClient);
     private readonly baseUrl = '/api/orders';
 
-    // Sending the same key again returns the existing order instead of ordering twice.
-    submit(token: string, submissionKey: string) {
-        return this.http.post<Order>(this.baseUrl, { submissionKey }, withGuestToken(token));
+    // Orders exactly the cart version the guest saw. Sending the same key and version again
+    // returns the existing order instead of ordering twice.
+    submit(token: string, submissionKey: string, cartVersion: string) {
+        return this.http.post<Order>(
+            this.baseUrl,
+            { submissionKey, cartVersion },
+            withGuestToken(token),
+        );
     }
 
     getOrder(token: string, orderId: string) {

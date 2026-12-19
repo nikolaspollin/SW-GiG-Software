@@ -44,6 +44,8 @@ export interface Cart {
     total: number | null;
     currency: string;
     canSubmit: boolean;
+    // Changes whenever anything shown in the cart changes. Orders are placed for this version only.
+    version: string;
 }
 
 @Service()

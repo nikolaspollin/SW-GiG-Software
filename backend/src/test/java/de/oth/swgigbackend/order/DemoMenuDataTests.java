@@ -14,6 +14,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -39,9 +40,12 @@ class DemoMenuDataTests {
                     .andExpect(status().isCreated());
         }
 
+        String cart = mvc.perform(get("/order-drafts/current").header("Authorization", "Bearer demo-table-2"))
+                .andReturn().getResponse().getContentAsString();
         String order = mvc.perform(post("/orders").header("Authorization", "Bearer demo-table-2")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"submissionKey\":\"%s\"}".formatted(UUID.randomUUID())))
+                        .content("{\"submissionKey\":\"%s\",\"cartVersion\":\"%s\"}"
+                                .formatted(UUID.randomUUID(), JsonPath.read(cart, "$.version"))))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.tableName").value("Tisch 2"))
                 .andExpect(jsonPath("$.total").value(15.70))

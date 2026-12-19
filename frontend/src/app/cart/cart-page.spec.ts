@@ -10,7 +10,14 @@ import { CartPage } from './cart-page';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const conflict = { status: 409, statusText: 'Conflict' };
 
-const emptyCart: Cart = { id: null, items: [], total: 0, currency: 'EUR', canSubmit: false };
+const emptyCart: Cart = {
+    id: null,
+    items: [],
+    total: 0,
+    currency: 'EUR',
+    canSubmit: false,
+    version: 'v0',
+};
 
 const cartWithPasta: Cart = {
     id: 'cart-1',
@@ -30,6 +37,23 @@ const cartWithPasta: Cart = {
     total: 12.5,
     currency: 'EUR',
     canSubmit: true,
+    version: 'v1',
+};
+
+const cartWithWater: Cart = {
+    ...cartWithPasta,
+    items: [
+        {
+            ...cartWithPasta.items[0],
+            id: 'item-2',
+            productId: 'water',
+            name: 'Mineralwasser',
+            unitPrice: 3.2,
+            total: 3.2,
+        },
+    ],
+    total: 3.2,
+    version: 'v2',
 };
 
 const order: Order = {
@@ -136,6 +160,7 @@ describe('CartPage', () => {
         expect(submit.request.method).toBe('POST');
         expect(submit.request.headers.get('Authorization')).toBe('Bearer table-1');
         expect(submit.request.body.submissionKey).toMatch(UUID);
+        expect(submit.request.body.cartVersion).toBe('v1');
         submit.flush(order);
 
         await vi.waitFor(() =>
@@ -143,7 +168,7 @@ describe('CartPage', () => {
         );
     });
 
-    it('retries a failed order with the same key and uses a new key after a cart change', async () => {
+    it('retries a lost order with the same key, but not for a cart that changed since', async () => {
         const fixture = await openCart('table-1', cartWithPasta);
         const page = fixture.componentInstance;
 
@@ -157,23 +182,57 @@ describe('CartPage', () => {
 
         void page.placeOrder();
         const retry = http.expectOne('/api/orders');
-        expect(retry.request.body.submissionKey).toBe(key);
-        retry.flush({ detail: 'Your table is already placing an order.' }, conflict);
+        expect(retry.request.body).toEqual({ submissionKey: key, cartVersion: 'v1' });
+        retry.error(new ProgressEvent('error'));
         await vi.waitFor(() => expect(page.busy()).toBe(false));
 
-        // The conflict hid the cart, so the guest reloads it before changing it.
+        // The pasta was ordered after all. After refreshing, the table orders water.
         void page.reload();
-        http.expectOne('/api/order-drafts/current').flush(cartWithPasta);
-        await vi.waitFor(() => expect(page.cart()).toEqual(cartWithPasta));
-        void page.remove(cartWithPasta.items[0]);
-        http.expectOne('/api/order-drafts/current/items/item-1').flush(cartWithPasta);
+        http.expectOne('/api/order-drafts/current').flush(cartWithWater);
         await vi.waitFor(() => expect(page.busy()).toBe(false));
 
         void page.placeOrder();
-        const afterChange = http.expectOne('/api/orders');
-        expect(afterChange.request.body.submissionKey).not.toBe(key);
-        afterChange.flush(order);
+        const water = http.expectOne('/api/orders');
+        expect(water.request.body.submissionKey).not.toBe(key);
+        expect(water.request.body.cartVersion).toBe('v2');
+        water.flush(order);
         await vi.waitFor(() => expect(page.busy()).toBe(false));
+    });
+
+    it('shows a cart that changed in the meantime instead of ordering it unseen', async () => {
+        const fixture = await openCart('table-1', cartWithPasta);
+        const page = fixture.componentInstance;
+        const changed: Cart = {
+            ...cartWithPasta,
+            items: [{ ...cartWithPasta.items[0], quantity: 3, total: 37.5 }],
+            total: 37.5,
+            version: 'v3',
+        };
+
+        void page.placeOrder();
+        const first = http.expectOne('/api/orders');
+        first.flush(
+            { detail: 'Your cart changed since you last saw it.', cart: changed },
+            conflict,
+        );
+        await vi.waitFor(() => expect(page.busy()).toBe(false));
+        fixture.detectChanges();
+
+        const element = fixture.nativeElement as HTMLElement;
+        expect(element.querySelector('[role=alert]')?.textContent).toContain('Your cart changed');
+        expect(element.textContent).toContain('3 × Pasta');
+        expect(page.cart()).toEqual(changed);
+        expect(TestBed.inject(Router).navigate).not.toHaveBeenCalled();
+
+        // Placing the order again confirms the cart the guest now sees.
+        void page.placeOrder();
+        const confirmed = http.expectOne('/api/orders');
+        expect(confirmed.request.body.cartVersion).toBe('v3');
+        expect(confirmed.request.body.submissionKey).not.toBe(first.request.body.submissionKey);
+        confirmed.flush(order);
+        await vi.waitFor(() =>
+            expect(TestBed.inject(Router).navigate).toHaveBeenCalledWith(['/orders', 'order-1']),
+        );
     });
 
     it('keeps the cart and shows which items cannot be prepared', async () => {

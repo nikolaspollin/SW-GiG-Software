@@ -41,7 +41,8 @@ export class CartPage implements OnInit {
     private sessionRevision = 0;
     private returnFocus: HTMLElement | null = null;
     // Reused when an order attempt fails, so a retry cannot place the same order twice.
-    private submissionKey: string | null = null;
+    // Only for the cart version it was created for: a changed cart is a new order.
+    private submission: { key: string; cartVersion: string } | null = null;
 
     readonly hasAccess = signal(false);
     readonly cart = signal<Cart | null>(null);
@@ -87,7 +88,7 @@ export class CartPage implements OnInit {
         await this.run(
             (token) => this.api.updateItem(token, item.id, input),
             (cart) => {
-                this.cartChanged(cart);
+                this.cart.set(cart);
                 this.editor.set(null);
                 this.message.set('Cart saved. Nothing has been ordered yet.');
                 this.heading().nativeElement.focus();
@@ -99,7 +100,7 @@ export class CartPage implements OnInit {
         await this.run(
             (token) => this.api.removeItem(token, item.id),
             (cart) => {
-                this.cartChanged(cart);
+                this.cart.set(cart);
                 this.message.set(`${item.name} removed.`);
                 this.heading().nativeElement.focus();
             },
@@ -117,22 +118,20 @@ export class CartPage implements OnInit {
     }
 
     async placeOrder() {
-        this.submissionKey ??= newSubmissionKey();
-        const submissionKey = this.submissionKey;
+        const cartVersion = this.cart()?.version;
+        if (!cartVersion) return;
+        if (this.submission?.cartVersion !== cartVersion) {
+            this.submission = { key: newSubmissionKey(), cartVersion };
+        }
+        const { key } = this.submission;
 
         await this.run(
-            (token) => this.orders.submit(token, submissionKey),
+            (token) => this.orders.submit(token, key, cartVersion),
             (order) => {
-                this.submissionKey = null;
+                this.submission = null;
                 void this.router.navigate(['/orders', order.id]);
             },
         );
-    }
-
-    // After a change the guest is putting together a new order, which needs its own key.
-    private cartChanged(cart: Cart) {
-        this.cart.set(cart);
-        this.submissionKey = null;
     }
 
     // The table's QR code opens the page with #access=<token>. The token is kept in
@@ -153,7 +152,7 @@ export class CartPage implements OnInit {
 
         this.token = token;
         this.sessionRevision++;
-        this.submissionKey = null;
+        this.submission = null;
         this.busy.set(false);
         this.cart.set(null);
         this.editor.set(null);
@@ -190,6 +189,13 @@ export class CartPage implements OnInit {
         );
         if (!(error instanceof HttpErrorResponse)) return;
 
+        // The cart changed before the order was placed. Show it again so the guest can check it.
+        const currentCart: Cart | undefined = error.status === 409 ? error.error?.cart : undefined;
+        if (currentCart) {
+            this.cart.set(currentCart);
+            this.editor.set(null);
+            return;
+        }
         if (error.status === 422) {
             // The menu changed in the meantime. Reload so the affected items show their problems.
             try {

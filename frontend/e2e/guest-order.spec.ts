@@ -69,3 +69,63 @@ test('a paused bar stops the order and keeps the cart', async ({ page, request }
     await page.getByRole('button', { name: 'Place order', exact: true }).click();
     await expect(page.getByText('Order received')).toBeVisible();
 });
+
+test('another guest changing the cart is shown before anything is ordered', async ({
+    page,
+    request,
+}) => {
+    await addItem(request, 'demo-table-1', { productId: menu!.pasta, quantity: 1 });
+    await page.goto('/cart#access=demo-table-1');
+    await expect(page.getByText('Total: €12.50')).toBeVisible();
+
+    // Someone else at the table changes the quantity on their phone.
+    const headers = { Authorization: 'Bearer demo-table-1' };
+    const cart = await (await request.get('/api/order-drafts/current', { headers })).json();
+    const changed = await request.put(`/api/order-drafts/current/items/${cart.items[0].id}`, {
+        headers,
+        data: { productId: menu!.pasta, quantity: 3, note: '', extras: [] },
+    });
+    expect(changed.ok()).toBe(true);
+
+    await page.getByRole('button', { name: 'Place order', exact: true }).click();
+    await expect(page.getByRole('alert')).toContainText('Your cart changed since you last saw it');
+    await expect(page.getByRole('heading', { name: '3 × Pasta' })).toBeVisible();
+    await expect(page.getByText('Total: €37.50')).toBeVisible();
+    await expect(page).toHaveURL(/\/cart$/);
+    await expectNoAccessibilityViolations(page);
+
+    await page.getByRole('button', { name: 'Place order', exact: true }).click();
+    await expect(page.getByText('Order received')).toBeVisible();
+    await expect(page.getByRole('heading', { name: '3 × Pasta' })).toBeVisible();
+    await expect(page.getByText('Total: €37.50')).toBeVisible();
+});
+
+test('after a lost response the next cart becomes its own order', async ({ page, request }) => {
+    await addItem(request, 'demo-table-2', { productId: menu!.pasta, quantity: 1 });
+    await page.goto('/cart#access=demo-table-2');
+    await expect(page.getByText('Total: €12.50')).toBeVisible();
+
+    // The order reaches the restaurant, but its response never arrives.
+    await page.route(
+        '**/api/orders',
+        async (route) => {
+            await route.fetch();
+            await route.abort('connectionfailed');
+        },
+        { times: 1 },
+    );
+    await page.getByRole('button', { name: 'Place order', exact: true }).click();
+    await expect(page.getByRole('alert')).toContainText('Could not reach the restaurant');
+
+    await addItem(request, 'demo-table-2', { productId: menu!.water, quantity: 1 });
+    await page.getByRole('button', { name: 'Refresh cart', exact: true }).click();
+    await expect(page.getByRole('heading', { name: '1 × Mineralwasser' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: '1 × Pasta' })).toHaveCount(0);
+
+    await page.getByRole('button', { name: 'Place order', exact: true }).click();
+    await expect(page.getByText('Order received')).toBeVisible();
+    await expect(page.getByRole('heading', { name: '1 × Mineralwasser' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: '1 × Pasta' })).toHaveCount(0);
+    await page.getByRole('link', { name: 'Back to your cart' }).click();
+    await expect(page.getByText('Your cart is empty.')).toBeVisible();
+});
