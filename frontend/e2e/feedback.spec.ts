@@ -85,6 +85,36 @@ test('guest creates, edits, reloads and deletes own feedback', async ({ page }) 
     await expect(page.getByText('You have not left feedback for this visit yet.')).toBeVisible();
 });
 
+test('editing an entry deleted in another tab closes the editor', async ({ page, request }) => {
+    await page.goto('/feedback#access=demo-table-1');
+    await page.getByLabel('Rating (1-5)').fill('4');
+    await page.getByLabel('Comment (optional, up to 1000 characters)').fill('First version');
+    await page.getByRole('button', { name: 'Send feedback', exact: true }).click();
+    await expect(page.getByText('First version')).toBeVisible();
+
+    await page.getByRole('button', { name: 'Edit', exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'Edit your feedback' })).toBeVisible();
+
+    const entries: CreatedFeedback[] = await (
+        await request.get('/api/feedback/current', {
+            headers: { Authorization: `Bearer ${TABLE_ONE}` },
+        })
+    ).json();
+    const deleted = await request.delete(`/api/feedback/${entries[0].id}`, {
+        headers: { Authorization: `Bearer ${TABLE_ONE}` },
+    });
+    expect(deleted.status()).toBe(204);
+
+    await page.getByLabel('Rating (1-5)').fill('5');
+    await page.getByRole('button', { name: 'Save changes', exact: true }).click();
+
+    await expect(page.getByRole('status')).toContainText('This feedback was deleted.');
+    await expect(page.getByRole('heading', { name: 'Leave feedback' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Save changes', exact: true })).toHaveCount(0);
+    await expect(page.getByText('First version')).toHaveCount(0);
+    await expect(page.getByText('You have not left feedback for this visit yet.')).toBeVisible();
+});
+
 test('other tables cannot see or change feedback', async ({ page, request }) => {
     const entry = await createFeedback(request, TABLE_ONE, 2, 'Only for table one');
 

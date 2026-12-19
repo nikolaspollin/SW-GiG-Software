@@ -116,7 +116,7 @@ export class FeedbackPage implements OnInit {
                     this.message.set('Feedback updated.');
                     this.heading().nativeElement.focus();
                 },
-                true,
+                editingId,
             );
         } else {
             await this.run(
@@ -144,7 +144,7 @@ export class FeedbackPage implements OnInit {
                 this.message.set('Feedback deleted.');
                 this.heading().nativeElement.focus();
             },
-            true,
+            entry.id,
         );
     }
 
@@ -188,7 +188,7 @@ export class FeedbackPage implements OnInit {
     private async run<T>(
         request: (token: string) => Observable<T>,
         apply: (result: T) => void,
-        reloadOnNotFound = false,
+        missingId?: string,
     ) {
         if (this.busy()) return;
 
@@ -199,19 +199,32 @@ export class FeedbackPage implements OnInit {
         this.busy.set(true);
         this.error.set('');
         this.message.set('');
-        let reload = false;
+        let missing = false;
         try {
             const result = await firstValueFrom(request(token));
             if (isCurrent()) apply(result);
         } catch (error: unknown) {
             if (isCurrent()) {
-                this.showError(error);
-                reload = reloadOnNotFound && error instanceof HttpErrorResponse && error.status === 404;
+                if (missingId && error instanceof HttpErrorResponse && error.status === 404) {
+                    missing = true;
+                    if (this.editingId() === missingId) {
+                        this.editingId.set(null);
+                        this.resetForm();
+                        this.attempted.set(false);
+                    }
+                } else {
+                    this.showError(error);
+                }
             }
         } finally {
+            if (isCurrent()) this.busy.set(false);
+        }
+
+        if (missing && isCurrent()) {
+            await this.reload();
             if (isCurrent()) {
-                this.busy.set(false);
-                if (reload) void this.reload();
+                this.message.set('This feedback was deleted.');
+                this.heading().nativeElement.focus();
             }
         }
     }
