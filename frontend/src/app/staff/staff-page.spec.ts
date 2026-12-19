@@ -1,0 +1,160 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import type { StaffMember, StaffPage as StaffResultPage } from './staff-api';
+import { StaffPage } from './staff-page';
+
+const anna: StaffMember = {
+    id: 'staff-1',
+    name: 'Anna Service',
+    email: 'anna@gig.local',
+    active: true,
+    roles: ['SERVICE', 'BAR'],
+};
+
+function page(content: StaffMember[], number = 0, totalPages = 1): StaffResultPage {
+    return { content, page: { number, totalPages, totalElements: content.length } };
+}
+
+// Keeps the real API service, editor and dialog; only HTTP is mocked.
+describe('StaffPage', () => {
+    let http: HttpTestingController;
+    let fixture: ComponentFixture<StaffPage>;
+    let root: HTMLElement;
+
+    beforeEach(() => {
+        TestBed.configureTestingModule({
+            imports: [StaffPage],
+            providers: [provideHttpClient(), provideHttpClientTesting()],
+        });
+
+        http = TestBed.inject(HttpTestingController);
+        fixture = TestBed.createComponent(StaffPage);
+        root = fixture.nativeElement;
+        fixture.detectChanges();
+
+        // jsdom has no native modal behavior; focus and modality remain covered by browser tests.
+        const dialog = root.querySelector('dialog')!;
+        Object.defineProperties(dialog, {
+            showModal: { value: () => dialog.setAttribute('open', ''), configurable: true },
+            close: { value: () => dialog.removeAttribute('open'), configurable: true },
+        });
+    });
+
+    afterEach(() => http.verify());
+
+    async function settle() {
+        await vi.waitFor(() => expect(fixture.componentInstance.busy()).toBe(false));
+        fixture.detectChanges();
+        await fixture.whenStable();
+    }
+
+    async function answerList(result: StaffResultPage, query = 'name=&page=0') {
+        // Reloads after saving start only once the previous request has settled.
+        const request = await vi.waitFor(() => http.expectOne(`/api/staff?${query}`));
+        request.flush(result);
+        await settle();
+    }
+
+    function button(label: string, scope: ParentNode = root): HTMLButtonElement {
+        const found = [...scope.querySelectorAll('button')].find(
+            (item) => item.textContent?.trim() === label,
+        );
+        if (!found) throw new Error(`Missing button: ${label}`);
+        return found;
+    }
+
+    function setValue(selector: string, value: string) {
+        const input = root.querySelector<HTMLInputElement | HTMLSelectElement>(selector)!;
+        input.value = value;
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+        input.dispatchEvent(new Event('change', { bubbles: true }));
+        fixture.detectChanges();
+    }
+
+    it('lists staff with readable role names and status', async () => {
+        await answerList(page([anna, { ...anna, id: 'staff-2', name: 'Old Bar', active: false }]));
+
+        const [active, inactive] = root.querySelectorAll('article');
+        expect(active.querySelector('h3')?.textContent).toBe('Anna Service');
+        expect(active.textContent).toContain('Service, Schänke');
+        expect(active.querySelector('.badge')?.textContent?.trim()).toBe('Aktiv');
+        expect(inactive.querySelector('.badge')?.textContent?.trim()).toBe('Inaktiv');
+        // Inactive people cannot be deactivated a second time.
+        expect(() => button('Deaktivieren', inactive)).toThrow();
+    });
+
+    it('searches with filters and keeps them while paging', async () => {
+        await answerList(page([anna]));
+
+        setValue('.filters input', 'anna');
+        setValue('.filters select', 'SERVICE');
+        root.querySelector<HTMLFormElement>('.filters')!.dispatchEvent(
+            new Event('submit', { cancelable: true }),
+        );
+        await answerList(page([anna], 0, 2), 'name=anna&page=0&role=SERVICE');
+
+        button('Weiter').click();
+        await answerList(page([anna], 1, 2), 'name=anna&page=1&role=SERVICE');
+        expect(root.textContent).toContain('Seite 2 von 2');
+    });
+
+    it('shows the server message when the email already exists', async () => {
+        await answerList(page([]));
+        button('Neue Person').click();
+        fixture.detectChanges();
+
+        setValue('#staff-name', 'Anna');
+        setValue('#staff-email', 'anna@gig.local');
+        setValue('#staff-password', 'secret-pass');
+        root.querySelector<HTMLInputElement>('label.check input')!.click();
+        fixture.detectChanges();
+        button('Person speichern').click();
+
+        http.expectOne({ method: 'POST', url: '/api/staff' }).flush(
+            { detail: 'Diese E-Mail-Adresse wird bereits verwendet.' },
+            { status: 409, statusText: 'Conflict' },
+        );
+        await settle();
+
+        expect(root.querySelector('[role="alert"]')?.textContent).toContain(
+            'Diese E-Mail-Adresse wird bereits verwendet.',
+        );
+        expect(root.querySelector('app-staff-editor')).not.toBeNull();
+    });
+
+    it('deactivates after confirmation and reloads the current page', async () => {
+        await answerList(page([anna]));
+
+        button('Deaktivieren').click();
+        fixture.detectChanges();
+        const dialog = root.querySelector('dialog')!;
+        expect(dialog.hasAttribute('open')).toBe(true);
+
+        button('Deaktivieren', dialog).click();
+        http.expectOne({ method: 'DELETE', url: '/api/staff/staff-1' }).flush(null);
+        await answerList(page([{ ...anna, active: false }]));
+
+        expect(dialog.hasAttribute('open')).toBe(false);
+        expect(root.querySelector('[role="status"]')?.textContent).toContain(
+            '„Anna Service“ wurde deaktiviert.',
+        );
+    });
+
+    it('keeps the dialog open when the last manager would be deactivated', async () => {
+        await answerList(page([{ ...anna, roles: ['MANAGER'] }]));
+
+        button('Deaktivieren').click();
+        fixture.detectChanges();
+        const dialog = root.querySelector('dialog')!;
+        button('Deaktivieren', dialog).click();
+        http.expectOne({ method: 'DELETE', url: '/api/staff/staff-1' }).flush(
+            { detail: 'Es muss mindestens eine aktive Person mit der Rolle Leitung bleiben.' },
+            { status: 409, statusText: 'Conflict' },
+        );
+        await settle();
+
+        expect(dialog.hasAttribute('open')).toBe(true);
+        expect(dialog.textContent).toContain('Rolle Leitung bleiben');
+    });
+});

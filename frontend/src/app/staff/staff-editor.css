@@ -1,0 +1,15 @@
+.check {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: 44px;
+}
+
+.roles {
+    margin: 0.75rem 0;
+    padding: 0.5rem 0.75rem;
+}
+
+.form-actions {
+    margin-top: 0.75rem;
+}

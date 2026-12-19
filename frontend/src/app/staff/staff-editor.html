@@ -1,0 +1,77 @@
+<section class="editor" aria-labelledby="staff-editor-title" [attr.aria-busy]="busy()">
+    <header>
+        <h2 id="staff-editor-title" #heading tabindex="-1">
+            {{ initial() ? 'Person bearbeiten' : 'Person anlegen' }}
+        </h2>
+    </header>
+    @if (serverError()) {
+        <p role="alert" class="error feedback">{{ serverError() }}</p>
+    }
+    <form aria-label="Personaldaten" (submit)="save($event)">
+        <fieldset [disabled]="busy()">
+            <div class="field">
+                <label for="staff-name">Name</label>
+                <input id="staff-name" autocomplete="off" [formField]="staffForm.name" />
+                @if (staffForm.name().touched() && staffForm.name().invalid()) {
+                    <p class="error">Gib einen Namen mit höchstens 120 Zeichen ein.</p>
+                }
+            </div>
+            <div class="field">
+                <label for="staff-email">E-Mail-Adresse</label>
+                <input
+                    id="staff-email"
+                    type="email"
+                    autocomplete="off"
+                    [formField]="staffForm.email"
+                />
+                @if (staffForm.email().touched() && staffForm.email().invalid()) {
+                    <p class="error">Gib eine gültige E-Mail-Adresse ein.</p>
+                }
+            </div>
+            @if (!initial()) {
+                <div class="field">
+                    <label for="staff-password">Startpasswort</label>
+                    <input
+                        id="staff-password"
+                        type="password"
+                        autocomplete="new-password"
+                        aria-describedby="staff-password-hint"
+                        [formField]="staffForm.initialPassword"
+                    />
+                    <p id="staff-password-hint" class="muted hint">Mindestens 8 Zeichen.</p>
+                    @if (
+                        staffForm.initialPassword().touched() &&
+                        staffForm.initialPassword().invalid()
+                    ) {
+                        @if (staffForm.initialPassword().value().length < 8) {
+                            <p class="error">Das Passwort muss mindestens 8 Zeichen lang sein.</p>
+                        } @else {
+                            <p class="error">Das Passwort ist zu lang.</p>
+                        }
+                    }
+                </div>
+            }
+            <fieldset class="roles">
+                <legend>Rollen</legend>
+                @for (role of roles; track role) {
+                    <label class="check">
+                        <input type="checkbox" [formField]="staffForm.roles[role]" />
+                        {{ roleLabels[role] }}
+                    </label>
+                }
+                @if (staffForm.roles().invalid()) {
+                    <p class="error">Wähle mindestens eine Rolle.</p>
+                }
+            </fieldset>
+            <label class="check">
+                <input type="checkbox" [formField]="staffForm.active" /> Konto aktiv
+            </label>
+            <div class="form-actions">
+                <button type="submit" class="primary" [disabled]="staffForm().invalid()">
+                    Person speichern
+                </button>
+                <button type="button" (click)="cancelled.emit()">Schließen</button>
+            </div>
+        </fieldset>
+    </form>
+</section>
