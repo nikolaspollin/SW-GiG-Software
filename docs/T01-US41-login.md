@@ -91,7 +91,7 @@ public class ExampleController {
 }
 ```
 
-Ein lauffähiges Beispiel mit Tests steht in `SecurityIntegrationTests` (`RoleProbeController`).
+Ein lauffähiges Beispiel mit Tests steht in `SecurityIntegrationTests` (`RoleProbeController`). Ein echter Controller mit Regel an der Klasse ist `staff/api/StaffController` (nur Leitung, siehe [F01 / US01](F01-US01-staff.md)).
 
 | Regel | Bedeutung |
 |-------|-----------|
@@ -116,6 +116,15 @@ Ein lauffähiges Beispiel mit Tests steht in `SecurityIntegrationTests` (`RolePr
 `isUserInRole("MANAGER")` im Code (z. B. bei der Umbuchung von Tickets) funktioniert weiterhin. Die angemeldete Person lässt sich über `@AuthenticationPrincipal StaffUserDetails user` oder `request.getUserPrincipal()` lesen.
 
 Im Frontend schützt `roleGuard('MANAGER', ...)` eine Route. Der Interceptor schickt bei `401` zur Login-Seite, außer bei Gast-Anfragen mit Header `Authorization` (ungültiges Tisch-Token ist kein abgelaufener Login). Nicht angemeldete Personen landen auf `/login` und kommen danach zur gewünschten Seite zurück. Ohne passende Rolle erscheint `/no-access`.
+
+## Änderungen an Konten wirken sofort
+
+Spring Security merkt sich Person und Rollen beim Login in der Session. Damit Änderungen nicht erst beim nächsten Login greifen, lädt `security/ActiveStaffFilter` bei jeder Anfrage die angemeldete Person neu aus der Datenbank. Der Filter sitzt in der Kette direkt vor den Rollenprüfungen.
+
+- Konto deaktiviert oder gelöscht → Session wird beendet, Antwort `401`. Das Frontend schickt dann zur Login-Seite.
+- Rollen geändert → die Anfrage läuft schon mit den neuen Rollen (`403` bzw. `200`).
+
+Test-Benutzer aus `@WithManagerSession` oder `.with(user(...))` prüft der Filter nicht, sie gibt es in der Datenbank nicht. Bestehende Tests müssen deshalb nicht angepasst werden.
 
 ## Tests
 
