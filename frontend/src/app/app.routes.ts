@@ -28,6 +28,7 @@ export const routes: Routes = [
     {
         path: 'admin/products',
         title: 'Produkte verwalten | GIG',
+        canActivate: [roleGuard('MANAGER')],
         loadComponent: () => import('./products/product-page').then((m) => m.ProductPage),
     },
     {

@@ -26,7 +26,7 @@ export default defineConfig({
   ],
   webServer: [
     {
-      command: `${process.platform === 'win32' ? 'mvnw.cmd' : './mvnw'} -B -ntp spring-boot:run -Dspring-boot.run.profiles=cart-demo "-Dspring-boot.run.arguments=--server.port=18080 --spring.datasource.url=jdbc:h2:mem:menu-e2e --spring.jpa.hibernate.ddl-auto=create-drop"`,
+      command: `${process.platform === 'win32' ? 'mvnw.cmd' : './mvnw'} -B -ntp spring-boot:run "-Dspring-boot.run.profiles=cart-demo,demo" "-Dspring-boot.run.arguments=--server.port=18080 --spring.datasource.url=jdbc:h2:mem:menu-e2e --spring.jpa.hibernate.ddl-auto=create-drop"`,
       cwd: '../backend',
       url: 'http://127.0.0.1:18080/api/menus',
       timeout: 120_000,

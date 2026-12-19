@@ -40,4 +40,8 @@ test('staff without manager role cannot open management pages', async ({ page })
     await expect(page.getByRole('heading', { name: 'Keine Berechtigung', exact: true })).toBeVisible();
     await expect(page.getByRole('link', { name: 'Kategorien', exact: true })).toHaveCount(0);
     expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+
+    // Typing a management URL directly is blocked as well, not only the hidden navigation link.
+    await page.goto('/admin/products');
+    await expect(page).toHaveURL(/\/no-access$/);
 });
