@@ -3,6 +3,7 @@ package de.oth.swgigbackend.preparation;
 import com.jayway.jsonpath.JsonPath;
 import de.oth.swgigbackend.preparation.application.PreparationStationService;
 import de.oth.swgigbackend.preparation.application.PreparationTicketService;
+import de.oth.swgigbackend.preparation.application.PreparationTicketService.TicketReady;
 import de.oth.swgigbackend.preparation.domain.PreparationItem;
 import de.oth.swgigbackend.preparation.persistence.PreparationStationRepository;
 import de.oth.swgigbackend.preparation.persistence.PreparationTicketRepository;
@@ -15,6 +16,8 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.test.context.event.ApplicationEvents;
+import org.springframework.test.context.event.RecordApplicationEvents;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
@@ -34,6 +37,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+@RecordApplicationEvents
 @SpringBootTest(properties = "spring.datasource.url=jdbc:h2:mem:preparation-tests;DB_CLOSE_DELAY=-1")
 @AutoConfigureMockMvc
 class PreparationStationIntegrationTests {
@@ -259,7 +263,7 @@ class PreparationStationIntegrationTests {
     }
 
     @Test
-    void stationsPrepareIndependentlyAndOnlyServiceCanDeliver() throws Exception {
+    void stationsPrepareIndependentlyAndOnlyServiceCanDeliver(ApplicationEvents events) throws Exception {
         var kitchen = createStation("Küche", "KITCHEN");
         var bar = createStation("Bar", "BAR");
         var category = createCategory();
@@ -288,6 +292,8 @@ class PreparationStationIntegrationTests {
                 .content("{\"reason\":\"Ausverkauft\"}")).andExpect(status().isConflict());
         mvc.perform(changeStatus(path, "BAR", "READY")).andExpect(status().isNoContent());
         mvc.perform(changeStatus(path, "BAR", "READY")).andExpect(status().isNoContent());
+        assertThat(events.stream(TicketReady.class))
+                .containsExactly(new TicketReady(ticket.getId(), ticket.getOrderId(), "5", "Bar"));
         mvc.perform(get(TICKETS + "/ready").param("tableName", "5").with(staff("SERVICE")))
                 .andExpect(jsonPath("$.content.length()").value(1))
                 .andExpect(jsonPath("$.content[0].urgent").value(true))
@@ -295,10 +301,21 @@ class PreparationStationIntegrationTests {
                 .andExpect(jsonPath("$.content[0].items[0].orderItemId").value(drink.orderItemId().toString()));
         mvc.perform(changeStatus(path, "BAR", "DELIVERED")).andExpect(status().isForbidden());
         mvc.perform(changeStatus(path, "SERVICE", "DELIVERED")).andExpect(status().isNoContent());
+        mvc.perform(changeStatus(path, "SERVICE", "DELIVERED")).andExpect(status().isNoContent());
+        var progress = TICKETS + "/orders/" + ticket.getOrderId() + "/status";
+        mvc.perform(get(progress).with(staff("BAR"))).andExpect(status().isForbidden());
+        mvc.perform(get(progress).with(staff("SERVICE"))).andExpect(jsonPath("$.status").value("IN_PROGRESS"));
         mvc.perform(get(TICKETS).param("stationId", bar.toString()).param("status", "DELIVERED").with(staff("BAR")))
                 .andExpect(jsonPath("$.content.length()").value(1));
         mvc.perform(get(TICKETS).param("stationId", kitchen.toString()).with(staff("KITCHEN")))
                 .andExpect(jsonPath("$.content[0].status").value("QUEUED"));
+
+        var food = tickets.findAll().stream().filter(t -> t.getStation().getId().equals(kitchen))
+                .findFirst().orElseThrow();
+        mvc.perform(delete(TICKETS + "/" + food.getId()).with(staff("KITCHEN"))
+                .contentType(MediaType.APPLICATION_JSON).content("{\"reason\":\"Ausverkauft\"}"))
+                .andExpect(status().isNoContent());
+        mvc.perform(get(progress).with(staff("SERVICE"))).andExpect(jsonPath("$.status").value("DELIVERED"));
     }
 
     @Test
@@ -321,6 +338,9 @@ class PreparationStationIntegrationTests {
         var cancel = delete(TICKETS + "/" + id).with(staff("KITCHEN")).contentType(MediaType.APPLICATION_JSON);
         mvc.perform(cancel.content("{\"reason\":\"  \"}")).andExpect(status().isBadRequest());
         mvc.perform(cancel.content("{\"reason\":\" Mehl fehlt \"}")).andExpect(status().isNoContent());
+        String orderId = JsonPath.read(result, "$.content[0].orderId");
+        mvc.perform(get(TICKETS + "/orders/" + orderId + "/status").with(staff("SERVICE")))
+                .andExpect(jsonPath("$.status").value("CANCELLED"));
         mvc.perform(get(TICKETS + "/open").with(staff("KITCHEN")).param("stationId", kitchen.toString()))
                 .andExpect(jsonPath("$.content.length()").value(2))
                 .andExpect(jsonPath("$.content[0].tableName").value("Terrasse 1"));

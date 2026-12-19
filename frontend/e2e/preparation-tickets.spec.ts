@@ -44,3 +44,47 @@ test('a paused kitchen keeps its tickets through a lost connection', async ({ pa
     await expect(start).toBeEnabled();
     await expect(page.getByRole('article')).toHaveCount(1);
 });
+
+test('service delivers the drink before the rest of the order', async ({ page }) => {
+    const tickets = ['Schänke', 'Küche'].map((stationName, index) => ({
+        id: String(index),
+        orderId: 'mixed',
+        tableName: 'Tisch 5',
+        stationName,
+        status: 'READY',
+        submittedAt: '2026-12-13T12:00:00Z',
+        items: [
+            { orderItemId: String(index), productName: index ? 'Pasta' : 'Wasser', quantity: 1 },
+        ],
+    }));
+    await page.route('**/api/preparation-tickets/stations', (route) =>
+        route.fulfill({ json: { stations: [], manager: false, service: true } }),
+    );
+    await page.route('**/api/preparation-tickets/ready?*', (route) =>
+        route.fulfill({
+            json: {
+                content: tickets,
+                page: { number: 0, totalPages: 1, totalElements: tickets.length },
+            },
+        }),
+    );
+    await page.route('**/api/preparation-tickets/*/status', (route) => {
+        expect(route.request().postDataJSON()).toEqual({ status: 'DELIVERED' });
+        expect(route.request().url()).toContain(`/${tickets[0].id}/status`);
+        tickets.shift();
+        return route.fulfill({ status: 204 });
+    });
+    await page.route('**/api/preparation-tickets/orders/mixed/status', (route) =>
+        route.fulfill({ json: { status: tickets.length ? 'IN_PROGRESS' : 'DELIVERED' } }),
+    );
+
+    await page.goto('/preparation-tickets');
+    await expect(page.getByRole('heading', { name: 'Tisch 5', exact: true })).toHaveCount(2);
+    const deliver = page.getByRole('button', { name: 'Auslieferung bestätigen' });
+    await deliver.first().click();
+    await expect(page.getByRole('status')).toContainText('Weitere Positionen sind noch offen');
+    await expect(page.getByRole('article')).toHaveCount(1);
+    await deliver.click();
+    await expect(page.getByRole('status')).toContainText('vollständig ausgeliefert');
+    await expect(page.getByRole('article')).toHaveCount(0);
+});

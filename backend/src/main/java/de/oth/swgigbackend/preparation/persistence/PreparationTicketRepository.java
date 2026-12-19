@@ -34,6 +34,9 @@ public interface PreparationTicketRepository extends JpaRepository<PreparationTi
     @Query("select t from PreparationTicket t where t.id = :id")
     Optional<PreparationTicket> findByIdForUpdate(UUID id);
 
+    @Query("select distinct t.status from PreparationTicket t where t.orderId = :orderId")
+    List<Status> findStatusesByOrderId(UUID orderId);
+
     long countByStationIdAndStatusIn(UUID stationId, Collection<Status> statuses);
 
     @Query("""

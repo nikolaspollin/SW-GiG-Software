@@ -102,7 +102,7 @@
                 @for (ticket of result.content; track ticket.id) {
                     <article class="station-card" [class.urgent]="ticket.urgent">
                         <div class="card-heading">
-                            <h3>Tisch {{ ticket.tableName }}</h3>
+                            <h3>{{ tableLabel(ticket.tableName) }}</h3>
                             <span class="badge" [class.active]="ticket.status === 'READY'">
                                 {{ station() ? statuses[ticket.status] : ticket.stationName }}
                             </span>

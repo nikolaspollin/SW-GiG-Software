@@ -10,6 +10,7 @@ import de.oth.swgigbackend.preparation.domain.TicketReassignment;
 import de.oth.swgigbackend.preparation.persistence.PreparationStationRepository;
 import de.oth.swgigbackend.preparation.persistence.PreparationTicketRepository;
 import de.oth.swgigbackend.preparation.persistence.TicketReassignmentRepository;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
@@ -35,13 +36,16 @@ public class PreparationTicketService {
     private final PreparationStationRepository stations;
     private final PreparationTicketRepository tickets;
     private final TicketReassignmentRepository reassignments;
+    private final ApplicationEventPublisher events;
 
     public PreparationTicketService(PreparationStationService routing, PreparationStationRepository stations,
-                                    PreparationTicketRepository tickets, TicketReassignmentRepository reassignments) {
+                                    PreparationTicketRepository tickets, TicketReassignmentRepository reassignments,
+                                    ApplicationEventPublisher events) {
         this.routing = routing;
         this.stations = stations;
         this.tickets = tickets;
         this.reassignments = reassignments;
+        this.events = events;
     }
 
     /** Saves the tickets inside the checkout transaction and returns the station per order item. */
@@ -98,7 +102,25 @@ public class PreparationTicketService {
 
     @Transactional
     public void changeStatus(UUID id, Set<Type> permittedTypes, Status status) {
-        requireTicket(id, permittedTypes).advanceTo(status);
+        var ticket = requireTicket(id, permittedTypes);
+        if (ticket.advanceTo(status) && status == Status.READY) {
+            events.publishEvent(new TicketReady(id, ticket.getOrderId(), ticket.getTableName(),
+                    ticket.getStation().getName()));
+        }
+    }
+
+    public record TicketReady(UUID ticketId, UUID orderId, String tableName, String stationName) {}
+
+    public enum OrderStatus { IN_PROGRESS, DELIVERED, CANCELLED }
+
+    @Transactional(readOnly = true)
+    public OrderStatus orderStatus(UUID orderId) {
+        var statuses = tickets.findStatusesByOrderId(orderId);
+        if (statuses.isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Die Bestellung wurde nicht gefunden.");
+        }
+        if (statuses.stream().anyMatch(PreparationTicket.OPEN_STATUSES::contains)) return OrderStatus.IN_PROGRESS;
+        return statuses.contains(Status.DELIVERED) ? OrderStatus.DELIVERED : OrderStatus.CANCELLED;
     }
 
     @Transactional
