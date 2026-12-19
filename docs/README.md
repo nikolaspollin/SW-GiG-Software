@@ -13,3 +13,4 @@
 - [Gäste-Feedback (US35)](US35-feedback.md)
 - [Feedback-Suche und Maßnahmen (US36)](US36-feedback-follow-ups.md)
 - [Auswertungen (US33)](US33-reports.md)
+- [Räume und Tische verwalten (F02 / US03)](F02-US03-rooms-tables.md)
