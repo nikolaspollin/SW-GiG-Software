@@ -1,4 +1,3 @@
-import { CurrencyPipe } from '@angular/common';
 import {
     afterNextRender,
     Component,
@@ -11,11 +10,12 @@ import {
 } from '@angular/core';
 import { form, FormField, max, maxLength, min, required, validate } from '@angular/forms/signals';
 import { CartItem, ItemInput, Product } from './cart-api';
+import { GUEST_EDITOR_TEXTS } from './item-editor-texts';
 
 // Without an initial item the editor adds a new item, otherwise it edits the given one.
 @Component({
     selector: 'app-item-editor',
-    imports: [CurrencyPipe, FormField],
+    imports: [FormField],
     templateUrl: './item-editor.html',
     styleUrl: './item-editor.css',
 })
@@ -23,6 +23,8 @@ export class ItemEditor {
     readonly product = input.required<Product>();
     readonly initial = input<CartItem | null>(null);
     readonly busy = input(false);
+    // Guests and service staff use the same editor in different languages.
+    readonly texts = input(GUEST_EDITOR_TEXTS);
     readonly saved = output<ItemInput>();
     readonly cancelled = output<void>();
 

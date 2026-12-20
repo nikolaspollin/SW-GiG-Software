@@ -1,0 +1,145 @@
+<main [attr.aria-busy]="busy()">
+    <a class="back" routerLink="/service/tables">Zurück zu den Tischen</a>
+    <header class="page-header">
+        <div>
+            <p class="eyebrow">Bestellaufnahme</p>
+            <h1 tabindex="-1" #heading>{{ table()?.tableName ?? 'Tisch' }}</h1>
+            <p class="muted">Die Gäste am Tisch sehen denselben Entwurf in ihrem Warenkorb.</p>
+        </div>
+        <button type="button" (click)="reload()" [disabled]="busy() || !!editor()">
+            Aktualisieren
+        </button>
+    </header>
+
+    <p class="status-message" role="status">{{ busy() ? 'Bitte warten …' : message() }}</p>
+    @if (error()) {
+        <p class="error feedback" role="alert">{{ error() }}</p>
+    }
+
+    @if (table(); as current) {
+        @let draft = current.draft;
+        @let locked = busy() || !!editor();
+
+        @if (editor(); as open) {
+            <app-item-editor
+                [product]="open.product"
+                [initial]="open.item"
+                [busy]="busy()"
+                [texts]="editorTexts"
+                (saved)="save($event)"
+                (cancelled)="closeEditor()"
+            />
+        }
+
+        <div class="columns">
+            <section aria-labelledby="draft-title">
+                <h2 id="draft-title">Bestellentwurf</h2>
+                @for (item of draft.items; track item.id) {
+                    <article class="station-card">
+                        <div class="card-heading">
+                            <h3>{{ item.quantity }} × {{ item.name }}</h3>
+                            @if (item.total !== null) {
+                                <strong>{{ formatPrice(item.total) }}</strong>
+                            }
+                        </div>
+                        @for (extra of item.extras; track extra.extraId) {
+                            <p>{{ extra.quantity }} × {{ extra.name }} pro Portion</p>
+                        }
+                        @if (item.note) {
+                            <p>Notiz: {{ item.note }}</p>
+                        }
+                        @if (item.errors.length) {
+                            <p class="error">
+                                So nicht mehr bestellbar. Bitte anpassen oder entfernen.
+                            </p>
+                        }
+                        <div class="actions">
+                            <button
+                                type="button"
+                                (click)="edit(item, $event)"
+                                [disabled]="locked"
+                                [attr.aria-label]="item.name + ' bearbeiten'"
+                            >
+                                Bearbeiten
+                            </button>
+                            <button
+                                type="button"
+                                class="danger"
+                                (click)="remove(item)"
+                                [disabled]="locked"
+                                [attr.aria-label]="item.name + ' entfernen'"
+                            >
+                                Entfernen
+                            </button>
+                        </div>
+                    </article>
+                } @empty {
+                    <p class="empty-state">Noch keine Positionen.</p>
+                }
+                <p class="total">
+                    Summe:
+                    {{
+                        draft.total === null
+                            ? 'Bitte markierte Positionen prüfen'
+                            : formatPrice(draft.total)
+                    }}
+                </p>
+            </section>
+
+            <section aria-labelledby="products-title">
+                <h2 id="products-title">Produkt hinzufügen</h2>
+                <form class="filters" (submit)="searchProducts($event)">
+                    <label
+                        >Produktname <input type="search" [formField]="productForm.name"
+                    /></label>
+                    <button type="submit" [disabled]="locked || productForm().invalid()">
+                        Suchen
+                    </button>
+                </form>
+                @if (products(); as result) {
+                    <ul class="products">
+                        @for (product of result.content; track product.id) {
+                            <li>
+                                <span>{{ product.name }}</span>
+                                <span>{{ formatPrice(product.price) }}</span>
+                                <button
+                                    type="button"
+                                    (click)="add(product, $event)"
+                                    [disabled]="locked"
+                                    [attr.aria-label]="product.name + ' hinzufügen'"
+                                >
+                                    Hinzufügen
+                                </button>
+                            </li>
+                        } @empty {
+                            <li class="muted">Keine bestellbaren Produkte gefunden.</li>
+                        }
+                    </ul>
+                    @if (result.page.totalPages > 1) {
+                        <nav class="actions pagination" aria-label="Seiten der Produktliste">
+                            <button
+                                type="button"
+                                (click)="loadProducts(result.page.number - 1)"
+                                [disabled]="locked || result.page.number === 0"
+                            >
+                                Zurück
+                            </button>
+                            <span>
+                                Seite {{ result.page.number + 1 }} von {{ result.page.totalPages }}
+                            </span>
+                            <button
+                                type="button"
+                                (click)="loadProducts(result.page.number + 1)"
+                                [disabled]="
+                                    locked || result.page.number + 1 >= result.page.totalPages
+                                "
+                            >
+                                Weiter
+                            </button>
+                        </nav>
+                    }
+                }
+            </section>
+        </div>
+    }
+</main>

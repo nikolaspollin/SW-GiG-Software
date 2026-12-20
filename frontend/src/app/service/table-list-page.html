@@ -1,0 +1,87 @@
+<main [attr.aria-busy]="busy()">
+    <header class="page-header">
+        <div>
+            <p class="eyebrow">Service</p>
+            <h1>Bestellaufnahme</h1>
+            <p class="muted">Wähle einen offenen Tisch, um seine Bestellung aufzunehmen.</p>
+        </div>
+        <button type="button" (click)="load(tables()?.page?.number ?? 0)" [disabled]="busy()">
+            Aktualisieren
+        </button>
+    </header>
+
+    <p class="status-message" role="status">{{ busy() ? 'Tische werden geladen …' : '' }}</p>
+    @if (error()) {
+        <p class="error feedback" role="alert">{{ error() }}</p>
+    }
+
+    <form class="filters" (submit)="search($event)">
+        <label>Tisch <input type="search" [formField]="filterForm.tableName" /></label>
+        <label>Entwurf geändert am <input type="date" [formField]="filterForm.date" /></label>
+        <label>
+            Sortierung
+            <select [formField]="filterForm.sort">
+                <option value="tableName,asc">Tisch aufsteigend</option>
+                <option value="tableName,desc">Tisch absteigend</option>
+                <option value="updatedAt,desc">Zuletzt geändert zuerst</option>
+                <option value="updatedAt,asc">Am längsten unverändert zuerst</option>
+            </select>
+        </label>
+        <label class="checkbox">
+            <input type="checkbox" [formField]="filterForm.withDraft" /> Nur mit Entwurf
+        </label>
+        <button type="submit" [disabled]="busy() || filterForm().invalid()">Suchen</button>
+    </form>
+
+    @if (tables(); as result) {
+        <section aria-labelledby="table-list-title">
+            <div class="list-heading">
+                <h2 id="table-list-title">Offene Tische</h2>
+                <span class="count">{{ result.page.totalElements }}</span>
+            </div>
+            <ul class="tables">
+                @for (table of result.content; track table.sessionId) {
+                    <li>
+                        <a class="station-card" [routerLink]="['/service/tables', table.sessionId]">
+                            <strong>{{ table.tableName }}</strong>
+                            @if (table.servings) {
+                                <span>
+                                    {{ table.servings }}
+                                    {{ table.servings === 1 ? 'Portion' : 'Portionen' }} im Entwurf
+                                </span>
+                                @if (table.updatedAt) {
+                                    <span class="muted">
+                                        Geändert {{ table.updatedAt | date: 'dd.MM.yyyy, HH:mm' }}
+                                    </span>
+                                }
+                            } @else {
+                                <span class="muted">Kein Entwurf</span>
+                            }
+                        </a>
+                    </li>
+                } @empty {
+                    <li class="empty-state">Keine passenden Tische gefunden.</li>
+                }
+            </ul>
+            @if (result.page.totalPages > 1) {
+                <nav class="actions pagination" aria-label="Seiten der Tischliste">
+                    <button
+                        type="button"
+                        (click)="load(result.page.number - 1)"
+                        [disabled]="busy() || result.page.number === 0"
+                    >
+                        Zurück
+                    </button>
+                    <span>Seite {{ result.page.number + 1 }} von {{ result.page.totalPages }}</span>
+                    <button
+                        type="button"
+                        (click)="load(result.page.number + 1)"
+                        [disabled]="busy() || result.page.number + 1 >= result.page.totalPages"
+                    >
+                        Weiter
+                    </button>
+                </nav>
+            }
+        </section>
+    }
+</main>

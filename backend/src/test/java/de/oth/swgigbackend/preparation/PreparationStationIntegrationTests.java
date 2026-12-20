@@ -361,7 +361,12 @@ class PreparationStationIntegrationTests {
         String orderId = JsonPath.read(result, "$.content[0].orderId");
         mvc.perform(get(TICKETS + "/orders/" + orderId + "/status").with(staff("SERVICE")))
                 .andExpect(jsonPath("$.status").value("CANCELLED"));
+        mvc.perform(get(TICKETS + "/open").with(staff("BAR")).param("stationId", kitchen.toString()))
+                .andExpect(status().isForbidden());
         mvc.perform(get(TICKETS + "/open").with(staff("KITCHEN")).param("stationId", kitchen.toString()))
+                .andExpect(jsonPath("$.station.capacity").value(1))
+                .andExpect(jsonPath("$.station.openTickets").value(2))
+                .andExpect(jsonPath("$.page.totalElements").value(2))
                 .andExpect(jsonPath("$.content.length()").value(2))
                 .andExpect(jsonPath("$.content[0].tableName").value("Terrasse 1"));
         mvc.perform(get(TICKETS).with(staff("KITCHEN")).param("stationId", kitchen.toString())

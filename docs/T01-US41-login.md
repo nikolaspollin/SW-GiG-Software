@@ -109,6 +109,7 @@ Ein lauffähiges Beispiel mit Tests steht in `SecurityIntegrationTests` (`RolePr
 | `ProductController` | `/products/**` | `GET` angemeldet, Änderungen `MANAGER` |
 | `CartController` | `/order-drafts/**` | `permitAll()` (Gäste, siehe Grundregel) |
 | `OrderController` | `/orders/**` | `permitAll()` (Gäste, nur Bestellungen der eigenen Tischsitzung) |
+| `ServiceDraftController` | `/service/**` | `SERVICE` oder `MANAGER` |
 | `PreparationStationController` | `/preparation-stations/**`, `/station-routing-rules/**` | `GET` angemeldet, Änderungen `MANAGER` |
 | `PreparationTicketController` | `/preparation-tickets/**` | angemeldet (die Rollenprüfungen per `isUserInRole` bleiben im Code) |
 

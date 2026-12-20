@@ -45,6 +45,18 @@ export const routes: Routes = [
             import('./preparation/preparation-tickets-page').then((m) => m.PreparationTicketsPage),
     },
     {
+        path: 'service/tables',
+        title: 'Bestellaufnahme | GIG',
+        canActivate: [roleGuard('SERVICE', 'MANAGER')],
+        loadComponent: () => import('./service/table-list-page').then((m) => m.TableListPage),
+    },
+    {
+        path: 'service/tables/:sessionId',
+        title: 'Bestellentwurf | GIG',
+        canActivate: [roleGuard('SERVICE', 'MANAGER')],
+        loadComponent: () => import('./service/table-draft-page').then((m) => m.TableDraftPage),
+    },
+    {
         path: 'cart',
         title: 'Warenkorb | GIG',
         loadComponent: () => import('./cart/cart-page').then((m) => m.CartPage),

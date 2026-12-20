@@ -6,10 +6,11 @@ import org.springframework.context.annotation.Profile;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.util.List;
 import java.util.UUID;
 
 /**
- * Placeholder until guest login is connected.
+ * Placeholder until guest login and dining sessions (F03) are connected.
  * The cart-demo profile provides sample tables for local testing.
  */
 @Configuration
@@ -37,5 +38,21 @@ class CartDependencies {
             default ->
                     throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid or expired guest access.");
         };
+    }
+
+    @Bean
+    @Profile("!cart-demo")
+    OpenTables openTables() {
+        return () -> {
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
+                    "Dining sessions are not connected yet.");
+        };
+    }
+
+    @Bean
+    @Profile("cart-demo")
+    OpenTables demoOpenTables() {
+        return () -> List.of(new OpenTables.OpenTable(SESSION_ONE, "Tisch 1"),
+                new OpenTables.OpenTable(SESSION_TWO, "Tisch 2"));
     }
 }

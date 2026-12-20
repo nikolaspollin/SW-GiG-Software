@@ -98,6 +98,26 @@
                 <span class="count">{{ result.page.totalElements }}</span>
                 <span class="muted">Älteste zuerst</span>
             </div>
+            @if (workload(); as load) {
+                <dl class="workload" aria-label="Auslastung">
+                    <div>
+                        <dt>Wartend</dt>
+                        <dd>{{ load.waiting }}</dd>
+                    </div>
+                    <div>
+                        <dt>In Arbeit</dt>
+                        <dd>{{ load.preparing }}</dd>
+                    </div>
+                    <div>
+                        <dt>Kapazität</dt>
+                        <dd>{{ load.capacity }}</dd>
+                    </div>
+                    <div>
+                        <dt>Servierbereit</dt>
+                        <dd>{{ load.ready }}</dd>
+                    </div>
+                </dl>
+            }
             <div class="tickets">
                 @for (ticket of result.content; track ticket.id) {
                     <article class="station-card" [class.urgent]="ticket.urgent">
