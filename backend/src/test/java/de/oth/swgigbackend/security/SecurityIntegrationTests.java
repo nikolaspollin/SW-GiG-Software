@@ -23,9 +23,12 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
+import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.cookie;
@@ -125,6 +128,18 @@ class SecurityIntegrationTests {
 
         mvc.perform(get(PROBE).session(session)).andExpect(status().isOk());
         mvc.perform(withCsrf(post(PROBE).session(session), session)).andExpect(status().isForbidden());
+    }
+
+    @Test
+    void serviceCanReadButNotArchiveMenuData() throws Exception {
+        createStaff("service@test.local", true, Role.Name.SERVICE);
+        var session = signIn("service@test.local");
+
+        for (var path : List.of("/categories", "/menus", "/products")) {
+            mvc.perform(get(path).session(session)).andExpect(status().isOk());
+            mvc.perform(withCsrf(delete(path + "/{id}", UUID.randomUUID()).session(session), session))
+                    .andExpect(status().isForbidden());
+        }
     }
 
     @Test
