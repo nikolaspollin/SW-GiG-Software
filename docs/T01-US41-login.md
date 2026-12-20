@@ -70,7 +70,7 @@ Die Regeln sind zweistufig („mehrschichtige Absicherung“ aus der Security-Vo
    | Pfad | Regel |
    |------|-------|
    | `/auth/login`, `/error` | offen |
-   | `/order-drafts/**` (Warenkorb der Gäste) | offen, ohne CSRF-Prüfung. Der Controller prüft selbst das Tisch-Token aus dem Header `Authorization`. Der Browser schickt diesen Header nie von sich aus mit, deshalb ist CSRF hier nicht nötig. |
+   | `/order-drafts/**` und `/orders/**` | Gäste nutzen Warenkorb und Bestellung mit dem Tisch-Token im Header `Authorization`. Der Browser schickt diesen Header nie von sich aus mit, deshalb ist CSRF hier nicht nötig. |
    | alles andere | angemeldet (sonst `401`) |
 
 2. **Regel pro Endpunkt** mit `@PreAuthorize` direkt am eigenen Controller (`@EnableMethodSecurity` ist aktiv). Falsche Rolle → `403`. Die Annotation über der Klasse gilt für alle Methoden. Eine Annotation an einer Methode ersetzt die der Klasse.
@@ -108,6 +108,7 @@ Ein lauffähiges Beispiel mit Tests steht in `SecurityIntegrationTests` (`RolePr
 | `CategoryController` | `/categories/**` | `GET` angemeldet, Änderungen `MANAGER` |
 | `ProductController` | `/products/**` | `GET` angemeldet, Änderungen `MANAGER` |
 | `CartController` | `/order-drafts/**` | `permitAll()` (Gäste, siehe Grundregel) |
+| `OrderController` | `/orders/**` | `permitAll()` (Gäste, nur Bestellungen der eigenen Tischsitzung) |
 | `PreparationStationController` | `/preparation-stations/**`, `/station-routing-rules/**` | `GET` angemeldet, Änderungen `MANAGER` |
 | `PreparationTicketController` | `/preparation-tickets/**` | angemeldet (die Rollenprüfungen per `isUserInRole` bleiben im Code) |
 
