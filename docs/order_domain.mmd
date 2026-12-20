@@ -1,0 +1,63 @@
+---
+title: Order Domain Diagramm
+---
+classDiagram
+
+    note for CustomerOrder "Created once from the table's cart.
+          Names and prices are copied at submission
+          and never change afterwards"
+
+    class CustomerOrder {
+        -UUID id
+        -UUID sessionId
+        %% Constraint: (sessionId, submissionKey) unique
+        -UUID submissionKey
+        %% cart version the guest confirmed
+        -String cartVersion
+        -String tableName
+        -OrderSource source
+        -Instant submittedAt
+        -BigDecimal total
+        -String currency
+    }
+
+    class OrderItem {
+        -UUID id
+        -int lineNumber
+        -UUID productId
+        -String productName
+        -int quantity
+        -String note
+        %% product price plus extras for one serving
+        -BigDecimal unitPrice
+        -BigDecimal total
+        -UUID stationId
+    }
+
+    class OrderedExtra {
+        <<embeddable>>
+        -UUID extraId
+        -String name
+        %% per serving
+        -int quantity
+        -BigDecimal surcharge
+    }
+
+    class OrderSource {
+        <<enumeration>>
+        QR
+        SERVICE
+    }
+
+    note for PreparationTicket "Part of the preparation domain,
+          one per station and order"
+
+    class PreparationTicket {
+        -UUID id
+        -UUID orderId
+    }
+
+    CustomerOrder "1" *-- "1..100" OrderItem
+    OrderItem "1" *-- "0..50" OrderedExtra
+    CustomerOrder --> OrderSource
+    CustomerOrder "1" <.. "1..*" PreparationTicket : orderId

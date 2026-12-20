@@ -75,14 +75,23 @@
                     }}
                 </p>
                 <p class="muted">Prices are checked again against the current menu.</p>
-                <button
-                    type="button"
-                    class="primary"
-                    (click)="check()"
-                    [disabled]="busy() || !current.canSubmit"
-                >
-                    Check cart
-                </button>
+                <div class="actions">
+                    <button
+                        type="button"
+                        class="primary"
+                        (click)="placeOrder()"
+                        [disabled]="busy() || !current.canSubmit"
+                    >
+                        Place order
+                    </button>
+                    <button
+                        type="button"
+                        (click)="check()"
+                        [disabled]="busy() || !current.canSubmit"
+                    >
+                        Check cart
+                    </button>
+                </div>
                 <p class="muted">Checking your cart does not send an order.</p>
             </section>
         }

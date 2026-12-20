@@ -28,6 +28,8 @@ public final class CartDtos {
                            List<ExtraView> extras, BigDecimal unitPrice, BigDecimal total,
                            List<String> errors) {}
 
+    // version changes whenever anything shown in the cart changes, including prices from the menu.
+    // An order is only placed for the version the guest confirmed.
     public record DraftView(UUID id, List<ItemView> items, BigDecimal total, String currency,
-                            boolean canSubmit) {}
+                            boolean canSubmit, String version) {}
 }
