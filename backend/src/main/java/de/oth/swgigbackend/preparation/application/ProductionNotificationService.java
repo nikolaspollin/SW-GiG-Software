@@ -12,6 +12,7 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
+import java.util.concurrent.CompletionException;
 
 @Service
 public class ProductionNotificationService {
@@ -30,8 +31,10 @@ public class ProductionNotificationService {
     public void notifyService(TicketReady ticket) {
         if (url.isBlank()) return;
 
+        var table = ticket.tableName();
+        if (!table.matches("(?i)tisch\\b.*")) table = "Tisch " + table;
         var message = "%s · %s – servierbereit\nBestellung %s".formatted(
-                ticket.tableName(), ticket.stationName(), ticket.orderId());
+                table, ticket.stationName(), ticket.orderId());
         try {
             var request = HttpRequest.newBuilder(URI.create(url))
                     .timeout(Duration.ofSeconds(3))
@@ -42,8 +45,10 @@ public class ProductionNotificationService {
             client.sendAsync(request.build(), HttpResponse.BodyHandlers.discarding())
                     .whenComplete((response, error) -> {
                         if (error != null) {
+                            var cause = error instanceof CompletionException && error.getCause() != null
+                                    ? error.getCause() : error;
                             log.warn("Ready notification failed for ticket {}: {}", ticket.ticketId(),
-                                    error.getClass().getSimpleName());
+                                    cause.getClass().getSimpleName());
                         } else if (response.statusCode() / 100 != 2) {
                             log.warn("Ready notification failed for ticket {}: HTTP {}", ticket.ticketId(),
                                     response.statusCode());
