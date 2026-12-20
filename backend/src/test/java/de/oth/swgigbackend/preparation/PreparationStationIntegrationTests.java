@@ -331,6 +331,7 @@ class PreparationStationIntegrationTests {
                         .param("tableName", "terrasse").param("size", "1").param("status", "QUEUED,IN_PROGRESS"))
                 .andExpect(jsonPath("$.page.totalPages").value(2))
                 .andExpect(jsonPath("$.content[0].tableName").value("Terrasse 2"))
+                .andExpect(jsonPath("$.content[0].openMinutes").value(0))
                 .andExpect(jsonPath("$.content[0].items[0].extras").value("Parmesan"))
                 .andReturn().getResponse().getContentAsString();
         String id = JsonPath.read(result, "$.content[0].id");
@@ -351,7 +352,8 @@ class PreparationStationIntegrationTests {
                 .andExpect(jsonPath("$.content[0].tableName").value("Terrasse 1"));
         mvc.perform(get(TICKETS).with(staff("KITCHEN")).param("stationId", kitchen.toString())
                         .param("status", "CANCELLED").param("from", submitted))
-                .andExpect(jsonPath("$.content[0].cancellationReason").value("Mehl fehlt"));
+                .andExpect(jsonPath("$.content[0].cancellationReason").value("Mehl fehlt"))
+                .andExpect(jsonPath("$.content[0].openMinutes").doesNotExist());
         mvc.perform(get(TICKETS).with(staff("KITCHEN")).param("stationId", kitchen.toString()).param("until", submitted))
                 .andExpect(jsonPath("$.content").isEmpty());
         mvc.perform(get(TICKETS).with(staff("KITCHEN")).param("stationId", kitchen.toString())

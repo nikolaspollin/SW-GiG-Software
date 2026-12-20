@@ -130,6 +130,13 @@
                         <time class="muted" [attr.datetime]="ticket.submittedAt">
                             {{ ticket.submittedAt | date: 'dd.MM.yyyy · HH:mm' }}
                         </time>
+                        @if (user.manager && ticket.openMinutes != null) {
+                            <span>
+                                ·
+                                {{ ticket.openMinutes === 0 ? 'unter 1' : ticket.openMinutes }} Min.
+                                offen
+                            </span>
+                        }
                         @if (ticket.urgent) {
                             <strong class="priority">Eilig</strong>
                         }
