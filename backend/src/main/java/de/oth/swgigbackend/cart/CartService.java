@@ -2,12 +2,17 @@ package de.oth.swgigbackend.cart;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -34,7 +39,7 @@ public class CartService {
     // Reading never creates a cart. Until the first item is added an empty cart is returned.
     @Transactional(readOnly = true)
     public CartDtos.DraftView getCart(String token) {
-        var sessionId = guestSessionAccess.requireOpenSession(token);
+        var sessionId = guestSessionAccess.requireOpenSession(token).id();
         var draft = draftRepository.findBySessionId(sessionId).orElse(null);
 
         return cartView(draft, productsById());
@@ -53,7 +58,7 @@ public class CartService {
     }
 
     public CartDtos.DraftView addItem(String token, CartDtos.ItemInput input) {
-        var sessionId = guestSessionAccess.requireOpenSession(token);
+        var sessionId = guestSessionAccess.requireOpenSession(token).id();
         var products = productsById();
         validate(input, products);
 
@@ -72,7 +77,7 @@ public class CartService {
     }
 
     public CartDtos.DraftView updateItem(String token, UUID itemId, CartDtos.ItemInput input) {
-        var draft = lockDraft(guestSessionAccess.requireOpenSession(token));
+        var draft = lockDraft(guestSessionAccess.requireOpenSession(token).id());
         var item = findItem(draft, itemId);
         if (!item.productId.equals(input.productId())) {
             throw unprocessable("Remove the item and add the new product instead.");
@@ -87,20 +92,51 @@ public class CartService {
     }
 
     public CartDtos.DraftView removeItem(String token, UUID itemId) {
-        var draft = lockDraft(guestSessionAccess.requireOpenSession(token));
+        var draft = lockDraft(guestSessionAccess.requireOpenSession(token).id());
         draft.items.remove(findItem(draft, itemId));
         draftRepository.flush();
 
         return cartView(draft, productsById());
     }
 
-    // Order submission (US19) has to call this inside its own transaction,
-    // so the cart cannot change between the check and the order.
+    // Lets guests check their cart without ordering anything.
+    @Transactional(readOnly = true)
     public CartDtos.DraftView validateForSubmission(String token) {
-        var sessionId = guestSessionAccess.requireOpenSession(token);
-        var draft = draftRepository.lockBySessionId(sessionId).orElse(null);
+        var sessionId = guestSessionAccess.requireOpenSession(token).id();
+        var draft = draftRepository.findBySessionId(sessionId).orElse(null);
 
-        var cart = cartView(draft, productsById());
+        return requireSubmittable(cartView(draft, productsById()));
+    }
+
+    /**
+     * Blocks other changes and submissions for the table's cart until the order transaction ends.
+     * Order submission (US19) calls this first, so two guests cannot order the same items twice.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void lockCart(UUID sessionId) {
+        draftRepository.lockBySessionId(sessionId);
+    }
+
+    /**
+     * Checks the cart against the current menu and empties it for the order.
+     * Only the version the guest confirmed is ordered: if it changed in the meantime,
+     * the guest gets the current cart to check instead.
+     * Runs inside the order transaction, so a failed order keeps the cart unchanged.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public CartDtos.DraftView checkOut(UUID sessionId, String confirmedVersion) {
+        var draft = draftRepository.lockBySessionId(sessionId).orElse(null);
+        var cart = requireSubmittable(cartView(draft, productsById()));
+        if (!cart.version().equals(confirmedVersion)) {
+            throw new CartChangedException(cart);
+        }
+
+        draft.items.clear();
+        draftRepository.flush();
+        return cart;
+    }
+
+    private static CartDtos.DraftView requireSubmittable(CartDtos.DraftView cart) {
         if (!cart.canSubmit()) {
             throw unprocessable("The cart is empty or contains unavailable/invalid items. Review your cart.");
         }
@@ -160,7 +196,8 @@ public class CartService {
     // As long as there are any, the cart has no total and cannot be submitted.
     private static CartDtos.DraftView cartView(OrderDraft draft, Map<UUID, CartCatalog.Product> products) {
         if (draft == null) {
-            return new CartDtos.DraftView(null, List.of(), money(BigDecimal.ZERO), CURRENCY, false);
+            var total = money(BigDecimal.ZERO);
+            return new CartDtos.DraftView(null, List.of(), total, CURRENCY, false, version(List.of(), total));
         }
 
         var items = draft.items.stream()
@@ -171,7 +208,19 @@ public class CartService {
                 ? money(items.stream().map(CartDtos.ItemView::total).reduce(BigDecimal.ZERO, BigDecimal::add))
                 : null;
 
-        return new CartDtos.DraftView(draft.id, items, total, CURRENCY, allValid && !items.isEmpty());
+        return new CartDtos.DraftView(draft.id, items, total, CURRENCY, allValid && !items.isEmpty(),
+                version(items, total));
+    }
+
+    // Records print all their fields, so the hash covers everything the guest sees in the cart.
+    private static String version(List<CartDtos.ItemView> items, BigDecimal total) {
+        try {
+            var hash = MessageDigest.getInstance("SHA-256")
+                    .digest((items + "|" + total).getBytes(StandardCharsets.UTF_8));
+            return HexFormat.of().formatHex(hash, 0, 16);
+        } catch (NoSuchAlgorithmException exception) {
+            throw new IllegalStateException("Every Java runtime supports SHA-256.", exception);
+        }
     }
 
     private static CartDtos.ItemView itemView(DraftItem item, CartCatalog.Product product) {

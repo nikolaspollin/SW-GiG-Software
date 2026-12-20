@@ -44,6 +44,7 @@ public class PreparationTicketController {
                                boolean canPrepare) {}
     public record QueueAccess(List<QueueStation> stations, boolean manager, boolean service) {}
     public record StatusRequest(@NotNull Status status) {}
+    public record OrderProgress(PreparationTicketService.OrderStatus status) {}
     public record PriorityRequest(@NotNull Boolean urgent) {}
     public record CancellationRequest(@NotBlank @Size(max = 500) String reason) {}
     public record ReassignmentRequest(@NotNull UUID stationId) {}
@@ -94,6 +95,12 @@ public class PreparationTicketController {
             @RequestParam(defaultValue = "20") @Min(1) @Max(50) int size, HttpServletRequest user) {
         requireService(user);
         return new PagedModel<>(tickets.ready(tableName, PageRequest.of(page, size)));
+    }
+
+    @GetMapping("/orders/{orderId}/status")
+    public OrderProgress orderStatus(@PathVariable UUID orderId, HttpServletRequest user) {
+        requireService(user);
+        return new OrderProgress(tickets.orderStatus(orderId));
     }
 
     @PutMapping("/{id}/status")

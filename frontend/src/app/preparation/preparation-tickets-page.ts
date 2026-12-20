@@ -3,7 +3,16 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { form, FormField, maxLength } from '@angular/forms/signals';
-import { catchError, EMPTY, exhaustMap, finalize, Observable, Subscription, timer } from 'rxjs';
+import {
+    catchError,
+    EMPTY,
+    exhaustMap,
+    finalize,
+    map,
+    Observable,
+    Subscription,
+    timer,
+} from 'rxjs';
 import { preparationErrorMessage } from './preparation-api';
 import {
     QueueAccess,
@@ -145,13 +154,26 @@ export class PreparationTicketsPage {
             });
     }
 
+    tableLabel(name: string) {
+        return /^tisch\b/i.test(name) ? name : `Tisch ${name}`;
+    }
+
     advance(ticket: Ticket) {
         if (ticket.status === 'QUEUED') {
             this.save(this.api.changeStatus(ticket.id, 'IN_PROGRESS'), 'Auftrag gestartet.');
         } else if (ticket.status === 'IN_PROGRESS') {
             this.save(this.api.changeStatus(ticket.id, 'READY'), 'Auftrag ist servierbereit.');
         } else if (ticket.status === 'READY') {
-            this.save(this.api.changeStatus(ticket.id, 'DELIVERED'), 'Auslieferung bestätigt.');
+            const delivery = this.api.deliver(ticket).pipe(
+                map((order) => {
+                    if (order?.status === 'DELIVERED')
+                        return 'Bestellung vollständig ausgeliefert.';
+                    if (order?.status === 'IN_PROGRESS')
+                        return 'Ausgeliefert. Weitere Positionen sind noch offen.';
+                    return 'Auslieferung bestätigt.';
+                }),
+            );
+            this.save(delivery);
         }
     }
 
@@ -167,7 +189,7 @@ export class PreparationTicketsPage {
         this.save(this.api.reassign(id, stationId), 'Auftrag verschoben.');
     }
 
-    private save(request: Observable<void>, message: string) {
+    private save(request: Observable<void | string>, message = '') {
         if (this.busy() || this.loadError()) return;
         this.polling?.unsubscribe();
         this.busy.set(true);
@@ -182,7 +204,7 @@ export class PreparationTicketsPage {
                 }),
             )
             .subscribe({
-                next: () => this.message.set(message),
+                next: (result) => this.message.set(result || message),
                 error: (error) =>
                     this.error.set(
                         preparationErrorMessage(error, 'Auftrag konnte nicht geändert werden.'),

@@ -1,0 +1,27 @@
+package de.oth.swgigbackend.order;
+
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
+
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.util.List;
+import java.util.UUID;
+
+public final class OrderDtos {
+    private OrderDtos() {
+    }
+
+    // The client creates one key per order attempt and sends it again when retrying.
+    // cartVersion is the version of the cart the guest saw when placing the order.
+    public record SubmitInput(@NotNull UUID submissionKey, @NotBlank @Size(max = 64) String cartVersion) {}
+
+    public record ExtraView(UUID extraId, String name, int quantity, BigDecimal surcharge) {}
+
+    public record ItemView(UUID id, UUID productId, String name, int quantity, String note,
+                           List<ExtraView> extras, BigDecimal unitPrice, BigDecimal total) {}
+
+    public record OrderView(UUID id, String tableName, OrderSource source, Instant submittedAt,
+                            List<ItemView> items, BigDecimal total, String currency) {}
+}

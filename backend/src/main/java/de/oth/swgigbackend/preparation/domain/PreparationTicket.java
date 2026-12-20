@@ -80,13 +80,13 @@ public class PreparationTicket {
         this.items.addAll(items);
     }
 
-    public void advanceTo(Status next) {
-        if (status == next) return;
+    public boolean advanceTo(Status next) {
+        if (status == next) return false;
         if ((status == Status.QUEUED && next == Status.IN_PROGRESS)
                 || (status == Status.IN_PROGRESS && next == Status.READY)
                 || (status == Status.READY && next == Status.DELIVERED)) {
             status = next;
-            return;
+            return true;
         }
         throw new InvalidChange("Dieser Statuswechsel ist nicht möglich.");
     }

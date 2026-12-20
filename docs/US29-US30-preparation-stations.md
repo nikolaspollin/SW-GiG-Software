@@ -63,16 +63,29 @@ classDiagram
 - Die Suche über `GET /api/preparation-tickets?stationId=…&status=QUEUED,IN_PROGRESS&tableName=5&page=0&size=20` zeigt die ältesten Aufträge zuerst. Ohne Status sind alle Zustände enthalten. Der Zeitraum reicht von `from` inklusive bis `until` exklusive (ISO 8601 mit Zeitzone).
 - `PUT /api/preparation-tickets/{id}/priority` mit `{"urgent":true}` und `PUT /api/preparation-tickets/{id}/status` mit `{"status":"IN_PROGRESS"}`. Küche und Schänke wechseln von `QUEUED` über `IN_PROGRESS` zu `READY`. `DELETE /api/preparation-tickets/{id}` mit `{"reason":"Zutat fehlt"}` setzt einen wartenden Auftrag auf `CANCELLED`.
 - `GET /api/preparation-tickets/ready?tableName=5` zeigt dem Service die abholbereiten Aufträge. Nur der Service setzt sie über den Status-Endpunkt auf `DELIVERED`.
+- `GET /api/preparation-tickets/orders/{orderId}/status` liefert dem Service den Gesamtstatus. Solange mindestens ein Auftrag offen ist, bleibt die Bestellung `IN_PROGRESS`. Sind alle übrigen Aufträge ausgeliefert, ist sie `DELIVERED`. Sind alle storniert, ist sie `CANCELLED`.
 - `PUT /api/preparation-tickets/{id}/station` mit `stationId` verschiebt einen offenen Auftrag zu einer aktiven Station derselben Art. Der Server prüft `MANAGER` und protokolliert die angemeldete Person, Zeit und beide Stationen.
+
+## Fertigmeldung und Auslieferung
+
+Bei einer Bestellung mit Wasser und Pasta kann der Service zuerst das Wasser bringen. Nach der Bestätigung zeigt die App an, ob noch etwas offen ist. Der Server ermittelt den Stand aus den Aufträgen derselben Bestellung. Scheitert diese Abfrage, bleibt die Auslieferung bestätigt.
+
+Für zusätzliche Nachrichten kann die Leitung ein geschütztes [ntfy-Thema](https://docs.ntfy.sh/publish/) einrichten. Das Backend liest die vollständige Themen-URL aus `GIG_NTFY_URL` und bei Bedarf ein Zugriffstoken aus `GIG_NTFY_TOKEN`. Ohne URL bleibt der Versand aus. Für den Betrieb einen privaten HTTPS-Endpunkt verwenden.
+
+Beim ersten Wechsel zu `READY` sendet der `ProductionNotificationService` nach dem Commit eine Nachricht mit Tisch, Station und Bestell-ID. Wiederholte Anfragen erzeugen keine weitere Meldung. Bei einem Fehler oder nach drei Sekunden ohne Antwort protokolliert der Server die Auftrags-ID und den Fehler. Die interne Liste funktioniert unabhängig vom Versand.
 
 ## Anschluss an die übrigen Funktionen
 
 - F10 muss vor Abschluss der Bestelltransaktion einmal `PreparationTicketService.createForOrder(orderId, tableName, items)` aufrufen. Jede Position ist ein `PreparationItem(orderItemId, productId, productName, quantity, extras, note)` mit den Daten bei Bestellabgabe. Die Kategorie ergibt sich aus dem Produkt im Katalog. Der Dienst legt pro beteiligter Station einen Auftrag an und gibt die Stations-ID pro Bestellposition zurück. Bei fehlender Zuordnung oder geschlossener Station wird die gesamte Transaktion zurückgerollt.
 - Die Auftrags-API prüft die Rollen `KITCHEN`, `BAR`, `SERVICE` und `MANAGER`. Ohne die Anmeldung aus T01 bleibt die Ansicht gesperrt. T01 muss auch die Verwaltung schützen. Die Zuordnung von Mitarbeitern zu einzelnen Stationen derselben Art steht noch aus.
-- Offen bleiben die externe Fertigmeldung (US26) und der Gesamtstatus der Bestellung (US28). Eine Stornierung betrifft bisher nur den Vorbereitungsauftrag.
+- Eine Stornierung ändert den Vorbereitungsstatus. Die Anpassung der Rechnung gehört zum Bestell- und Abrechnungsablauf.
 
 ## Vorprüfung der Anzeige (US44)
 
-Im lokalen Test mit H2 und zwei geöffneten Stationsansichten gab es pro Tisch fünf Speisen und fünf Getränke, insgesamt 200 offene Positionen an 20 simulierten Tischen. Danach kam pro Tisch eine weitere Bestellung mit je einer Speise und einem Getränk hinzu. Alle 20 Bestellungen erschienen innerhalb von drei Sekunden auf beiden Anzeigen. Die längste gemessene Zeit betrug 2,34 Sekunden.
+Lokaler Test vom 19.12.2026 mit H2 und Chromium. Dafür wurden die Bestellabgabe aus PR #7 (`3788800`) und die Anmeldung aus PR #8 (`adef74c`) zusammen mit US26/28 getestet. Nur im Testaufbau waren `/orders/**` für Gäste freigegeben und die 20 Demo-Tische verfügbar. Die Profile waren `cart-demo,demo-data,demo-accounts`.
 
-Der Test lief mit den Rollen aus dem T01-Entwicklungszweig und rief die Auftragsanlage direkt auf. Für die Abnahme sind die Zeiten ab der tatsächlichen Bestellabgabe über F10 zu prüfen.
+1. Über den Warenkorb für jeden Tisch fünf einzelne Portionen Pasta und fünf Wasser bestellen. Küche und Schänke öffnen und je 100 offene Positionen prüfen.
+2. Nacheinander pro Tisch eine weitere Pasta und ein Wasser mit eindeutiger Notiz bestellen. Vom Start von `POST /api/orders` messen, bis die Notiz auf beiden Anzeigen erscheint.
+3. Eine Bestellung mit demselben Schlüssel wiederholen, beide Seiten neu laden und die Schänke kurz offline schalten. Der Warnhinweis muss nach der Rückkehr verschwinden. Pro Station bleiben 40 Aufträge mit 120 Positionen.
+
+Alle 20 Bestellungen erschienen innerhalb von drei Sekunden. Das 95. Perzentil lag bei 1,994 Sekunden, das Maximum bei 2,007 Sekunden. Nach dem Wiederverbinden gab es keine doppelten Aufträge. Die Abnahme auf dem gemeinsamen Stand steht noch aus.
