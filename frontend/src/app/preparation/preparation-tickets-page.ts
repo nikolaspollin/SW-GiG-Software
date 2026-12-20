@@ -21,6 +21,7 @@ import {
     TicketApi,
     TicketFilters,
     TicketPage,
+    TicketStatus,
 } from './ticket-api';
 
 const EMPTY_FILTERS: TicketFilters = { tableName: '', status: 'OPEN', from: '', until: '' };
@@ -54,6 +55,18 @@ export class PreparationTicketsPage {
         DELIVERED: 'Ausgeliefert',
         CANCELLED: 'Storniert',
     };
+    readonly workload = computed(() => {
+        const result = this.results();
+        if (!result?.station) return null;
+        const count = (status: TicketStatus) =>
+            result.content.filter((ticket) => ticket.status === status).length;
+        return {
+            waiting: count('QUEUED'),
+            preparing: count('IN_PROGRESS'),
+            ready: count('READY'),
+            capacity: result.station.capacity,
+        };
+    });
     readonly destinations = computed(() => {
         const current = this.station();
         const access = this.access();
@@ -146,6 +159,19 @@ export class PreparationTicketsPage {
             )
             .subscribe((result) => {
                 this.loadError.set('');
+                const current = this.station();
+                const fresh = result.station;
+                if (
+                    current &&
+                    fresh &&
+                    (current.active !== fresh.active ||
+                        current.acceptingOrders !== fresh.acceptingOrders ||
+                        current.name !== fresh.name ||
+                        current.type !== fresh.type)
+                ) {
+                    this.refresh();
+                    return;
+                }
                 if (page > 0 && !result.content.length) {
                     this.load(Math.max(0, result.page.totalPages - 1));
                     return;
