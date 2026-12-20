@@ -46,6 +46,7 @@ export interface TicketFilters {
 export interface TicketPage {
     content: Ticket[];
     page: StationPage['page'];
+    station?: Station;
 }
 
 @Service()

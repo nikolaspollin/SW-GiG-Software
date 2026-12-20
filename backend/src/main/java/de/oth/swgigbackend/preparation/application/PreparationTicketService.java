@@ -1,5 +1,6 @@
 package de.oth.swgigbackend.preparation.application;
 
+import de.oth.swgigbackend.preparation.api.PreparationStationResponse;
 import de.oth.swgigbackend.preparation.api.PreparationTicketResponse;
 import de.oth.swgigbackend.preparation.domain.PreparationItem;
 import de.oth.swgigbackend.preparation.domain.PreparationStation;
@@ -14,6 +15,7 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
+import org.springframework.data.web.PagedModel;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
@@ -82,11 +84,18 @@ public class PreparationTicketService {
     }
 
     @Transactional(readOnly = true)
+    public PreparationTicketResponse.OpenQueue open(UUID stationId, Set<Type> permittedTypes) {
+        var station = requireStation(stationId, permittedTypes);
+        var open = tickets.search(stationId, PreparationTicket.OPEN_STATUSES, "", null, null, Pageable.unpaged())
+                .map(PreparationTicketResponse::from);
+        return new PreparationTicketResponse.OpenQueue(PreparationStationResponse.from(station, open.getTotalElements()),
+                open.getContent(), new PagedModel<>(open).getMetadata());
+    }
+
+    @Transactional(readOnly = true)
     public Page<PreparationTicketResponse> search(UUID stationId, Set<Type> permittedTypes, Set<Status> statuses,
                                                    String tableName, Instant from, Instant until, Pageable page) {
-        var station = stations.findById(stationId).orElseThrow(() ->
-                new ResponseStatusException(HttpStatus.NOT_FOUND, "Die Station wurde nicht gefunden."));
-        requireAccess(station, permittedTypes);
+        requireStation(stationId, permittedTypes);
         if (from != null && until != null && !from.isBefore(until)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Bitte den Zeitraum prüfen.");
         }
@@ -153,6 +162,13 @@ public class PreparationTicketService {
         }
         ticket.reassignTo(destination);
         reassignments.save(new TicketReassignment(ticketId, previousStationId, stationId, manager));
+    }
+
+    private PreparationStation requireStation(UUID id, Set<Type> permittedTypes) {
+        var station = stations.findById(id).orElseThrow(() ->
+                new ResponseStatusException(HttpStatus.NOT_FOUND, "Die Station wurde nicht gefunden."));
+        requireAccess(station, permittedTypes);
+        return station;
     }
 
     private PreparationTicket requireTicket(UUID id, Set<Type> permittedTypes) {

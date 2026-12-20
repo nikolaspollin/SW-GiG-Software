@@ -12,7 +12,6 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PagedModel;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
@@ -66,9 +65,8 @@ public class PreparationTicketController {
     }
 
     @GetMapping("/open")
-    public PagedModel<PreparationTicketResponse> open(@RequestParam UUID stationId, HttpServletRequest user) {
-        return new PagedModel<>(tickets.search(stationId, readableTypes(user), PreparationTicket.OPEN_STATUSES,
-                "", null, null, Pageable.unpaged()));
+    public PreparationTicketResponse.OpenQueue open(@RequestParam UUID stationId, HttpServletRequest user) {
+        return tickets.open(stationId, readableTypes(user));
     }
 
     @GetMapping

@@ -6,6 +6,8 @@ Die Leitung wählt Kategorien und Produkte nach Namen aus. Eine Kategorie gilt f
 
 Unter `/preparation-tickets` bearbeiten Küche und Schänke ihre Aufträge getrennt. Sie können einen Auftrag als eilig markieren, starten und fertig melden. Nur wartende Aufträge lassen sich mit einem Grund stornieren. Der Service sieht servierbereite Aufträge beider Bereiche mit Tisch und Abholstation und bestätigt die Auslieferung einzeln. Die Suche zeigt auch ausgelieferte und stornierte Aufträge. Die Liste aktualisiert sich alle zwei Sekunden. Bei einem Verbindungsfehler bleiben die letzten Daten mit einem Hinweis sichtbar und die Aktionen gesperrt.
 
+Die ungefilterte Liste zeigt pro Station, wie viele Aufträge warten, in Arbeit oder servierbereit sind. Ein Auftrag zählt einmal, auch wenn er mehrere Positionen enthält. Die Kapazität gibt an, wie viele Aufträge das Team gleichzeitig bearbeiten kann. Bei einer Suche entfällt die Übersicht, weil die Treffer nur einen Teil der Arbeit zeigen.
+
 ## Geschäftsmodell
 
 ```mermaid
@@ -59,7 +61,7 @@ classDiagram
 - `GET /api/preparation-stations?name=&type=KITCHEN&active=true&page=0&size=20`. Optional filtert `targetId` nach einer zugeordneten Produkt- oder Kategorie-UUID.
 - `POST /api/preparation-stations` und `GET`, `PUT`, `DELETE /api/preparation-stations/{id}`. Die Detailantwort enthält die Zuordnungen. `DELETE` deaktiviert die Station.
 - `POST /api/station-routing-rules` und `PUT`, `DELETE /api/station-routing-rules/{id}`. Die Auswahl nutzt `GET /api/categories` und `GET /api/station-routing-rules/products`.
-- `GET /api/preparation-tickets/stations` liefert die Arbeitsbereiche der angemeldeten Person. Die laufende Anzeige lädt mit `GET /api/preparation-tickets/open?stationId=…` alle offenen Aufträge, damit neue Aufträge auch bei voller erster Seite erscheinen.
+- `GET /api/preparation-tickets/stations` liefert die Arbeitsbereiche der angemeldeten Person. `GET /api/preparation-tickets/open?stationId=…` liefert alle offenen Aufträge in `content`, die Seitenangaben in `page` und die aktuelle Station mit Kapazität und Annahmestatus in `station`.
 - Die Suche über `GET /api/preparation-tickets?stationId=…&status=QUEUED,IN_PROGRESS&tableName=5&page=0&size=20` zeigt die ältesten Aufträge zuerst. Ohne Status sind alle Zustände enthalten. Der Zeitraum reicht von `from` inklusive bis `until` exklusive (ISO 8601 mit Zeitzone).
 - `PUT /api/preparation-tickets/{id}/priority` mit `{"urgent":true}` und `PUT /api/preparation-tickets/{id}/status` mit `{"status":"IN_PROGRESS"}`. Küche und Schänke wechseln von `QUEUED` über `IN_PROGRESS` zu `READY`. `DELETE /api/preparation-tickets/{id}` mit `{"reason":"Zutat fehlt"}` setzt einen wartenden Auftrag auf `CANCELLED`.
 - `GET /api/preparation-tickets/ready?tableName=5` zeigt dem Service die abholbereiten Aufträge. Nur der Service setzt sie über den Status-Endpunkt auf `DELIVERED`.
@@ -76,7 +78,7 @@ Beim ersten Wechsel zu `READY` sendet der `ProductionNotificationService` nach d
 
 ## Anschluss an die übrigen Funktionen
 
-- F10 muss vor Abschluss der Bestelltransaktion einmal `PreparationTicketService.createForOrder(orderId, tableName, items)` aufrufen. Jede Position ist ein `PreparationItem(orderItemId, productId, productName, quantity, extras, note)` mit den Daten bei Bestellabgabe. Die Kategorie ergibt sich aus dem Produkt im Katalog. Der Dienst legt pro beteiligter Station einen Auftrag an und gibt die Stations-ID pro Bestellposition zurück. Bei fehlender Zuordnung oder geschlossener Station wird die gesamte Transaktion zurückgerollt.
+- Der Gäste-Checkout ruft innerhalb der Bestelltransaktion `PreparationTicketService.createForOrder(orderId, tableName, items)` auf. Jede Position ist ein `PreparationItem(orderItemId, productId, productName, quantity, extras, note)` mit den Daten bei Bestellabgabe. Die Kategorie ergibt sich aus dem Produkt im Katalog. Der Dienst legt pro beteiligter Station einen Auftrag an und gibt die Stations-ID pro Bestellposition zurück. Bei fehlender Zuordnung oder geschlossener Station wird die gesamte Transaktion zurückgerollt.
 - Die Auftrags-API prüft die Rollen `KITCHEN`, `BAR`, `SERVICE` und `MANAGER`. Ohne die Anmeldung aus T01 bleibt die Ansicht gesperrt. T01 muss auch die Verwaltung schützen. Die Zuordnung von Mitarbeitern zu einzelnen Stationen derselben Art steht noch aus.
 - Eine Stornierung ändert den Vorbereitungsstatus. Die Anpassung der Rechnung gehört zum Bestell- und Abrechnungsablauf.
 
