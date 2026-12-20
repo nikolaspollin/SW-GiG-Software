@@ -39,7 +39,13 @@ public class CartService {
     // Reading never creates a cart. Until the first item is added an empty cart is returned.
     @Transactional(readOnly = true)
     public CartDtos.DraftView getCart(String token) {
-        var sessionId = guestSessionAccess.requireOpenSession(token).id();
+        return getCart(guestSessionAccess.requireOpenSession(token).id());
+    }
+
+    // The methods with a session ID are for callers that already checked that the session is open:
+    // the guest methods here and service staff (US18). Both work on the same cart with the same rules.
+    @Transactional(readOnly = true)
+    public CartDtos.DraftView getCart(UUID sessionId) {
         var draft = draftRepository.findBySessionId(sessionId).orElse(null);
 
         return cartView(draft, productsById());
@@ -48,7 +54,11 @@ public class CartService {
     @Transactional(readOnly = true)
     public CartCatalog.Product getProduct(String token, UUID productId) {
         guestSessionAccess.requireOpenSession(token);
+        return getProduct(productId);
+    }
 
+    @Transactional(readOnly = true)
+    public CartCatalog.Product getProduct(UUID productId) {
         var product = productsById().get(productId);
         if (product == null || !product.active()) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND,
@@ -58,7 +68,10 @@ public class CartService {
     }
 
     public CartDtos.DraftView addItem(String token, CartDtos.ItemInput input) {
-        var sessionId = guestSessionAccess.requireOpenSession(token).id();
+        return addItem(guestSessionAccess.requireOpenSession(token).id(), input);
+    }
+
+    public CartDtos.DraftView addItem(UUID sessionId, CartDtos.ItemInput input) {
         var products = productsById();
         validate(input, products);
 
@@ -71,13 +84,18 @@ public class CartService {
         var item = new DraftItem(draft, input.productId());
         item.update(input);
         draft.items.add(item);
+        draft.touch();
         draftRepository.saveAndFlush(draft);
 
         return cartView(draft, products);
     }
 
     public CartDtos.DraftView updateItem(String token, UUID itemId, CartDtos.ItemInput input) {
-        var draft = lockDraft(guestSessionAccess.requireOpenSession(token).id());
+        return updateItem(guestSessionAccess.requireOpenSession(token).id(), itemId, input);
+    }
+
+    public CartDtos.DraftView updateItem(UUID sessionId, UUID itemId, CartDtos.ItemInput input) {
+        var draft = lockDraft(sessionId);
         var item = findItem(draft, itemId);
         if (!item.productId.equals(input.productId())) {
             throw unprocessable("Remove the item and add the new product instead.");
@@ -86,14 +104,20 @@ public class CartService {
         var products = productsById();
         validate(input, products);
         item.update(input);
+        draft.touch();
         draftRepository.flush();
 
         return cartView(draft, products);
     }
 
     public CartDtos.DraftView removeItem(String token, UUID itemId) {
-        var draft = lockDraft(guestSessionAccess.requireOpenSession(token).id());
+        return removeItem(guestSessionAccess.requireOpenSession(token).id(), itemId);
+    }
+
+    public CartDtos.DraftView removeItem(UUID sessionId, UUID itemId) {
+        var draft = lockDraft(sessionId);
         draft.items.remove(findItem(draft, itemId));
+        draft.touch();
         draftRepository.flush();
 
         return cartView(draft, productsById());

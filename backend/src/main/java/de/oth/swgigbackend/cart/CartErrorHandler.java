@@ -14,7 +14,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.server.ResponseStatusException;
 
-@RestControllerAdvice(assignableTypes = CartController.class)
+@RestControllerAdvice(assignableTypes = {CartController.class, ServiceDraftController.class})
 class CartErrorHandler {
     @ExceptionHandler(ResponseStatusException.class)
     ResponseEntity<ProblemDetail> handleStatus(ResponseStatusException exception) {
@@ -25,10 +25,10 @@ class CartErrorHandler {
             MethodArgumentTypeMismatchException.class})
     ResponseEntity<ProblemDetail> handleInvalidInput() {
         return problem(HttpStatus.BAD_REQUEST,
-                "Check quantities (1–99), product/extra IDs and note length (max. 500).");
+                "Check quantities (1–99), IDs, times and note length (max. 500).");
     }
 
-    // Two guests at the same table changed the cart at the same time.
+    // Two guests, or a guest and service staff, changed the cart at the same time.
     @ExceptionHandler({DataIntegrityViolationException.class, PessimisticLockingFailureException.class})
     ResponseEntity<ProblemDetail> handleConcurrentChange() {
         return problem(HttpStatus.CONFLICT, "The cart changed concurrently. Reload it before retrying.");
