@@ -1,14 +1,12 @@
 <section aria-labelledby="editor-title">
     <h2 id="editor-title" tabindex="-1" #heading>
-        {{ initial() ? 'Edit' : 'Add' }} {{ product().name }}
+        {{ texts().title(product().name, !!initial()) }}
     </h2>
-    <p>
-        Base price: {{ product().price | currency: 'EUR' }}. Extra quantities apply to each serving.
-    </p>
+    <p>{{ texts().price(product().price) }}</p>
     <form (submit)="submit($event)">
         <fieldset [disabled]="busy()">
-            <legend>Item details</legend>
-            <label for="item-quantity">Servings (1–99)</label>
+            <legend>{{ texts().legend }}</legend>
+            <label for="item-quantity">{{ texts().quantity }}</label>
             <input
                 id="item-quantity"
                 type="number"
@@ -17,8 +15,7 @@
             />
             @for (extra of extras(); track extra.id) {
                 <label [for]="'extra-' + extra.id">
-                    {{ extra.name }} (+{{ extra.surcharge | currency: 'EUR' }} each, max.
-                    {{ extra.maximumQuantity }})
+                    {{ texts().extra(extra) }}
                 </label>
                 <input
                     [id]="'extra-' + extra.id"
@@ -29,18 +26,20 @@
                     (input)="setExtra(extra.id, $event)"
                 />
             }
-            <label for="item-note">Note (optional, up to 500 characters)</label>
+            <label for="item-note">{{ texts().note }}</label>
             <textarea id="item-note" rows="3" [formField]="fields.note"></textarea>
             @if (fields().invalid() || !extrasValid()) {
                 <p class="error" id="item-error">
-                    Enter valid quantities and a note of at most 500 characters.
+                    {{ texts().invalid }}
                 </p>
             } @else {
                 <span id="item-error"></span>
             }
             <div class="actions">
-                <button class="primary" type="submit" [disabled]="!canSave()">Save item</button>
-                <button type="button" (click)="cancelled.emit()">Cancel</button>
+                <button class="primary" type="submit" [disabled]="!canSave()">
+                    {{ texts().save }}
+                </button>
+                <button type="button" (click)="cancelled.emit()">{{ texts().cancel }}</button>
             </div>
         </fieldset>
     </form>

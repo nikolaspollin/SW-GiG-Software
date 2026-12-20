@@ -4,13 +4,15 @@ title: Cart Domain Diagramm
 classDiagram
 
     note for OrderDraft "One cart per dining session, shared by
-          all guests at the table. Prices are not stored,
+          all guests at the table and service staff. Prices are not stored,
           they are calculated from the current menu"
 
     class OrderDraft {
         -UUID id
         %% Constraint: sessionId unique across OrderDrafts
         -UUID sessionId
+        %% last change to the items
+        -Instant updatedAt
     }
 
     class DraftItem {
