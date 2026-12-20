@@ -1,5 +1,6 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { inject, Service } from '@angular/core';
+import { catchError, of, switchMap } from 'rxjs';
 import type { Station, StationPage } from './preparation-api';
 
 export type TicketStatus = 'QUEUED' | 'IN_PROGRESS' | 'READY' | 'DELIVERED' | 'CANCELLED';
@@ -19,6 +20,7 @@ export interface QueueAccess {
 
 export interface Ticket {
     id: string;
+    orderId: string;
     stationName: string;
     tableName: string;
     submittedAt: string;
@@ -76,6 +78,19 @@ export class TicketApi {
 
     changeStatus(id: string, status: TicketStatus) {
         return this.http.put<void>(`${this.root}/${id}/status`, { status });
+    }
+
+    deliver(ticket: Ticket) {
+        const url = `${this.root}/orders/${ticket.orderId}/status`;
+        return this.changeStatus(ticket.id, 'DELIVERED').pipe(
+            switchMap(() =>
+                this.http
+                    .get<{ status: 'IN_PROGRESS' | 'DELIVERED' | 'CANCELLED' }>(url, {
+                        timeout: 3000,
+                    })
+                    .pipe(catchError(() => of(null))),
+            ),
+        );
     }
 
     changePriority(id: string, urgent: boolean) {
