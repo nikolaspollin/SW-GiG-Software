@@ -9,7 +9,9 @@ import de.oth.swgigbackend.preparation.persistence.PreparationStationRepository;
 import de.oth.swgigbackend.preparation.persistence.PreparationTicketRepository;
 import de.oth.swgigbackend.preparation.persistence.RoutingRuleRepository;
 import de.oth.swgigbackend.preparation.persistence.TicketReassignmentRepository;
+import de.oth.swgigbackend.security.StaffUserDetails;
 import de.oth.swgigbackend.security.WithManagerSession;
+import de.oth.swgigbackend.staff.persistence.StaffRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -17,6 +19,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.event.ApplicationEvents;
 import org.springframework.test.context.event.RecordApplicationEvents;
 import org.springframework.test.web.servlet.MockMvc;
@@ -43,6 +46,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @RecordApplicationEvents
 @SpringBootTest(properties = "spring.datasource.url=jdbc:h2:mem:preparation-tests;DB_CLOSE_DELAY=-1")
 @AutoConfigureMockMvc
+@ActiveProfiles("demo-accounts")
 @WithManagerSession
 class PreparationStationIntegrationTests {
     private static final String STATIONS = "/preparation-stations";
@@ -52,6 +56,7 @@ class PreparationStationIntegrationTests {
     @Autowired private MockMvc mvc;
     @Autowired private PreparationStationService service;
     @Autowired private PreparationStationRepository stations;
+    @Autowired private StaffRepository accounts;
     @Autowired private RoutingRuleRepository rules;
     @Autowired private PreparationTicketRepository tickets;
     @Autowired private TicketReassignmentRepository reassignments;
@@ -63,7 +68,7 @@ class PreparationStationIntegrationTests {
         reassignments.deleteAllInBatch();
         tickets.deleteAll();
         rules.deleteAllInBatch();
-        stations.deleteAllInBatch();
+        stations.deleteAll();
     }
 
     @Test
@@ -80,6 +85,44 @@ class PreparationStationIntegrationTests {
 
         mvc.perform(delete(STATIONS + "/" + station).with(staff("KITCHEN"))).andExpect(status().isForbidden());
         mvc.perform(delete(RULES + "/" + rule).with(staff("SERVICE"))).andExpect(status().isForbidden());
+    }
+
+    @Test
+    void onlyAssignedStaffAndManagersCanChangeAvailability() throws Exception {
+        var cook = new StaffUserDetails(accounts.findByEmail("kitchen@gig.local").orElseThrow());
+        var manager = new StaffUserDetails(accounts.findByEmail("manager@gig.local").orElseThrow());
+        var kitchen = createStation("Küche", "KITCHEN");
+        var other = createStation("Außenküche", "KITCHEN");
+        var path = STATIONS + "/" + kitchen;
+        var assignment = """
+                {"name":"Küche","type":"KITCHEN","active":true,"acceptingOrders":true,"capacity":2,"staffIds":%s}
+                """;
+        var assigned = assignment.formatted("[\"" + cook.getId() + "\"]");
+        mvc.perform(get(STATIONS + "/staff").with(user(cook))).andExpect(status().isForbidden());
+        mvc.perform(put(path).with(user(cook)).contentType(MediaType.APPLICATION_JSON).content(assigned))
+                .andExpect(status().isForbidden());
+        mvc.perform(put(path).contentType(MediaType.APPLICATION_JSON).content(assigned)).andExpect(status().isOk());
+        mvc.perform(get(path).with(user(cook))).andExpect(jsonPath("$.staffIds").isEmpty());
+
+        var pause = """
+                {"acceptingOrders":false,"capacity":3}
+                """;
+        var availability = STATIONS + "/{id}/availability";
+        mvc.perform(put(availability, other).with(user(cook)).contentType(MediaType.APPLICATION_JSON).content(pause))
+                .andExpect(status().isForbidden());
+        mvc.perform(put(availability, other).with(user(manager)).contentType(MediaType.APPLICATION_JSON).content(pause))
+                .andExpect(status().isNoContent());
+        mvc.perform(put(availability, kitchen).with(user(cook)).contentType(MediaType.APPLICATION_JSON).content(pause))
+                .andExpect(status().isNoContent());
+        mvc.perform(get(TICKETS + "/open").param("stationId", kitchen.toString()).with(user(cook)))
+                .andExpect(jsonPath("$.canChangeAvailability").value(true))
+                .andExpect(jsonPath("$.station.acceptingOrders").value(false))
+                .andExpect(jsonPath("$.station.capacity").value(3));
+
+        mvc.perform(put(path).contentType(MediaType.APPLICATION_JSON).content(assignment.formatted("[]")))
+                .andExpect(status().isOk());
+        mvc.perform(put(availability, kitchen).with(user(cook)).contentType(MediaType.APPLICATION_JSON).content(pause))
+                .andExpect(status().isForbidden());
     }
 
     @Test

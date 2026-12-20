@@ -4,6 +4,7 @@ import de.oth.swgigbackend.preparation.application.PreparationTicketService;
 import de.oth.swgigbackend.preparation.domain.PreparationStation.Type;
 import de.oth.swgigbackend.preparation.domain.PreparationTicket;
 import de.oth.swgigbackend.preparation.domain.PreparationTicket.Status;
+import de.oth.swgigbackend.security.StaffUserDetails;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
@@ -16,6 +17,7 @@ import org.springframework.data.web.PagedModel;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -67,8 +69,9 @@ public class PreparationTicketController {
     }
 
     @GetMapping("/open")
-    public PreparationTicketResponse.OpenQueue open(@RequestParam UUID stationId, HttpServletRequest user) {
-        return tickets.open(stationId, readableTypes(user));
+    public PreparationTicketResponse.OpenQueue open(@RequestParam UUID stationId, HttpServletRequest user,
+                                                     @AuthenticationPrincipal StaffUserDetails staff) {
+        return tickets.open(stationId, readableTypes(user), staff);
     }
 
     @GetMapping

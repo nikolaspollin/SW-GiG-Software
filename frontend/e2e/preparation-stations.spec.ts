@@ -99,3 +99,37 @@ test('manages a station and its rules against the real API', async ({ page, requ
     await page.getByRole('button', { name: 'Suchen' }).click();
     await expect(card).toBeVisible();
 });
+
+test('kitchen staff can pause only their own station', async ({ page, request }) => {
+    const other = await request.post('/api/preparation-stations', {
+        data: { name: 'Grill', type: 'KITCHEN', active: true, acceptingOrders: true, capacity: 1 },
+    });
+    expect(other.ok()).toBe(true);
+    await page.goto('/admin/preparation-stations');
+    await page.getByRole('button', { name: 'Neue Station' }).click();
+    await page.getByLabel('Name der Station').fill('Pasta');
+    await page.getByLabel('Demo Kitchen').check();
+    await page.getByRole('button', { name: 'Station speichern' }).click();
+    await expect(page.getByRole('status')).toContainText('gespeichert');
+
+    await page.context().clearCookies();
+    await page.context().setExtraHTTPHeaders({});
+    await page.goto('/login?returnUrl=%2Fpreparation-tickets');
+    await page.getByLabel('E-Mail-Adresse').fill('kitchen@gig.local');
+    await page.getByLabel('Passwort').fill('gig-demo');
+    await page.getByRole('button', { name: 'Anmelden' }).click();
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.getByRole('button', { name: 'Pasta', exact: true }).click();
+    const capacity = page.getByRole('spinbutton', { name: 'Kapazität' });
+    await capacity.fill('3');
+    await page.getByLabel('Neue Bestellungen annehmen').uncheck();
+    await page.waitForResponse('**/api/preparation-tickets/open?*');
+    await page.getByRole('button', { name: 'Änderungen speichern' }).click();
+    await expect(page.getByText('Pausiert', { exact: true })).toBeVisible();
+    await expect(page.getByLabel('Auslastung').locator('dd')).toHaveText(['0', '0', '3', '0']);
+    expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+
+    await page.getByRole('button', { name: 'Grill', exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'Grill' })).toBeVisible();
+    await expect(capacity).toHaveCount(0);
+});

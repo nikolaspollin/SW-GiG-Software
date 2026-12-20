@@ -8,10 +8,13 @@ Unter `/preparation-tickets` bearbeiten Küche und Schänke ihre Aufträge getre
 
 Die ungefilterte Liste zeigt pro Station, wie viele Aufträge warten, in Arbeit oder servierbereit sind. Ein Auftrag zählt einmal, auch wenn er mehrere Positionen enthält. Die Kapazität gibt an, wie viele Aufträge das Team gleichzeitig bearbeiten kann. Bei einer Suche entfällt die Übersicht, weil die Treffer nur einen Teil der Arbeit zeigen.
 
+Die Leitung weist einer Station unter „Personal für Pause und Kapazität“ aktive Personen aus Küche bzw. Schänke zu. Eine Person kann mehrere Stationen betreuen. In der ungefilterten Auftragsliste können die zugewiesenen Personen und die Leitung die Kapazität ändern und neue Bestellungen pausieren oder wieder zulassen. Ohne Zuordnung kann das nur die Leitung. Die Bearbeitung bestehender Aufträge richtet sich weiterhin nach der Rolle.
+
 ## Geschäftsmodell
 
 ```mermaid
 classDiagram
+    PreparationStation "0..*" --> "0..*" Staff : staff
     PreparationStation "1" <-- "0..*" RoutingRule : station
     PreparationStation "1" <-- "0..*" PreparationTicket : station
     PreparationTicket "1" *-- "1..*" PreparationItem : items
@@ -60,6 +63,8 @@ classDiagram
 
 - `GET /api/preparation-stations?name=&type=KITCHEN&active=true&page=0&size=20`. Optional filtert `targetId` nach einer zugeordneten Produkt- oder Kategorie-UUID.
 - `POST /api/preparation-stations` und `GET`, `PUT`, `DELETE /api/preparation-stations/{id}`. Die Detailantwort enthält die Zuordnungen. `DELETE` deaktiviert die Station.
+- Nur die Leitung erhält die Personalauswahl über `GET /api/preparation-stations/staff` und die zugeordneten `staffIds` in den Stationsdetails. Beim Speichern ersetzt `staffIds` die Zuordnung. Ein leeres Array entfernt alle Personen. Fehlt das Feld, bleibt die Zuordnung erhalten.
+- `PUT /api/preparation-stations/{id}/availability` mit `{"acceptingOrders":false,"capacity":3}` pausiert die Annahme und setzt die Kapazität auf drei. Die offene Auftragsliste liefert `canChangeAvailability`. Der Server prüft die Berechtigung beim Speichern erneut.
 - `POST /api/station-routing-rules` und `PUT`, `DELETE /api/station-routing-rules/{id}`. Die Auswahl nutzt `GET /api/categories` und `GET /api/station-routing-rules/products`.
 - `GET /api/preparation-tickets/stations` liefert die Arbeitsbereiche der angemeldeten Person. `GET /api/preparation-tickets/open?stationId=…` liefert alle offenen Aufträge in `content`, die Seitenangaben in `page` und die aktuelle Station mit Kapazität und Annahmestatus in `station`.
 - Die Suche über `GET /api/preparation-tickets?stationId=…&status=QUEUED,IN_PROGRESS&tableName=5&page=0&size=20` zeigt die ältesten Aufträge zuerst. Ohne Status sind alle Zustände enthalten. Der Zeitraum reicht von `from` inklusive bis `until` exklusive (ISO 8601 mit Zeitzone).
@@ -79,7 +84,7 @@ Beim ersten Wechsel zu `READY` sendet der `ProductionNotificationService` nach d
 ## Anschluss an die übrigen Funktionen
 
 - Der Gäste-Checkout ruft innerhalb der Bestelltransaktion `PreparationTicketService.createForOrder(orderId, tableName, items)` auf. Jede Position ist ein `PreparationItem(orderItemId, productId, productName, quantity, extras, note)` mit den Daten bei Bestellabgabe. Die Kategorie ergibt sich aus dem Produkt im Katalog. Der Dienst legt pro beteiligter Station einen Auftrag an und gibt die Stations-ID pro Bestellposition zurück. Bei fehlender Zuordnung oder geschlossener Station wird die gesamte Transaktion zurückgerollt.
-- Die Auftrags-API prüft die Rollen `KITCHEN`, `BAR`, `SERVICE` und `MANAGER`. Ohne die Anmeldung aus T01 bleibt die Ansicht gesperrt. T01 muss auch die Verwaltung schützen. Die Zuordnung von Mitarbeitern zu einzelnen Stationen derselben Art steht noch aus.
+- Die Auftrags-API nutzt die Rollen `KITCHEN`, `BAR`, `SERVICE` und `MANAGER` und die angemeldete Person aus [T01](T01-US41-login.md).
 - Eine Stornierung ändert den Vorbereitungsstatus. Die Anpassung der Rechnung gehört zum Bestell- und Abrechnungsablauf.
 
 ## Vorprüfung der Anzeige (US44)

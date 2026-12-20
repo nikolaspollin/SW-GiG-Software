@@ -16,14 +16,21 @@ import de.oth.swgigbackend.preparation.persistence.PreparationTicketRepository;
 import de.oth.swgigbackend.preparation.persistence.PreparationTicketRepository.StationWorkload;
 import de.oth.swgigbackend.preparation.persistence.RoutingRuleRepository;
 import de.oth.swgigbackend.product.persistence.ProductRepository;
+import de.oth.swgigbackend.security.StaffUserDetails;
+import de.oth.swgigbackend.staff.domain.Role;
+import de.oth.swgigbackend.staff.domain.Staff;
+import de.oth.swgigbackend.staff.persistence.StaffRepository;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.util.Arrays;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
@@ -36,15 +43,17 @@ public class PreparationStationService {
     private final CategoryRepository categories;
     private final ProductRepository products;
     private final PreparationTicketRepository tickets;
+    private final StaffRepository staff;
 
     public PreparationStationService(PreparationStationRepository stations, RoutingRuleRepository rules,
                                      CategoryRepository categories, ProductRepository products,
-                                     PreparationTicketRepository tickets) {
+                                     PreparationTicketRepository tickets, StaffRepository staff) {
         this.stations = stations;
         this.rules = rules;
         this.categories = categories;
         this.products = products;
         this.tickets = tickets;
+        this.staff = staff;
     }
 
     public Page<PreparationStationResponse> search(String name, Type type, Boolean active, UUID targetId,
@@ -59,11 +68,22 @@ public class PreparationStationService {
         return page.map(station -> PreparationStationResponse.from(station, workload.getOrDefault(station.getId(), 0L)));
     }
 
-    public PreparationStationResponse.Details getStation(UUID id) {
-        var station = PreparationStationResponse.from(requireStation(id), openTickets(id));
+    public PreparationStationResponse.Details getStation(UUID id, boolean manager) {
+        var station = requireStation(id);
         var routingRules = rules.findAllByStationIdOrderByTargetTypeAscTargetIdAsc(id).stream()
                 .map(RoutingRuleResponse::from).toList();
-        return new PreparationStationResponse.Details(station, routingRules);
+        List<UUID> staffIds = manager ? station.getStaff().stream().map(Staff::getId).toList() : List.of();
+        return new PreparationStationResponse.Details(PreparationStationResponse.from(station, openTickets(id)),
+                routingRules, staffIds);
+    }
+
+    public List<PreparationStationResponse.StaffOption> staffOptions() {
+        return staff.findAll(Sort.by("name")).stream()
+                .flatMap(member -> Arrays.stream(Type.values())
+                        .filter(type -> canWorkAt(member, type))
+                        .map(type -> new PreparationStationResponse.StaffOption(
+                                member.getId(), member.getName(), member.getEmail(), type)))
+                .toList();
     }
 
     public List<RoutingRuleResponse.ProductOption> productOptions() {
@@ -74,6 +94,7 @@ public class PreparationStationService {
     public PreparationStationResponse createStation(PreparationStationRequest request) {
         var station = new PreparationStation(request.name(), request.type(), request.active(),
                 request.acceptingOrders(), request.capacity());
+        assignStaff(station, request.staffIds());
         return PreparationStationResponse.from(stations.save(station), 0);
     }
 
@@ -86,8 +107,45 @@ public class PreparationStationService {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
                     "Bei offenen Aufträgen kann die Stationsart nicht geändert werden.");
         }
+        if (request.type() != station.getType() && request.staffIds() == null && !station.getStaff().isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Bitte wähle das Personal für die neue Stationsart.");
+        }
         station.update(request.name(), request.type(), request.active(), request.acceptingOrders(), request.capacity());
+        assignStaff(station, request.staffIds());
         return PreparationStationResponse.from(station, workload);
+    }
+
+    private void assignStaff(PreparationStation station, Set<UUID> ids) {
+        if (ids == null) return;
+        var members = staff.findAllById(ids);
+        if (members.size() != ids.size() || members.stream().anyMatch(m -> !canWorkAt(m, station.getType()))) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Bitte wähle nur aktive Personen mit passender Rolle.");
+        }
+        station.assignStaff(members);
+    }
+
+    private static boolean canWorkAt(Staff member, Type type) {
+        var requiredRole = Role.Name.valueOf(type.name());
+        return member.isActive() && member.getRoles().stream().anyMatch(role -> role.getName() == requiredRole);
+    }
+
+    boolean canChangeAvailability(PreparationStation station, StaffUserDetails user) {
+        if (!station.isActive() || user == null) return false;
+        if (user.getRoles().contains("MANAGER")) return true;
+        var role = station.getType().name();
+        return user.getRoles().contains(role)
+                && stations.hasAssignedStaff(station.getId(), user.getId(), Role.Name.valueOf(role));
+    }
+
+    @Transactional
+    public void changeAvailability(UUID id, PreparationStationRequest.Availability request, StaffUserDetails user) {
+        var station = requireStationForUpdate(id);
+        if (!canChangeAvailability(station, user)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                    "Du darfst die Annahme und Kapazität dieser Station nicht ändern.");
+        }
+        station.changeAvailability(request.acceptingOrders(), request.capacity());
     }
 
     @Transactional

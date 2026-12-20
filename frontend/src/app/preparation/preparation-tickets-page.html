@@ -118,6 +118,23 @@
                     </div>
                 </dl>
             }
+            @if (result.canChangeAvailability) {
+                <form aria-label="Annahme und Kapazität" (submit)="saveAvailability($event)">
+                    <fieldset class="filters availability" [disabled]="busy() || !!loadError()">
+                        <label>
+                            Kapazität
+                            <input type="number" step="1" [formField]="availabilityForm.capacity" />
+                        </label>
+                        <label class="check">
+                            <input type="checkbox" [formField]="availabilityForm.acceptingOrders" />
+                            Neue Bestellungen annehmen
+                        </label>
+                        <button type="submit" [disabled]="availabilityForm().invalid()">
+                            Änderungen speichern
+                        </button>
+                    </fieldset>
+                </form>
+            }
             <div class="tickets">
                 @for (ticket of result.content; track ticket.id) {
                     <article class="station-card" [class.urgent]="ticket.urgent">
