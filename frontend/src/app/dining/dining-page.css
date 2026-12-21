@@ -1,0 +1,61 @@
+.filters {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+    gap: 0.5rem;
+    margin-bottom: 1rem;
+}
+
+/* Lets the room choice shrink; otherwise a long room name makes the page wider than a phone. */
+.filters label {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    min-width: 0;
+    gap: 0.25rem;
+}
+
+.pagination {
+    align-items: center;
+}
+
+dd {
+    overflow-wrap: anywhere;
+}
+
+/* Same look as the other management pages; the shared stylesheet only names their own cards. */
+.dining-card {
+    padding: 1.25rem;
+    border: 1px solid #c2ccc4;
+    border-radius: 0.6rem;
+    background: white;
+    margin-bottom: 1rem;
+}
+
+.dining-card.archived {
+    background: #f0f2ed;
+}
+
+.qr-code {
+    display: grid;
+    justify-items: start;
+    gap: 0.5rem;
+    margin: 0.75rem 0;
+}
+
+.qr-code img {
+    width: 12rem;
+    height: 12rem;
+    border: 1px solid #c2ccc4;
+}
+
+@media (max-width: 56rem) {
+    .with-editor app-session-editor {
+        grid-row: 1;
+    }
+}
+
+@media (max-width: 30rem) {
+    .dining-card {
+        padding: 1rem;
+    }
+}

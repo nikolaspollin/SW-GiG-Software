@@ -1,0 +1,234 @@
+<main>
+    <header class="page-header">
+        <div><h1>Tischsitzungen</h1></div>
+        <div class="actions">
+            <button type="button" (click)="refresh()" [disabled]="busy()">Aktualisieren</button>
+            <button
+                #openButton
+                type="button"
+                class="primary"
+                (click)="openSession($event)"
+                [disabled]="busy() || tables().length === 0"
+            >
+                Gäste platzieren
+            </button>
+        </div>
+    </header>
+
+    <p role="status" class="status-message">{{ busy() ? 'Bitte warten …' : message() }}</p>
+    @if (error() && !editor()) {
+        <p role="alert" class="error feedback">{{ error() }}</p>
+    }
+    @if (refreshError()) {
+        <p role="alert" class="error feedback">{{ refreshError() }}</p>
+    }
+
+    <div class="workspace" [class.with-editor]="!!editor()">
+        <section aria-labelledby="session-list-title" [attr.aria-busy]="busy()">
+            <div class="list-heading">
+                <h2 id="session-list-title">Sitzungen</h2>
+                @if (sessions(); as result) {
+                    <span
+                        class="count"
+                        [attr.aria-label]="'Gefundene Sitzungen: ' + result.page.totalElements"
+                    >
+                        {{ result.page.totalElements }}
+                    </span>
+                }
+            </div>
+            <form class="filters" (submit)="search($event)">
+                <label>
+                    Raum
+                    <select id="session-filter-room" [formField]="filterForm.roomId">
+                        <option value="">Alle Räume</option>
+                        @for (room of rooms(); track room.id) {
+                            <option [value]="room.id">{{ room.name }}</option>
+                        }
+                    </select>
+                </label>
+                <label>
+                    Status
+                    <select id="session-filter-status" [formField]="filterForm.status">
+                        <option value="">Alle</option>
+                        <option value="OPEN">Offen</option>
+                        <option value="CLOSED">Geschlossen</option>
+                        <option value="CANCELLED">Storniert</option>
+                    </select>
+                </label>
+                <label>
+                    Geöffnet am
+                    <input id="session-filter-date" type="date" [formField]="filterForm.date" />
+                </label>
+                <button type="submit" [disabled]="busy()">Suchen</button>
+            </form>
+
+            @if (sessions(); as result) {
+                @for (session of result.content; track session.id) {
+                    <article class="dining-card" [class.archived]="session.status !== 'OPEN'">
+                        <div class="card-heading">
+                            <h3>{{ session.tableLabel }} · {{ session.roomName }}</h3>
+                            <span
+                                class="badge"
+                                [class.active]="session.status === 'OPEN'"
+                                [class.archived]="session.status !== 'OPEN'"
+                            >
+                                {{ statusLabels[session.status] }}
+                            </span>
+                        </div>
+                        <dl>
+                            <dt>Gäste</dt>
+                            <dd>
+                                {{ session.guestCount }} von {{ session.tableCapacity }} Plätzen
+                            </dd>
+                            <dt>Geöffnet</dt>
+                            <dd>
+                                <time [attr.datetime]="session.openedAt">
+                                    {{ session.openedAt | date: 'dd.MM.yyyy · HH:mm' }}
+                                </time>
+                            </dd>
+                            @if (session.endedAt) {
+                                <dt>Beendet</dt>
+                                <dd>
+                                    <time [attr.datetime]="session.endedAt">
+                                        {{ session.endedAt | date: 'dd.MM.yyyy · HH:mm' }}
+                                    </time>
+                                </dd>
+                            }
+                        </dl>
+                        @if (session.status === 'OPEN' && shownQr()?.sessionId === session.id) {
+                            <div class="qr-code" [id]="'qr-' + session.id">
+                                @if (shownQr()?.token; as token) {
+                                    <img
+                                        [src]="qrImageUrl(token)"
+                                        width="320"
+                                        height="320"
+                                        [alt]="
+                                            'QR-Code für ' +
+                                            session.tableLabel +
+                                            ' in ' +
+                                            session.roomName
+                                        "
+                                    />
+                                    <a [href]="token.link">Link für Gäste</a>
+                                } @else {
+                                    <p role="alert" class="error">{{ qrError() }}</p>
+                                }
+                                <p class="muted">Ein neuer Code ersetzt den bisherigen sofort.</p>
+                                <button
+                                    type="button"
+                                    (click)="renewQr(session)"
+                                    [disabled]="busy()"
+                                    [attr.aria-label]="'Neuer QR-Code für ' + session.tableLabel"
+                                >
+                                    Neuer QR-Code
+                                </button>
+                            </div>
+                        }
+                        @if (session.status === 'OPEN') {
+                            <div class="actions">
+                                <button
+                                    type="button"
+                                    (click)="toggleQr(session)"
+                                    [disabled]="busy()"
+                                    [attr.aria-expanded]="shownQr()?.sessionId === session.id"
+                                    [attr.aria-controls]="
+                                        shownQr()?.sessionId === session.id
+                                            ? 'qr-' + session.id
+                                            : null
+                                    "
+                                    [attr.aria-label]="
+                                        (shownQr()?.sessionId === session.id
+                                            ? 'QR-Code ausblenden: '
+                                            : 'QR-Code anzeigen: ') + session.tableLabel
+                                    "
+                                >
+                                    {{
+                                        shownQr()?.sessionId === session.id
+                                            ? 'QR-Code ausblenden'
+                                            : 'QR-Code anzeigen'
+                                    }}
+                                </button>
+                                <button
+                                    type="button"
+                                    (click)="editSession(session, $event)"
+                                    [disabled]="busy()"
+                                    [attr.aria-label]="'Gäste ändern: ' + session.tableLabel"
+                                >
+                                    Gäste ändern
+                                </button>
+                                <button
+                                    type="button"
+                                    (click)="requestEnd({ session, status: 'CLOSED' })"
+                                    [disabled]="busy()"
+                                    [attr.aria-label]="
+                                        'Sitzung an ' + session.tableLabel + ' schließen'
+                                    "
+                                >
+                                    Schließen
+                                </button>
+                                <button
+                                    type="button"
+                                    class="danger"
+                                    (click)="requestEnd({ session, status: 'CANCELLED' })"
+                                    [disabled]="busy()"
+                                    [attr.aria-label]="
+                                        'Sitzung an ' + session.tableLabel + ' stornieren'
+                                    "
+                                >
+                                    Stornieren
+                                </button>
+                            </div>
+                        }
+                    </article>
+                } @empty {
+                    <div class="empty-state"><p class="muted">Keine Sitzungen gefunden.</p></div>
+                }
+                @if (result.page.totalPages > 1) {
+                    <nav class="actions pagination" aria-label="Seiten der Sitzungsliste">
+                        <button
+                            type="button"
+                            (click)="loadSessions(result.page.number - 1)"
+                            [disabled]="busy() || result.page.number === 0"
+                        >
+                            Zurück
+                        </button>
+                        <span
+                            >Seite {{ result.page.number + 1 }} von
+                            {{ result.page.totalPages }}</span
+                        >
+                        <button
+                            type="button"
+                            (click)="loadSessions(result.page.number + 1)"
+                            [disabled]="busy() || result.page.number + 1 >= result.page.totalPages"
+                        >
+                            Weiter
+                        </button>
+                    </nav>
+                }
+            }
+        </section>
+
+        @if (editor(); as current) {
+            <app-session-editor
+                [initial]="current.session"
+                [tables]="tables()"
+                [busy]="busy()"
+                [serverError]="error()"
+                (saved)="save($event)"
+                (cancelled)="closeEditor()"
+            />
+        }
+    </div>
+
+    <app-delete-dialog
+        [open]="!!pendingEnd()"
+        [title]="endTitle()"
+        [description]="endDescription()"
+        [confirmLabel]="endLabel()"
+        busyLabel="Bitte warten …"
+        [busy]="busy()"
+        [error]="endError()"
+        (confirmed)="confirmEnd()"
+        (cancelled)="cancelEnd()"
+    />
+</main>
