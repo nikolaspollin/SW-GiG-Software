@@ -15,6 +15,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
+import java.util.List;
 import java.util.UUID;
 
 @RestController
@@ -46,6 +47,13 @@ public class OrderController {
         var location = ServletUriComponentsBuilder.fromCurrentRequest()
                 .path("/{id}").buildAndExpand(order.id()).toUri();
         return ResponseEntity.created(location).body(order);
+    }
+
+    // All orders of the guest's table, including those taken by service staff.
+    @GetMapping
+    public List<OrderDtos.OrderView> getOrders(
+            @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
+        return orderService.getOrders(GuestSessionAccess.bearerToken(authorization));
     }
 
     @GetMapping("/{orderId}")

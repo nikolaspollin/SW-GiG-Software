@@ -43,6 +43,24 @@ classDiagram
         -BigDecimal surcharge
     }
 
+    note for OrderReceipt "Only if the guest asked for an email.
+          A failed email never changes the order"
+
+    class OrderReceipt {
+        -UUID orderId
+        -String email
+        -Status status
+        -String failure
+        -Instant updatedAt
+    }
+
+    class Status {
+        <<enumeration>>
+        PENDING
+        SENT
+        FAILED
+    }
+
     class OrderSource {
         <<enumeration>>
         QR
@@ -60,4 +78,6 @@ classDiagram
     CustomerOrder "1" *-- "1..100" OrderItem
     OrderItem "1" *-- "0..50" OrderedExtra
     CustomerOrder --> OrderSource
+    CustomerOrder "1" <.. "0..1" OrderReceipt : orderId
+    OrderReceipt --> Status
     CustomerOrder "1" <.. "1..*" PreparationTicket : orderId

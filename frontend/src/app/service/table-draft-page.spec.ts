@@ -4,9 +4,12 @@ import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 import { Product } from '../cart/cart-api';
 import { TableDraft } from './service-draft-api';
+import { ServiceOrder } from './service-order-api';
 import { TableDraftPage } from './table-draft-page';
 
 const DRAFT_URL = '/api/service/tables/s1/draft';
+const ORDERS_URL = '/api/service/tables/s1/orders';
+const EMAIL = 'guest@example.com';
 
 const pasta: Product = {
     id: 'pasta',
@@ -47,6 +50,19 @@ const pastaDraft: TableDraft = {
     },
 };
 
+const placedOrder: ServiceOrder = {
+    order: {
+        id: 'order-1',
+        tableName: 'Tisch 1',
+        source: 'SERVICE',
+        submittedAt: '2026-12-21T18:30:00Z',
+        items: [{ ...pastaDraft.draft.items[0], extras: [], unitPrice: 12.5, total: 25 }],
+        total: 25,
+        currency: 'EUR',
+    },
+    receipt: null,
+};
+
 describe('TableDraftPage', () => {
     let http: HttpTestingController;
 
@@ -75,6 +91,8 @@ describe('TableDraftPage', () => {
             content: [pasta],
             page: { number: 0, size: 10, totalElements: 1, totalPages: 1 },
         });
+        fixture.detectChanges();
+        http.expectOne(ORDERS_URL).flush([]);
         fixture.detectChanges();
         const element = fixture.nativeElement as HTMLElement;
         const click = (label: string) => {
@@ -154,5 +172,87 @@ describe('TableDraftPage', () => {
 
         expect(element.textContent).toContain('So nicht mehr bestellbar');
         expect(element.querySelector('.total')?.textContent).toContain('Positionen prüfen');
+        expect(submitButton(element).disabled).toBe(true);
+    });
+
+    const submitButton = (element: HTMLElement) =>
+        element.querySelector<HTMLButtonElement>('app-submit-order button')!;
+
+    it('needs an address for a confirmation and submits the shown draft', () => {
+        const { fixture, element } = open(pastaDraft);
+        element.querySelector<HTMLInputElement>('app-submit-order [type=checkbox]')!.click();
+        fixture.detectChanges();
+        expect(submitButton(element).disabled).toBe(true);
+
+        const email = element.querySelector<HTMLInputElement>('[type=email]')!;
+        for (const [value, disabled] of [
+            ['guest', true],
+            [EMAIL, false],
+        ] as const) {
+            email.value = value;
+            email.dispatchEvent(new Event('input'));
+            fixture.detectChanges();
+            expect(submitButton(element).disabled).toBe(disabled);
+        }
+        submitButton(element).click();
+
+        const submit = http.expectOne(ORDERS_URL);
+        expect(submit.request.method).toBe('POST');
+        expect(submit.request.body).toEqual({
+            submissionKey: expect.any(String),
+            cartVersion: 'v1',
+            receiptEmail: EMAIL,
+        });
+        submit.flush({ ...placedOrder, receipt: { email: EMAIL, status: 'PENDING' } });
+        // Guests already added something new. The address must not be kept for that order.
+        http.expectOne(DRAFT_URL).flush(pastaDraft);
+        fixture.detectChanges();
+        http.expectOne(ORDERS_URL).flush([
+            { ...placedOrder, receipt: { email: EMAIL, status: 'FAILED' } },
+        ]);
+        fixture.detectChanges();
+
+        expect(element.querySelector('[role=status]')?.textContent).toContain(EMAIL);
+        expect(element.querySelector('[type=email]')).toBeNull();
+        const orders = element.querySelector('app-table-orders')!;
+        expect(orders.textContent).toContain('2 × Pasta');
+        expect(orders.textContent).toContain('konnte nicht gesendet werden');
+    });
+
+    it('retries a lost submission with the same key', () => {
+        const { page } = open(pastaDraft);
+        page.submitOrder(null);
+        const lost = http.expectOne(ORDERS_URL);
+        lost.error(new ProgressEvent('error'));
+        expect(page.error()).toContain('nicht erreichbar');
+
+        page.submitOrder(null);
+        const retry = http.expectOne(ORDERS_URL);
+        expect(retry.request.body).toEqual(lost.request.body);
+        retry.flush(placedOrder);
+        // A placed order stays a success even if the new draft cannot be loaded.
+        http.expectOne(DRAFT_URL).flush({}, { status: 503, statusText: 'Unavailable' });
+        expect(page.error()).toBe('');
+        expect(page.message()).toContain('Bestellung abgeschickt');
+    });
+
+    it('shows a draft that changed in the meantime and uses a new key for it', () => {
+        const { page } = open(pastaDraft);
+        page.submitOrder(null);
+        const first = http.expectOne(ORDERS_URL);
+        const changed = { ...pastaDraft.draft, version: 'v2', total: 50 };
+        first.flush({ cart: changed }, { status: 409, statusText: 'Conflict' });
+        expect(page.table()?.draft).toEqual(changed);
+        expect(page.error()).toContain('inzwischen geändert');
+
+        page.submitOrder(null);
+        const second = http.expectOne(ORDERS_URL);
+        expect(second.request.body.cartVersion).toBe('v2');
+        expect(second.request.body.submissionKey).not.toBe(first.request.body.submissionKey);
+        second.flush(
+            { unavailableItems: ['Pasta'] },
+            { status: 422, statusText: 'Unprocessable Entity' },
+        );
+        expect(page.error()).toContain('Zurzeit nicht möglich: Pasta');
     });
 });

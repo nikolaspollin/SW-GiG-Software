@@ -10,6 +10,7 @@
         <p>Scan the QR code at your table to open your cart.</p>
     } @else {
         <button type="button" (click)="reload()" [disabled]="busy()">Refresh cart</button>
+        <p><a routerLink="/orders">Orders of your table</a></p>
 
         @if (editor(); as open) {
             <app-item-editor

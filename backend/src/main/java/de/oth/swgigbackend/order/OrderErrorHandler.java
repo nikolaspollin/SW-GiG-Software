@@ -15,18 +15,21 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.server.ResponseStatusException;
 
-@RestControllerAdvice(assignableTypes = OrderController.class)
+@RestControllerAdvice(assignableTypes = {OrderController.class, ServiceOrderController.class})
 class OrderErrorHandler {
     @ExceptionHandler(ResponseStatusException.class)
     ResponseEntity<ProblemDetail> handleStatus(ResponseStatusException exception) {
-        return problem(exception.getStatusCode(), exception.getReason());
+        return ResponseEntity.status(exception.getStatusCode())
+                .cacheControl(CacheControl.noStore())
+                .body(exception.getBody());
     }
 
     @ExceptionHandler({MethodArgumentNotValidException.class, HttpMessageNotReadableException.class,
             MethodArgumentTypeMismatchException.class})
     ResponseEntity<ProblemDetail> handleInvalidInput() {
         return problem(HttpStatus.BAD_REQUEST,
-                "Send the order with a submission key (UUID) and the cart version you confirmed.");
+                "Send the order with a submission key (UUID) and the cart version you confirmed. "
+                        + "A receipt needs a valid email address.");
     }
 
     // Nothing is ordered. The guest checks the current cart and confirms it again.

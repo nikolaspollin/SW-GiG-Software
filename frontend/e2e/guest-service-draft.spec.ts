@@ -88,3 +88,53 @@ test('service searches drafts by table and date on a phone', async ({ page, requ
     await expectNoAccessibilityViolations(page);
     await expectToFitScreen(page);
 });
+
+test('service orders for a table, a failed confirmation keeps the order and guests see it', async ({
+    page,
+    browser,
+    baseURL,
+    request,
+}) => {
+    await addItem(request, 'demo-table-1', { productId: menu!.pasta, quantity: 2 });
+    await addItem(request, 'demo-table-1', { productId: menu!.water, quantity: 1 });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/service/tables');
+    await page.getByRole('link', { name: /Tisch 1/ }).click();
+
+    const submit = page.getByRole('button', { name: 'Bestellung abschicken' });
+    await page.getByLabel('Bestätigung per E-Mail senden').check();
+    await expect(submit).toBeDisabled();
+    await page.getByLabel('E-Mail-Adresse des Gastes').fill('guest@example.com');
+    await expectNoAccessibilityViolations(page);
+    await expectToFitScreen(page);
+    await submit.click();
+
+    await expect(page.getByRole('status')).toContainText('Bestellung abgeschickt');
+    await expect(page.getByRole('heading', { name: 'Tisch 1' })).toBeFocused();
+    await expect(page.getByText('Noch keine Positionen.')).toBeVisible();
+    // The test backend has no email service configured.
+    const newest = page.locator('app-table-orders article').first();
+    await expect(newest).toContainText('2 × Pasta');
+    await expect(newest).toContainText('konnte nicht gesendet werden');
+    await expectNoAccessibilityViolations(page);
+    await expectToFitScreen(page);
+
+    const guestContext = await browser.newContext({ baseURL });
+    try {
+        const guest = await guestContext.newPage();
+        await guest.goto('/cart#access=demo-table-1');
+        await guest.getByRole('link', { name: 'Orders of your table' }).click();
+        const order = guest.getByRole('article').first();
+        await expect(order).toContainText('Taken by our staff');
+        await expect(order).toContainText('2 × Pasta');
+        await expect(order).toContainText('1 × Mineralwasser');
+        await expect(guest.getByText('guest@example.com')).toHaveCount(0);
+        await expectNoAccessibilityViolations(guest);
+        await order.getByRole('link').click();
+        await expect(guest.getByRole('heading', { name: 'Your order', level: 1 })).toBeVisible();
+        await expect(guest.getByRole('heading', { name: 'Orders of your table' })).toHaveCount(0);
+        await expect(guest.getByText('Total: €28.20')).toBeVisible();
+    } finally {
+        await guestContext.close();
+    }
+});

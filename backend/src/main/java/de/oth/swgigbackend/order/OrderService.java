@@ -2,6 +2,7 @@ package de.oth.swgigbackend.order;
 
 import de.oth.swgigbackend.cart.CartService;
 import de.oth.swgigbackend.cart.GuestSessionAccess;
+import de.oth.swgigbackend.cart.GuestSessionAccess.GuestSession;
 import de.oth.swgigbackend.preparation.application.PreparationStationService;
 import de.oth.swgigbackend.preparation.application.PreparationTicketService;
 import de.oth.swgigbackend.preparation.domain.PreparationItem;
@@ -12,6 +13,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -40,14 +42,18 @@ public class OrderService {
 
     public record Submission(OrderDtos.OrderView order, boolean created) {}
 
+    @Transactional
+    public Submission submit(String token, UUID submissionKey, String cartVersion) {
+        return submit(guestSessionAccess.requireOpenSession(token), OrderSource.QR, submissionKey, cartVersion);
+    }
+
     /**
      * Turns the table's cart into an order and hands it to the kitchen and bar in one transaction.
      * Either the order, its tickets and the emptied cart are all saved, or nothing changes.
+     * For callers that already checked that the session is open: the guest method above and service staff (US20).
      */
     @Transactional
-    public Submission submit(String token, UUID submissionKey, String cartVersion) {
-        var session = guestSessionAccess.requireOpenSession(token);
-
+    public Submission submit(GuestSession session, OrderSource source, UUID submissionKey, String cartVersion) {
         // Submissions of one table wait for each other here. A retry that waited
         // therefore finds the order its first attempt created and returns it.
         cartService.lockCart(session.id());
@@ -63,7 +69,7 @@ public class OrderService {
         }
 
         var cart = cartService.checkOut(session.id(), cartVersion);
-        var order = new CustomerOrder(session, submissionKey, OrderSource.QR, Instant.now(), cart);
+        var order = new CustomerOrder(session, submissionKey, source, Instant.now(), cart);
         sendToStations(order);
         // persist, not save: the order has its own ID, so save would try to merge it
         entityManager.persist(order);
@@ -80,30 +86,45 @@ public class OrderService {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Order not found."));
     }
 
+    // Newest first, no matter whether a guest or service staff placed the order.
+    @Transactional(readOnly = true)
+    public List<OrderDtos.OrderView> getOrders(String token) {
+        return getOrders(guestSessionAccess.requireOpenSession(token).id());
+    }
+
+    @Transactional(readOnly = true)
+    public List<OrderDtos.OrderView> getOrders(UUID sessionId) {
+        return orders.findBySessionIdOrderBySubmittedAtDesc(sessionId).stream()
+                .map(OrderService::view)
+                .toList();
+    }
+
     private void sendToStations(CustomerOrder order) {
         var items = order.items.stream().map(OrderService::preparationItem).toList();
         Map<UUID, UUID> stationByItem;
         try {
             stationByItem = tickets.createForOrder(order.id, order.tableName, items);
         } catch (ResponseStatusException stationUnavailable) {
-            throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY,
-                    unpreparableItemsMessage(order), stationUnavailable);
+            throw unpreparable(order, stationUnavailable);
         }
         order.items.forEach(item -> item.stationId = stationByItem.get(item.id));
     }
 
-    // Tells the guest which items to remove when a station is paused or has no routing rule.
-    private String unpreparableItemsMessage(CustomerOrder order) {
+    // Tells which items to remove when a station is paused or has no routing rule.
+    // The names are also sent on their own because the staff pages show their own German message.
+    private ResponseStatusException unpreparable(CustomerOrder order, ResponseStatusException cause) {
         var names = order.items.stream()
                 .filter(item -> !canBePrepared(item.productId))
                 .map(item -> item.productName)
                 .distinct()
                 .toList();
-        if (names.isEmpty()) {
-            return "Your order could not be sent to the kitchen or bar. Please try again.";
-        }
-        return String.join(", ", names) + " can't be prepared right now. Remove "
-                + (names.size() == 1 ? "it" : "them") + " from your cart or ask our staff.";
+        var message = names.isEmpty()
+                ? "Your order could not be sent to the kitchen or bar. Please try again."
+                : String.join(", ", names) + " can't be prepared right now. Remove "
+                        + (names.size() == 1 ? "it" : "them") + " from your cart or ask our staff.";
+        var exception = new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY, message, cause);
+        exception.getBody().setProperty("unavailableItems", names);
+        return exception;
     }
 
     private boolean canBePrepared(UUID productId) {

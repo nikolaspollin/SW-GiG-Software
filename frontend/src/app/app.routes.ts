@@ -45,6 +45,11 @@ export const routes: Routes = [
         loadComponent: () => import('./cart/cart-page').then((m) => m.CartPage),
     },
     {
+        path: 'orders',
+        title: 'Bestellungen | GIG',
+        loadComponent: () => import('./order/orders-page').then((m) => m.OrdersPage),
+    },
+    {
         path: 'orders/:orderId',
         title: 'Bestellung | GIG',
         loadComponent: () => import('./order/order-page').then((m) => m.OrderPage),

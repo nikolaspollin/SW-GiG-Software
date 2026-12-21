@@ -4,4 +4,5 @@
 - [Warenkorb (US17)](US17-cart.md)
 - [Bestellentwurf durch den Service (US18)](US18-service-draft.md)
 - [Bestellung abschicken (US19)](US19-order.md)
+- [Bestellung durch den Service und Bestätigung per E-Mail (US20)](US20-service-order.md)
 - [Bestellung sicher wiederholen (US43)](US43-retry.md)
