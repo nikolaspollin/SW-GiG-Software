@@ -1,11 +1,13 @@
 package de.oth.swgigbackend.floor.persistence;
 
 import de.oth.swgigbackend.floor.domain.DiningTable;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 
 import java.util.List;
@@ -33,4 +35,9 @@ public interface DiningTableRepository extends JpaRepository<DiningTable, UUID> 
                 and (:active is null or t.active = :active)
             """)
     Page<DiningTable> search(UUID roomId, Integer minCapacity, Boolean active, Pageable pageable);
+
+    // Serializes everything that depends on the table's current state, e.g. two staff opening it at once.
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select t from DiningTable t join fetch t.room where t.id = :id")
+    Optional<DiningTable> findByIdForUpdate(UUID id);
 }
