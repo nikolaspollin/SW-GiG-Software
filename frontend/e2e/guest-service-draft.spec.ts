@@ -84,7 +84,8 @@ test('service searches drafts by table and date on a phone', async ({ page, requ
     await expectToFitScreen(page);
 
     await tables.getByRole('link').click();
-    await expect(page.getByText('1 × Mineralwasser')).toBeVisible();
+    // The table's earlier orders can list the same item, but only the draft has it as a heading.
+    await expect(page.getByRole('heading', { name: '1 × Mineralwasser' })).toBeVisible();
     await expectNoAccessibilityViolations(page);
     await expectToFitScreen(page);
 });
