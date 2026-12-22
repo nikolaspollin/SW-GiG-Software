@@ -150,6 +150,8 @@ test('service corrects an order and finds the correction again', async ({ page, 
     await expect(page.getByRole('status')).toContainText('Bestellung abgeschickt');
 
     const order = page.locator('app-table-orders article').first();
+    // The list still starts with an earlier order until it was loaded again.
+    await expect(order).toContainText('15,70');
     await order.getByRole('button', { name: 'Bestellung korrigieren' }).click();
     await order.getByRole('group', { name: 'Pasta' }).getByLabel('Menge').fill('2');
     await order.getByLabel('Grund').fill('Eine Portion mehr');
