@@ -18,13 +18,16 @@ public class ServiceOrderService {
     private final OrderService orderService;
     private final OrderNotificationService notifications;
     private final OrderReceiptRepository receipts;
+    private final AmendmentRepository amendments;
 
     public ServiceOrderService(ServiceDraftService drafts, OrderService orderService,
-                               OrderNotificationService notifications, OrderReceiptRepository receipts) {
+                               OrderNotificationService notifications, OrderReceiptRepository receipts,
+                               AmendmentRepository amendments) {
         this.drafts = drafts;
         this.orderService = orderService;
         this.notifications = notifications;
         this.receipts = receipts;
+        this.amendments = amendments;
     }
 
     public record Submission(ServiceOrderView order, boolean created) {}
@@ -39,21 +42,29 @@ public class ServiceOrderService {
         if (submission.created() && input.receiptEmail() != null) {
             notifications.requestConfirmation(submission.order(), input.receiptEmail());
         }
-        var receipt = receipts.findById(submission.order().id()).orElse(null);
-        return new Submission(view(submission.order(), receipt), submission.created());
+        return new Submission(views(List.of(submission.order())).getFirst(), submission.created());
     }
 
     @Transactional(readOnly = true)
     public List<ServiceOrderView> getOrders(UUID sessionId) {
         drafts.requireOpenTable(sessionId);
-        var orders = orderService.getOrders(sessionId);
-        var receiptByOrder = receipts.findAllById(orders.stream().map(OrderDtos.OrderView::id).toList()).stream()
-                .collect(Collectors.toMap(receipt -> receipt.orderId, Function.identity()));
-        return orders.stream().map(order -> view(order, receiptByOrder.get(order.id()))).toList();
+        return views(orderService.getOrders(sessionId));
     }
 
-    private static ServiceOrderView view(OrderDtos.OrderView order, OrderReceipt receipt) {
-        return new ServiceOrderView(order,
-                receipt == null ? null : new OrderDtos.ReceiptView(receipt.email, receipt.status));
+    private List<ServiceOrderView> views(List<OrderDtos.OrderView> orders) {
+        var orderIds = orders.stream().map(OrderDtos.OrderView::id).toList();
+        var receiptByOrder = receipts.findAllById(orderIds).stream()
+                .collect(Collectors.toMap(receipt -> receipt.orderId, Function.identity()));
+        var amendmentsByOrder = amendments.findByOrderIds(orderIds).stream()
+                .map(AmendmentDtos.AmendmentView::from)
+                .collect(Collectors.groupingBy(AmendmentDtos.AmendmentView::orderId));
+        return orders.stream()
+                .map(order -> new ServiceOrderView(order, view(receiptByOrder.get(order.id())),
+                        amendmentsByOrder.getOrDefault(order.id(), List.of())))
+                .toList();
+    }
+
+    private static OrderDtos.ReceiptView view(OrderReceipt receipt) {
+        return receipt == null ? null : new OrderDtos.ReceiptView(receipt.email, receipt.status);
     }
 }

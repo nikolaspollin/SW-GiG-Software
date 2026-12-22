@@ -40,6 +40,12 @@ export const routes: Routes = [
         loadComponent: () => import('./service/table-draft-page').then((m) => m.TableDraftPage),
     },
     {
+        path: 'service/amendments',
+        title: 'Korrekturen | GIG',
+        loadComponent: () =>
+            import('./service/amendment-list-page').then((m) => m.AmendmentListPage),
+    },
+    {
         path: 'cart',
         title: 'Warenkorb | GIG',
         loadComponent: () => import('./cart/cart-page').then((m) => m.CartPage),

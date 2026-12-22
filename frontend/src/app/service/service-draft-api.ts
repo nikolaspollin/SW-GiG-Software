@@ -40,13 +40,9 @@ export class ServiceDraftApi {
         const tableName = filters.tableName.trim();
         if (tableName) params = params.set('tableName', tableName);
         if (filters.withDraft) params = params.set('withDraft', true);
-        if (filters.date) {
-            const [year, month, day] = filters.date.split('-').map(Number);
-            params = params
-                .set('from', new Date(year, month - 1, day).toISOString())
-                .set('until', new Date(year, month - 1, day + 1).toISOString());
-        }
-        return this.http.get<Page<TableSummary>>(`${this.root}/tables`, { params });
+        return this.http.get<Page<TableSummary>>(`${this.root}/tables`, {
+            params: onDay(params, filters.date),
+        });
     }
 
     getDraft(sessionId: string) {
@@ -81,6 +77,15 @@ export class ServiceDraftApi {
     private itemUrl(sessionId: string, itemId: string) {
         return `${this.draftUrl(sessionId)}/items/${encodeURIComponent(itemId)}`;
     }
+}
+
+// Limits a search to one day (yyyy-MM-dd) in the browser's time zone
+export function onDay(params: HttpParams, date: string): HttpParams {
+    if (!date) return params;
+    const [year, month, day] = date.split('-').map(Number);
+    return params
+        .set('from', new Date(year, month - 1, day).toISOString())
+        .set('until', new Date(year, month - 1, day + 1).toISOString());
 }
 
 export function serviceErrorMessage(error: unknown, fallback: string): string {

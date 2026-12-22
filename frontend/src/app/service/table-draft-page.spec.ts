@@ -61,6 +61,7 @@ const placedOrder: ServiceOrder = {
         currency: 'EUR',
     },
     receipt: null,
+    amendments: [],
 };
 
 describe('TableDraftPage', () => {
