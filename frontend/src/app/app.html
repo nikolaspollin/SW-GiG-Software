@@ -1,12 +1,22 @@
 <header class="site-header">
     <a class="brand" routerLink="/" aria-label="GIG Startseite">GIG</a><span>Verwaltung</span>
-    <nav aria-label="Verwaltung">
-        <a routerLink="/admin/menus" routerLinkActive="active" ariaCurrentWhenActive="page">Menüs</a>
-        <a routerLink="/admin/categories" routerLinkActive="active" ariaCurrentWhenActive="page">Kategorien</a>
-        <a routerLink="/admin/products" routerLinkActive="active" ariaCurrentWhenActive="page">Produkte</a>
-        <a routerLink="/admin/preparation-stations" routerLinkActive="active" ariaCurrentWhenActive="page">Stationen</a>
-        <a routerLink="/service/tables" routerLinkActive="active" ariaCurrentWhenActive="page">Bestellaufnahme</a>
-        <a routerLink="/preparation-tickets" routerLinkActive="active" ariaCurrentWhenActive="page">Aufträge</a>
-    </nav>
+    @if (auth.currentUser(); as user) {
+        <nav aria-label="Verwaltung">
+            @if (auth.hasAnyRole(['MANAGER'])) {
+                <a routerLink="/admin/menus" routerLinkActive="active" ariaCurrentWhenActive="page">Menüs</a>
+                <a routerLink="/admin/categories" routerLinkActive="active" ariaCurrentWhenActive="page">Kategorien</a>
+                <a routerLink="/admin/products" routerLinkActive="active" ariaCurrentWhenActive="page">Produkte</a>
+                <a routerLink="/admin/preparation-stations" routerLinkActive="active" ariaCurrentWhenActive="page">Stationen</a>
+            }
+            @if (auth.hasAnyRole(['SERVICE', 'MANAGER'])) {
+                <a routerLink="/service/tables" routerLinkActive="active" ariaCurrentWhenActive="page">Bestellaufnahme</a>
+            }
+            <a routerLink="/preparation-tickets" routerLinkActive="active" ariaCurrentWhenActive="page">Aufträge</a>
+        </nav>
+        <div class="account">
+            <span>{{ user.name }}</span>
+            <button type="button" class="logout" (click)="logout()">Abmelden</button>
+        </div>
+    }
 </header>
 <router-outlet />

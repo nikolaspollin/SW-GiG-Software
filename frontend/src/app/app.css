@@ -34,6 +34,21 @@ nav a.active {
     border-bottom-color: white;
     background: rgb(255 255 255 / 12%);
 }
+.account {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    margin-left: auto;
+}
+nav + .account {
+    margin-left: 0;
+}
+.logout {
+    border-color: white;
+    background: transparent;
+    color: white;
+}
+.logout:focus-visible,
 a:focus-visible {
     outline-color: white;
 }

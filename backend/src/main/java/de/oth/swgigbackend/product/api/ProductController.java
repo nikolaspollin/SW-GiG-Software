@@ -8,6 +8,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PageableDefault;
 import org.springframework.data.web.PagedModel;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -23,6 +24,7 @@ import java.util.UUID;
 
 @RestController
 @RequestMapping("/products")
+@PreAuthorize("hasRole('MANAGER')")
 public class ProductController {
     private final ProductService productService;
 
@@ -31,6 +33,7 @@ public class ProductController {
     }
 
     @GetMapping
+    @PreAuthorize("isAuthenticated()")
     public PagedModel<ProductResponse> getProducts(
             @RequestParam(defaultValue = "") @Size(max = 255) String name,
             @RequestParam(required = false) LifecycleStatus lifecycleStatus,
@@ -40,6 +43,7 @@ public class ProductController {
     }
 
     @GetMapping("/{productId}")
+    @PreAuthorize("isAuthenticated()")
     public ProductResponse getProduct(@PathVariable UUID productId) {
         return productService.getProduct(productId);
     }

@@ -15,6 +15,7 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.web.PagedModel;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -36,6 +37,7 @@ import java.util.UUID;
 /** Staff work on submitted tickets. Only checkout can create them. */
 @RestController
 @RequestMapping("/preparation-tickets")
+@PreAuthorize("isAuthenticated()")
 public class PreparationTicketController {
     public record QueueStation(UUID id, String name, Type type, boolean active, boolean acceptingOrders,
                                boolean canPrepare) {}

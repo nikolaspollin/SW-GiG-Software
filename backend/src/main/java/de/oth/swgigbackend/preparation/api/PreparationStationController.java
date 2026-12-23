@@ -13,6 +13,7 @@ import org.springframework.data.domain.Sort;
 import org.springframework.data.web.PagedModel;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -30,6 +31,7 @@ import java.util.UUID;
 
 /** Station management and catalog assignments for the manager. */
 @RestController
+@PreAuthorize("hasRole('MANAGER')")
 public class PreparationStationController {
     private final PreparationStationService service;
 
@@ -38,6 +40,7 @@ public class PreparationStationController {
     }
 
     @GetMapping("/preparation-stations")
+    @PreAuthorize("isAuthenticated()")
     public PagedModel<PreparationStationResponse> search(
             @RequestParam(defaultValue = "") @Size(max = 120) String name,
             @RequestParam(required = false) Type type,
@@ -50,6 +53,7 @@ public class PreparationStationController {
     }
 
     @GetMapping("/preparation-stations/{id}")
+    @PreAuthorize("isAuthenticated()")
     public PreparationStationResponse.Details getStation(@PathVariable UUID id) {
         return service.getStation(id);
     }
@@ -73,6 +77,7 @@ public class PreparationStationController {
     }
 
     @GetMapping("/station-routing-rules/products")
+    @PreAuthorize("isAuthenticated()")
     public List<RoutingRuleResponse.ProductOption> productOptions() {
         return service.productOptions();
     }
@@ -95,6 +100,7 @@ public class PreparationStationController {
     }
 
     @ExceptionHandler(ResponseStatusException.class)
+    @PreAuthorize("isAuthenticated()")
     ProblemDetail handleStatus(ResponseStatusException exception) {
         return exception.getBody();
     }
