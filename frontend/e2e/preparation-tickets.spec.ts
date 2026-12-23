@@ -16,10 +16,11 @@ test('a paused kitchen keeps its tickets through a lost connection', async ({ pa
         tableName: '5',
         status: 'QUEUED',
         submittedAt: '2026-12-13T12:00:00Z',
+        openMinutes: 7,
         items: [{ orderItemId: 'item', productName: 'Pasta', quantity: 2, note: 'Ohne Knoblauch' }],
     };
     await page.route('**/api/preparation-tickets/stations', (route) =>
-        route.fulfill({ json: { stations: [station], manager: false, service: false } }),
+        route.fulfill({ json: { stations: [station], manager: true, service: false } }),
     );
     let connected = true;
     await page.route('**/api/preparation-tickets/open?*', (route) =>
@@ -41,6 +42,7 @@ test('a paused kitchen keeps its tickets through a lost connection', async ({ pa
     const workload = page.getByLabel('Auslastung').locator('dd');
     await expect(workload).toHaveText(['1', '0', '4', '0']);
     await expect(page.getByRole('article')).toContainText('2 × Pasta');
+    await expect(page.getByRole('article')).toContainText('7 Min. offen');
     await expect(start).toBeEnabled();
     expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
 
@@ -48,10 +50,12 @@ test('a paused kitchen keeps its tickets through a lost connection', async ({ pa
     await expect(page.getByRole('alert')).toContainText('veraltet');
     await expect(start).toBeDisabled();
     station.capacity = 2;
+    ticket.openMinutes = 8;
     ticket.status = 'IN_PROGRESS';
     connected = true;
     await expect(page.getByRole('button', { name: 'Fertig melden' })).toBeEnabled();
     await expect(workload).toHaveText(['0', '1', '2', '0']);
+    await expect(page.getByRole('article')).toContainText('8 Min. offen');
     await expect(page.getByRole('article')).toHaveCount(1);
 });
 

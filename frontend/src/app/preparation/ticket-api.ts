@@ -24,6 +24,7 @@ export interface Ticket {
     stationName: string;
     tableName: string;
     submittedAt: string;
+    openMinutes: number | null;
     status: TicketStatus;
     urgent: boolean;
     cancellationReason: string | null;
