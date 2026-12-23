@@ -22,6 +22,7 @@ import org.hibernate.annotations.BatchSize;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
@@ -34,6 +35,9 @@ public class PreparationTicket {
     public static class InvalidChange extends RuntimeException {
         public InvalidChange(String message) { super(message); }
     }
+
+    /** New quantity and note of an item. Quantity 0 removes it. */
+    public record ItemChange(int quantity, String note) {}
 
     public static final Set<Status> OPEN_STATUSES = Set.of(Status.QUEUED, Status.IN_PROGRESS, Status.READY);
 
@@ -107,6 +111,29 @@ public class PreparationTicket {
         }
         cancellationReason = reason.strip();
         status = Status.CANCELLED;
+    }
+
+    /** Changes items by order item ID before the station has started. Without any items left, the ticket is cancelled. */
+    public void amendItems(Map<UUID, ItemChange> changes, String reason) {
+        if (status != Status.QUEUED) {
+            throw new InvalidChange("Nur wartende Aufträge können direkt geändert werden.");
+        }
+        var amended = new ArrayList<PreparationItem>();
+        for (var item : items) {
+            var change = changes.get(item.orderItemId());
+            if (change == null) {
+                amended.add(item);
+            } else if (change.quantity() > 0) {
+                amended.add(new PreparationItem(item.orderItemId(), item.productId(), item.productName(),
+                        change.quantity(), item.extras(), change.note().isEmpty() ? null : change.note()));
+            }
+        }
+        if (amended.isEmpty()) {
+            cancel(reason);
+        } else {
+            // A new list, so all rows are written again. Moving items up one by one would break uk_ticket_order_item.
+            items = amended;
+        }
     }
 
     public void reassignTo(PreparationStation station) {

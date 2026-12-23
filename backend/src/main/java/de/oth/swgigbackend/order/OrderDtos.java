@@ -32,6 +32,8 @@ public final class OrderDtos {
 
     public record ReceiptView(String email, OrderReceipt.Status status) {}
 
-    // For staff only: guests of the table must not see the address. receipt is null if none was requested.
-    public record ServiceOrderView(OrderView order, ReceiptView receipt) {}
+    // For staff only: guests of the table must not see the address or why an order was corrected.
+    // receipt is null if none was requested.
+    public record ServiceOrderView(OrderView order, ReceiptView receipt,
+                                   List<AmendmentDtos.AmendmentView> amendments) {}
 }

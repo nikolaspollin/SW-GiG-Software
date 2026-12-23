@@ -139,3 +139,38 @@ test('service orders for a table, a failed confirmation keeps the order and gues
         await guestContext.close();
     }
 });
+
+test('service corrects an order and finds the correction again', async ({ page, request }) => {
+    await addItem(request, 'demo-table-1', { productId: menu!.pasta, quantity: 1 });
+    await addItem(request, 'demo-table-1', { productId: menu!.water, quantity: 1 });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/service/tables');
+    await page.getByRole('link', { name: /Tisch 1/ }).click();
+    await page.getByRole('button', { name: 'Bestellung abschicken' }).click();
+    await expect(page.getByRole('status')).toContainText('Bestellung abgeschickt');
+
+    const order = page.locator('app-table-orders article').first();
+    // The list still starts with an earlier order until it was loaded again.
+    await expect(order).toContainText('15,70');
+    await order.getByRole('button', { name: 'Bestellung korrigieren' }).click();
+    await order.getByRole('group', { name: 'Pasta' }).getByLabel('Menge').fill('2');
+    await order.getByLabel('Grund').fill('Eine Portion mehr');
+    await expectNoAccessibilityViolations(page);
+    await expectToFitScreen(page);
+    await order.getByRole('button', { name: 'Korrektur speichern' }).click();
+    await expect(page.getByText('Korrektur: Übernommen.')).toBeVisible();
+    await expect(order).toContainText('2 × Pasta');
+    await expect(order).toContainText('28,20');
+    await expectNoAccessibilityViolations(page);
+    await expectToFitScreen(page);
+
+    await page.getByRole('link', { name: 'Korrekturen' }).click();
+    await page.getByLabel('Status').selectOption('APPLIED');
+    await page.getByRole('button', { name: 'Suchen' }).click();
+    const found = page.getByRole('main').getByRole('article').first();
+    await expect(found).toContainText('Grund: Eine Portion mehr');
+    await expectNoAccessibilityViolations(page);
+    await expectToFitScreen(page);
+    await found.getByRole('link', { name: 'Tisch 1' }).click();
+    await expect(page.getByRole('heading', { name: 'Tisch 1' })).toBeVisible();
+});

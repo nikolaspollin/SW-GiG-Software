@@ -22,7 +22,7 @@ import java.util.UUID;
 
 /**
  * A submitted order. Names and prices are copied from the menu at submission time,
- * so later menu changes never change what the table ordered. Corrections follow with US21.
+ * so later menu changes never change what the table ordered. Corrections are kept apart as OrderAmendment (US21).
  */
 @Entity
 @Immutable

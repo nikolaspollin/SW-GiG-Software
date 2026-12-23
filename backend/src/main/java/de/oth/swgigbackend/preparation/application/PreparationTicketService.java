@@ -77,6 +77,12 @@ public class PreparationTicketService {
         return Map.copyOf(assignments);
     }
 
+    /** Keeps stations from starting or finishing the order until the caller's transaction ends (US21). */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public List<PreparationTicket> lockForOrder(UUID orderId) {
+        return tickets.findByOrderIdForUpdate(orderId);
+    }
+
     @Transactional(readOnly = true)
     public List<PreparationStation> listStations(Set<Type> permittedTypes) {
         return stations.findAll(Sort.by("name", "id")).stream()

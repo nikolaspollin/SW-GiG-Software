@@ -12,10 +12,12 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 
 @Service
@@ -23,16 +25,18 @@ public class OrderService {
     private static final int MAX_EXTRAS_TEXT = 2000;
 
     private final OrderRepository orders;
+    private final AmendmentRepository amendments;
     private final GuestSessionAccess guestSessionAccess;
     private final CartService cartService;
     private final PreparationTicketService tickets;
     private final PreparationStationService stations;
     private final EntityManager entityManager;
 
-    public OrderService(OrderRepository orders, GuestSessionAccess guestSessionAccess, CartService cartService,
-                        PreparationTicketService tickets, PreparationStationService stations,
+    public OrderService(OrderRepository orders, AmendmentRepository amendments, GuestSessionAccess guestSessionAccess,
+                        CartService cartService, PreparationTicketService tickets, PreparationStationService stations,
                         EntityManager entityManager) {
         this.orders = orders;
+        this.amendments = amendments;
         this.guestSessionAccess = guestSessionAccess;
         this.cartService = cartService;
         this.tickets = tickets;
@@ -82,7 +86,7 @@ public class OrderService {
     public OrderDtos.OrderView getOrder(String token, UUID orderId) {
         var session = guestSessionAccess.requireOpenSession(token);
         return orders.findByIdAndSessionId(orderId, session.id())
-                .map(OrderService::view)
+                .map(this::view)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Order not found."));
     }
 
@@ -94,9 +98,7 @@ public class OrderService {
 
     @Transactional(readOnly = true)
     public List<OrderDtos.OrderView> getOrders(UUID sessionId) {
-        return orders.findBySessionIdOrderBySubmittedAtDesc(sessionId).stream()
-                .map(OrderService::view)
-                .toList();
+        return views(orders.findBySessionIdOrderBySubmittedAtDesc(sessionId));
     }
 
     private void sendToStations(CustomerOrder order) {
@@ -147,16 +149,44 @@ public class OrderService {
                 extras.isEmpty() ? null : extras, item.note.isEmpty() ? null : item.note);
     }
 
-    private static OrderDtos.OrderView view(CustomerOrder order) {
-        var items = order.items.stream()
-                .map(item -> new OrderDtos.ItemView(item.id, item.productId, item.productName, item.quantity,
-                        item.note, item.extras.stream()
-                                .map(extra -> new OrderDtos.ExtraView(extra.extraId(), extra.name(),
-                                        extra.quantity(), extra.surcharge()))
-                                .toList(),
-                        item.unitPrice, item.total))
+    // The order as it applies now, including corrections by staff.
+    OrderDtos.OrderView view(CustomerOrder order) {
+        return views(List.of(order)).getFirst();
+    }
+
+    private List<OrderDtos.OrderView> views(List<CustomerOrder> found) {
+        var appliedByOrder = amendments.findByOrderIds(found.stream().map(order -> order.id).toList()).stream()
+                .filter(amendment -> amendment.status == OrderAmendment.Status.APPLIED)
+                .collect(Collectors.groupingBy(amendment -> amendment.order.id));
+        return found.stream()
+                .map(order -> view(order, appliedByOrder.getOrDefault(order.id, List.of())))
                 .toList();
+    }
+
+    private static OrderDtos.OrderView view(CustomerOrder order, List<OrderAmendment> applied) {
+        // The latest change of an item is the one that counts.
+        var changes = applied.stream()
+                .flatMap(amendment -> amendment.changes.stream())
+                .collect(Collectors.toMap(AmendmentChange::itemId, Function.identity(), (_, latest) -> latest));
+        var items = order.items.stream()
+                .map(item -> itemView(item, changes.get(item.id)))
+                .filter(item -> item.quantity() > 0)
+                .toList();
+        var total = applied.isEmpty() ? order.total
+                : items.stream().map(OrderDtos.ItemView::total).reduce(BigDecimal.ZERO, BigDecimal::add);
         return new OrderDtos.OrderView(order.id, order.tableName, order.source, order.submittedAt, items,
-                order.total, order.currency);
+                total, order.currency);
+    }
+
+    private static OrderDtos.ItemView itemView(OrderItem item, AmendmentChange change) {
+        var extras = item.extras.stream()
+                .map(extra -> new OrderDtos.ExtraView(extra.extraId(), extra.name(),
+                        extra.quantity(), extra.surcharge()))
+                .toList();
+        int quantity = change == null ? item.quantity : change.quantity();
+        // Always at the price from the time of the order
+        var total = change == null ? item.total : item.unitPrice.multiply(BigDecimal.valueOf(quantity));
+        return new OrderDtos.ItemView(item.id, item.productId, item.productName, quantity,
+                change == null ? item.note : change.note(), extras, item.unitPrice, total);
     }
 }
