@@ -72,12 +72,15 @@ classDiagram
         -AmendmentStatus status
         -Instant createdAt
         -Instant updatedAt
+        %% started tickets whose station agreed
+        -Set~UUID~ approvedTickets
     }
 
     class AmendmentStatus {
         <<enumeration>>
         PENDING
         APPLIED
+        REJECTED
         CANCELLED
     }
 
@@ -125,4 +128,5 @@ classDiagram
     OrderAmendment "1" *-- "1..100" AmendmentChange
     OrderAmendment "1" *-- "1..*" AmendmentEvent : history
     AmendmentChange ..> OrderItem : itemId
+    OrderAmendment ..> PreparationTicket : approvedTickets
     CustomerOrder "1" <.. "1..*" PreparationTicket : orderId

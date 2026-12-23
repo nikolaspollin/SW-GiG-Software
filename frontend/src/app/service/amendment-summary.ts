@@ -5,6 +5,8 @@ import { Amendment, AMENDMENT_STATUS } from './amendment-api';
 const ACTIONS = {
     CREATED: 'erstellt',
     EDITED: 'bearbeitet',
+    APPROVED: 'freigegeben',
+    REJECTED: 'abgelehnt',
     APPLIED: 'übernommen',
     CANCELLED: 'zurückgezogen',
 };
@@ -18,7 +20,10 @@ const ACTIONS = {
             <strong>{{ status() }}</strong>
         </p>
         <p class="lines">{{ latest().details }}</p>
-        <p>Grund: {{ latest().reason }}</p>
+        <p>Grund: {{ amendment().reason }}</p>
+        @if (amendment().status === 'REJECTED') {
+            <p>Ablehnungsgrund: {{ latest().reason }}</p>
+        }
         <details>
             <summary>Verlauf</summary>
             <ol>

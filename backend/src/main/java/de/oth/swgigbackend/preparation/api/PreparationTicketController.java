@@ -149,7 +149,7 @@ public class PreparationTicketController {
         return user.isUserInRole("MANAGER") ? EnumSet.allOf(Type.class) : types;
     }
 
-    private static Set<Type> stationTypes(HttpServletRequest user) {
+    public static Set<Type> stationTypes(HttpServletRequest user) {
         if (user.getUserPrincipal() == null) {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Bitte als Mitarbeiter anmelden.");
         }

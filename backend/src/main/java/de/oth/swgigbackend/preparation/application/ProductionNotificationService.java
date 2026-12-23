@@ -12,6 +12,7 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
+import java.util.UUID;
 import java.util.concurrent.CompletionException;
 
 @Service
@@ -27,14 +28,26 @@ public class ProductionNotificationService {
         this.token = token;
     }
 
+    /** A station decided on a correction by service staff (US22). */
+    public record AmendmentDecided(UUID ticketId, UUID orderId, String tableName, String stationName,
+                                   String outcome) {}
+
     @TransactionalEventListener
     public void notifyService(TicketReady ticket) {
+        send(ticket.ticketId(), ticket.orderId(), ticket.tableName(), ticket.stationName(), "servierbereit");
+    }
+
+    @TransactionalEventListener
+    public void notifyService(AmendmentDecided decision) {
+        send(decision.ticketId(), decision.orderId(), decision.tableName(), decision.stationName(),
+                decision.outcome());
+    }
+
+    private void send(UUID ticketId, UUID orderId, String table, String stationName, String text) {
         if (url.isBlank()) return;
 
-        var table = ticket.tableName();
         if (!table.matches("(?i)tisch\\b.*")) table = "Tisch " + table;
-        var message = "%s · %s – servierbereit\nBestellung %s".formatted(
-                table, ticket.stationName(), ticket.orderId());
+        var message = "%s · %s – %s\nBestellung %s".formatted(table, stationName, text, orderId);
         try {
             var request = HttpRequest.newBuilder(URI.create(url))
                     .timeout(Duration.ofSeconds(3))
@@ -47,15 +60,15 @@ public class ProductionNotificationService {
                         if (error != null) {
                             var cause = error instanceof CompletionException && error.getCause() != null
                                     ? error.getCause() : error;
-                            log.warn("Ready notification failed for ticket {}: {}", ticket.ticketId(),
+                            log.warn("Notification failed for ticket {}: {}", ticketId,
                                     cause.getClass().getSimpleName());
                         } else if (response.statusCode() / 100 != 2) {
-                            log.warn("Ready notification failed for ticket {}: HTTP {}", ticket.ticketId(),
+                            log.warn("Notification failed for ticket {}: HTTP {}", ticketId,
                                     response.statusCode());
                         }
                     });
         } catch (IllegalArgumentException ex) {
-            log.warn("Invalid notification configuration for ticket {}", ticket.ticketId());
+            log.warn("Invalid notification configuration for ticket {}", ticketId);
         }
     }
 }

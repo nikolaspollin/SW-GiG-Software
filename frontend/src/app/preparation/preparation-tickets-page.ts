@@ -8,15 +8,18 @@ import {
     EMPTY,
     exhaustMap,
     finalize,
+    forkJoin,
     map,
     Observable,
     Subscription,
     timer,
 } from 'rxjs';
 import { preparationErrorMessage } from './preparation-api';
+import { TicketAmendment } from './ticket-amendment';
 import {
     QueueAccess,
     QueueStation,
+    StationAmendment,
     Ticket,
     TicketApi,
     TicketFilters,
@@ -29,7 +32,7 @@ const EMPTY_FILTERS: TicketFilters = { tableName: '', status: 'OPEN', from: '', 
 /** Kitchen and bar work on their own queues. Service sees the ready tickets together. */
 @Component({
     selector: 'app-preparation-tickets-page',
-    imports: [DatePipe, FormField],
+    imports: [DatePipe, FormField, TicketAmendment],
     templateUrl: './preparation-tickets-page.html',
     styleUrls: ['../shared/styles/management-page.css', './preparation-tickets-page.css'],
 })
@@ -42,6 +45,7 @@ export class PreparationTicketsPage {
     readonly access = signal<QueueAccess | null>(null);
     readonly station = signal<QueueStation | null>(null);
     readonly results = signal<TicketPage | null>(null);
+    readonly amendments = signal<StationAmendment[]>([]);
     readonly busy = signal(false);
     readonly error = signal('');
     readonly loadError = signal('');
@@ -138,7 +142,10 @@ export class PreparationTicketsPage {
         this.polling = timer(0, 2000)
             .pipe(
                 exhaustMap(() =>
-                    this.api.list(this.station(), this.appliedFilters, page).pipe(
+                    forkJoin([
+                        this.api.list(this.station(), this.appliedFilters, page),
+                        this.api.amendments(this.station()),
+                    ]).pipe(
                         catchError((error: unknown) => {
                             if (
                                 error instanceof HttpErrorResponse &&
@@ -157,7 +164,7 @@ export class PreparationTicketsPage {
                 ),
                 takeUntilDestroyed(this.destroyRef),
             )
-            .subscribe((result) => {
+            .subscribe(([result, amendments]) => {
                 this.loadError.set('');
                 const current = this.station();
                 const fresh = result.station;
@@ -177,6 +184,7 @@ export class PreparationTicketsPage {
                     return;
                 }
                 this.results.set(result);
+                this.amendments.set(amendments);
             });
     }
 
@@ -213,6 +221,18 @@ export class PreparationTicketsPage {
 
     reassign(id: string, stationId: string) {
         this.save(this.api.reassign(id, stationId), 'Auftrag verschoben.');
+    }
+
+    amendmentsOf(ticket: Ticket) {
+        return this.amendments().filter((amendment) => amendment.ticketId === ticket.id);
+    }
+
+    approve(amendment: StationAmendment) {
+        this.save(this.api.approve(amendment), 'Korrektur freigegeben.');
+    }
+
+    reject(amendment: StationAmendment, reason: string) {
+        this.save(this.api.reject(amendment, reason), 'Korrektur abgelehnt.');
     }
 
     private save(request: Observable<void | string>, message = '') {

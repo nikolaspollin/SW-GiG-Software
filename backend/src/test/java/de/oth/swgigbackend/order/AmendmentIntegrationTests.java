@@ -4,6 +4,7 @@ import com.jayway.jsonpath.JsonPath;
 import de.oth.swgigbackend.category.domain.Category;
 import de.oth.swgigbackend.category.persistence.CategoryRepository;
 import de.oth.swgigbackend.preparation.application.PreparationTicketService;
+import de.oth.swgigbackend.preparation.application.ProductionNotificationService.AmendmentDecided;
 import de.oth.swgigbackend.preparation.domain.PreparationItem;
 import de.oth.swgigbackend.preparation.domain.PreparationStation;
 import de.oth.swgigbackend.preparation.domain.PreparationStation.Type;
@@ -22,8 +23,11 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.event.ApplicationEvents;
+import org.springframework.test.context.event.RecordApplicationEvents;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.math.BigDecimal;
@@ -37,6 +41,7 @@ import java.util.concurrent.TimeUnit;
 import static de.oth.swgigbackend.menu.domain.LifecycleStatus.ACTIVE;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
+import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
@@ -49,10 +54,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-/** US21 (F11): service staff correct submitted orders. */
+/** US21 and US22 (F11): service staff correct submitted orders, stations decide on started items. */
 @SpringBootTest(properties = "spring.datasource.url=jdbc:h2:mem:amendment-tests;DB_CLOSE_DELAY=-1")
 @AutoConfigureMockMvc
 @ActiveProfiles("cart-demo")
+@RecordApplicationEvents
 class AmendmentIntegrationTests {
     private static final String TABLE = "/service/tables/00000000-0000-0000-0000-000000000001";
     private static final String OTHER_TABLE = "/service/tables/00000000-0000-0000-0000-000000000002";
@@ -67,6 +73,7 @@ class AmendmentIntegrationTests {
     @Autowired private PreparationStationRepository stations;
     @Autowired private ProductRepository products;
     @Autowired private CategoryRepository categories;
+    @Autowired private ApplicationEvents events;
 
     private Product pasta;
     private Product pizza;
@@ -311,6 +318,138 @@ class AmendmentIntegrationTests {
     }
 
     @Test
+    void everyStartedStationHasToApproveBeforeAnythingChanges() throws Exception {
+        String order = order(TABLE, pasta, water);
+        advance(kitchen, order, Status.IN_PROGRESS);
+        advance(bar, order, Status.IN_PROGRESS);
+        String id = id(amend(order, "Allergie", change(order, "Pasta", 1, "Ohne Käse"),
+                change(order, "Mineralwasser", 2, null)));
+
+        awaiting(kitchen, "KITCHEN")
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].id").value(id))
+                .andExpect(jsonPath("$[0].ticketId").value(ticket(kitchen, order).getId().toString()))
+                .andExpect(jsonPath("$[0].reason").value("Allergie"))
+                .andExpect(jsonPath("$[0].changes").value("Pasta: 1 ×, Notiz: Ohne Käse"));
+        approve(kitchen, "KITCHEN", order, id).andExpect(status().isNoContent());
+        approve(kitchen, "KITCHEN", order, id).andExpect(status().isConflict());
+        awaiting(kitchen, "KITCHEN").andExpect(jsonPath("$.length()").value(0));
+        assertThat(ticketItems(kitchen, order)).singleElement().extracting(PreparationItem::note).isNull();
+        mvc.perform(get(TABLE + "/orders")).andExpect(jsonPath("$[0].order.total").value(15.70));
+
+        approve(bar, "BAR", order, id).andExpect(status().isNoContent());
+        approve(bar, "BAR", order, id).andExpect(status().isConflict());
+        assertThat(ticketItems(kitchen, order)).singleElement().extracting(PreparationItem::note).isEqualTo("Ohne Käse");
+        assertThat(ticketItems(bar, order)).singleElement().extracting(PreparationItem::quantity).isEqualTo(2);
+        mvc.perform(get(TABLE + "/orders"))
+                .andExpect(jsonPath("$[0].order.total").value(18.90))
+                .andExpect(jsonPath("$[0].amendments[0].history[*].action",
+                        contains("CREATED", "APPROVED", "APPROVED", "APPLIED")))
+                .andExpect(jsonPath("$[0].amendments[0].history[1].author").value("KITCHEN-01"));
+        assertThat(events.stream(AmendmentDecided.class))
+                .extracting(AmendmentDecided::stationName, AmendmentDecided::outcome)
+                .containsExactly(tuple("Küche", "Korrektur freigegeben, weitere Station offen"),
+                        tuple("Schänke", "Korrektur übernommen"));
+    }
+
+    @Test
+    void rejectionNeedsAReasonAndKeepsTheOrder() throws Exception {
+        String order = order(TABLE, pasta);
+        advance(kitchen, order, Status.IN_PROGRESS);
+        String id = id(amend(order, "Doch nicht", change(order, "Pasta", 0, null)));
+
+        reject(kitchen, "KITCHEN", order, id, " ").andExpect(status().isBadRequest());
+        reject(kitchen, "KITCHEN", order, id, "Schon auf dem Teller").andExpect(status().isNoContent());
+        approve(kitchen, "KITCHEN", order, id).andExpect(status().isConflict());
+
+        assertThat(ticketItems(kitchen, order)).hasSize(1);
+        mvc.perform(get("/service/amendments?status=REJECTED"))
+                .andExpect(jsonPath("$.content[0].reason").value("Doch nicht"))
+                .andExpect(jsonPath("$.content[0].history[1].action").value("REJECTED"))
+                .andExpect(jsonPath("$.content[0].history[1].reason").value("Schon auf dem Teller"));
+        assertThat(events.stream(AmendmentDecided.class)).extracting(AmendmentDecided::outcome)
+                .containsExactly("Korrektur abgelehnt");
+        amend(order, "Neuer Versuch", change(order, "Pasta", 2, null)).andExpect(status().isCreated());
+    }
+
+    @Test
+    void onlyTheResponsibleStationDecides() throws Exception {
+        String order = order(TABLE, pasta, water);
+        advance(kitchen, order, Status.IN_PROGRESS);
+        String id = id(amend(order, "Allergie", change(order, "Pasta", 1, "Ohne Käse"),
+                change(order, "Mineralwasser", 2, null)));
+
+        for (String role : List.of("BAR", "SERVICE", "MANAGER")) {
+            awaiting(kitchen, role).andExpect(status().isForbidden());
+            approve(kitchen, role, order, id).andExpect(status().isForbidden());
+            reject(kitchen, role, order, id, "Nein").andExpect(status().isForbidden());
+        }
+        mvc.perform(get("/preparation-tickets/amendments?stationId=" + kitchen.getId()))
+                .andExpect(status().isUnauthorized());
+        // The bar has not started, so it has nothing to decide.
+        awaiting(bar, "BAR").andExpect(jsonPath("$.length()").value(0));
+        reject(bar, "BAR", order, id, "Nein").andExpect(status().isConflict());
+        approve(kitchen, "KITCHEN", order(OTHER_TABLE, pasta), id).andExpect(status().isNotFound());
+        assertThat(ticketItems(bar, order)).singleElement().extracting(PreparationItem::quantity).isEqualTo(1);
+    }
+
+    @Test
+    void anEditedAmendmentNeedsNewApprovals() throws Exception {
+        String order = order(TABLE, pasta, water);
+        advance(kitchen, order, Status.IN_PROGRESS);
+        advance(bar, order, Status.IN_PROGRESS);
+        String water = change(order, "Mineralwasser", 2, null);
+        String id = id(amend(order, "Mehr", change(order, "Pasta", 2, null), water));
+        approve(kitchen, "KITCHEN", order, id).andExpect(status().isNoContent());
+        int seen = version(id);
+
+        edit(id, seen, "Noch mehr", change(order, "Pasta", 3, null) + "," + water)
+                .andExpect(jsonPath("$.status").value("PENDING"));
+        decide(bar, "BAR", order, id, "approval", "{\"version\":%d}".formatted(seen)).andExpect(status().isConflict());
+        approve(bar, "BAR", order, id).andExpect(status().isNoContent());
+        assertThat(ticketItems(kitchen, order)).singleElement().extracting(PreparationItem::quantity).isEqualTo(1);
+        approve(kitchen, "KITCHEN", order, id).andExpect(status().isNoContent());
+        assertThat(ticketItems(kitchen, order)).singleElement().extracting(PreparationItem::quantity).isEqualTo(3);
+    }
+
+    @Test
+    void finishedItemsOnlyChangeWithApprovalAndDeliveredOnesNever() throws Exception {
+        String order = order(TABLE, pasta);
+        advance(kitchen, order, Status.IN_PROGRESS);
+        advance(kitchen, order, Status.READY);
+
+        // More servings are new work for the kitchen.
+        String more = id(amend(order, "Eine mehr", change(order, "Pasta", 2, null)));
+        approve(kitchen, "KITCHEN", order, more).andExpect(status().isNoContent());
+        assertThat(ticket(kitchen, order).getStatus()).isEqualTo(Status.IN_PROGRESS);
+        advance(kitchen, order, Status.READY);
+
+        String less = id(amend(order, "Eine weniger", change(order, "Pasta", 1, null)));
+        assertThat(ticketItems(kitchen, order)).singleElement().extracting(PreparationItem::quantity).isEqualTo(2);
+        approve(kitchen, "KITCHEN", order, less).andExpect(status().isNoContent());
+        assertThat(ticket(kitchen, order).getStatus()).isEqualTo(Status.READY);
+
+        String late = id(amend(order, "Zu spät", change(order, "Pasta", 0, null)));
+        advance(kitchen, order, Status.DELIVERED);
+        approve(kitchen, "KITCHEN", order, late).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail").value(containsString("ausgeliefert")));
+        assertThat(ticketItems(kitchen, order)).singleElement().extracting(PreparationItem::quantity).isEqualTo(1);
+        reject(kitchen, "KITCHEN", order, late, "Schon serviert").andExpect(status().isNoContent());
+    }
+
+    @Test
+    void approvedRemovalOfEverythingCancelsAStartedTicket() throws Exception {
+        String order = order(TABLE, pasta);
+        advance(kitchen, order, Status.IN_PROGRESS);
+        String id = id(amend(order, "Gast geht", change(order, "Pasta", 0, null)));
+
+        approve(kitchen, "KITCHEN", order, id).andExpect(status().isNoContent());
+        assertThat(ticket(kitchen, order).getStatus()).isEqualTo(Status.CANCELLED);
+        assertThat(ticket(kitchen, order).getCancellationReason()).isEqualTo("Gast geht");
+        mvc.perform(get(TABLE + "/orders")).andExpect(jsonPath("$[0].order.total").value(0));
+    }
+
+    @Test
     void searchesByTableStatusAndDate() throws Exception {
         String first = order(TABLE, pasta);
         String second = order(OTHER_TABLE, water);
@@ -364,6 +503,39 @@ class AmendmentIntegrationTests {
     private ResultActions edit(String id, int version, String reason, String change) throws Exception {
         return mvc.perform(put("/service/amendments/" + id).contentType(MediaType.APPLICATION_JSON)
                 .content("{\"version\":%d,\"reason\":\"%s\",\"changes\":[%s]}".formatted(version, reason, change)));
+    }
+
+    private ResultActions awaiting(PreparationStation station, String role) throws Exception {
+        return mvc.perform(get("/preparation-tickets/amendments?stationId=" + station.getId()).with(staff(role)));
+    }
+
+    private ResultActions approve(PreparationStation station, String role, String order, String id) throws Exception {
+        return decide(station, role, order, id, "approval", "{\"version\":%d}".formatted(version(id)));
+    }
+
+    private ResultActions reject(PreparationStation station, String role, String order, String id, String reason)
+            throws Exception {
+        return decide(station, role, order, id, "rejection",
+                "{\"version\":%d,\"reason\":\"%s\"}".formatted(version(id), reason));
+    }
+
+    private ResultActions decide(PreparationStation station, String role, String order, String id, String decision,
+                                 String body) throws Exception {
+        return mvc.perform(post("/preparation-tickets/%s/amendments/%s/%s"
+                .formatted(ticket(station, order).getId(), id, decision))
+                .with(staff(role)).contentType(MediaType.APPLICATION_JSON).content(body));
+    }
+
+    private int version(String id) {
+        return amendments.findById(UUID.fromString(id)).orElseThrow().version.intValue();
+    }
+
+    private static RequestPostProcessor staff(String role) {
+        return request -> {
+            request.setUserPrincipal(() -> role + "-01");
+            request.addUserRole(role);
+            return request;
+        };
     }
 
     private String change(String order, String product, int quantity, String note) {

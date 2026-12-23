@@ -99,6 +99,13 @@ public class PreparationTicketService {
     }
 
     @Transactional(readOnly = true)
+    public List<PreparationTicket> started(UUID stationId, Set<Type> permittedTypes) {
+        requireStation(stationId, permittedTypes);
+        return tickets.search(stationId, Set.of(Status.IN_PROGRESS, Status.READY), "", null, null, Pageable.unpaged())
+                .getContent();
+    }
+
+    @Transactional(readOnly = true)
     public Page<PreparationTicketResponse> search(UUID stationId, Set<Type> permittedTypes, Set<Status> statuses,
                                                    String tableName, Instant from, Instant until, Pageable page) {
         requireStation(stationId, permittedTypes);
@@ -184,7 +191,7 @@ public class PreparationTicketService {
         return ticket;
     }
 
-    private static void requireAccess(PreparationStation station, Set<Type> permittedTypes) {
+    public static void requireAccess(PreparationStation station, Set<Type> permittedTypes) {
         if (!permittedTypes.contains(station.getType())) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Keine Berechtigung für diese Station.");
         }

@@ -146,6 +146,28 @@ describe('TableOrders', () => {
         expect(page.element.querySelectorAll('input')[2].value).toBe('2');
     });
 
+    it('shows why the station rejected an amendment', () => {
+        const rejected: Amendment = {
+            ...pending,
+            status: 'REJECTED',
+            history: [
+                ...pending.history,
+                {
+                    ...pending.history[0],
+                    action: 'REJECTED',
+                    author: 'Küche',
+                    reason: 'Schon auf dem Teller',
+                },
+            ],
+        };
+        const { element } = open({ ...order, amendments: [rejected] });
+        const summary = element.querySelector('app-amendment-summary')!.textContent;
+        expect(summary).toContain('Abgelehnt');
+        expect(summary).toContain('Grund: Allergie');
+        expect(summary).toContain('Ablehnungsgrund: Schon auf dem Teller');
+        expect(element.textContent).not.toContain('Korrektur bearbeiten');
+    });
+
     it('cancels a pending amendment', () => {
         const page = open({ ...order, amendments: [pending] });
         page.click('Korrektur zurückziehen');
