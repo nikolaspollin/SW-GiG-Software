@@ -1,8 +1,8 @@
 import { DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, computed, DestroyRef, inject, signal } from '@angular/core';
+import { Component, computed, DestroyRef, inject, linkedSignal, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { form, FormField, maxLength } from '@angular/forms/signals';
+import { form, FormField, maxLength, min, required, validate } from '@angular/forms/signals';
 import {
     catchError,
     EMPTY,
@@ -13,7 +13,7 @@ import {
     Subscription,
     timer,
 } from 'rxjs';
-import { preparationErrorMessage } from './preparation-api';
+import { PreparationApi, preparationErrorMessage } from './preparation-api';
 import {
     QueueAccess,
     QueueStation,
@@ -35,6 +35,7 @@ const EMPTY_FILTERS: TicketFilters = { tableName: '', status: 'OPEN', from: '', 
 })
 export class PreparationTicketsPage {
     private readonly api = inject(TicketApi);
+    private readonly stations = inject(PreparationApi);
     private readonly destroyRef = inject(DestroyRef);
     private polling?: Subscription;
     private appliedFilters = EMPTY_FILTERS;
@@ -48,6 +49,18 @@ export class PreparationTicketsPage {
     readonly message = signal('');
     readonly filters = signal<TicketFilters>(EMPTY_FILTERS);
     readonly filterForm = form(this.filters, (path) => maxLength(path.tableName, 120));
+    private readonly capacity = computed(() => this.results()?.station?.capacity);
+    readonly availability = linkedSignal(() => ({
+        capacity: this.capacity() ?? 1,
+        acceptingOrders: this.station()?.acceptingOrders ?? false,
+    }));
+    readonly availabilityForm = form(this.availability, (path) => {
+        required(path.capacity);
+        min(path.capacity, 1);
+        validate(path.capacity, ({ value }) =>
+            Number.isInteger(value()) ? null : { kind: 'integer' },
+        );
+    });
     readonly statuses = {
         QUEUED: 'Wartet',
         IN_PROGRESS: 'In Arbeit',
@@ -180,6 +193,17 @@ export class PreparationTicketsPage {
             });
     }
 
+    saveAvailability(event: Event) {
+        event.preventDefault();
+        const result = this.results();
+        if (!result?.station || !result.canChangeAvailability || this.availabilityForm().invalid())
+            return;
+        this.save(
+            this.stations.changeAvailability(result.station.id, this.availability()),
+            'Annahme und Kapazität gespeichert.',
+        );
+    }
+
     tableLabel(name: string) {
         return /^tisch\b/i.test(name) ? name : `Tisch ${name}`;
     }
@@ -233,7 +257,7 @@ export class PreparationTicketsPage {
                 next: (result) => this.message.set(result || message),
                 error: (error) =>
                     this.error.set(
-                        preparationErrorMessage(error, 'Auftrag konnte nicht geändert werden.'),
+                        preparationErrorMessage(error, 'Änderung konnte nicht gespeichert werden.'),
                     ),
             });
     }

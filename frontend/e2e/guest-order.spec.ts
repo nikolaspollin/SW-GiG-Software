@@ -17,13 +17,16 @@ test.beforeEach(async ({ request }) => {
     await emptyCart(request, 'demo-table-2');
 });
 
-test('guest places the cart as an order and sees what was confirmed', async ({ page, request }) => {
-    await addItem(request, 'demo-table-1', {
+test('guest orders without a staff login and sees the confirmation', async ({ page }) => {
+    await page.context().clearCookies();
+    await page.context().setExtraHTTPHeaders({});
+    expect((await page.request.get('/api/auth/me')).status()).toBe(401);
+    await addItem(page.request, 'demo-table-1', {
         productId: menu!.pasta,
         quantity: 2,
         note: 'No garlic',
     });
-    await addItem(request, 'demo-table-1', { productId: menu!.water, quantity: 1 });
+    await addItem(page.request, 'demo-table-1', { productId: menu!.water, quantity: 1 });
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/cart#access=demo-table-1');
     await expect(page.getByText('Total: €28.20')).toBeVisible();

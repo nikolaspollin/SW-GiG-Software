@@ -38,6 +38,25 @@
                     Neue Bestellungen annehmen
                 </label>
             }
+            <fieldset>
+                <legend>Personal für Pause und Kapazität</legend>
+                @if (staff(); as members) {
+                    @for (member of members; track member.id) {
+                        <label class="check">
+                            <input
+                                type="checkbox"
+                                [checked]="selectedStaff().includes(member.id)"
+                                (change)="toggleStaff(member.id)"
+                            />
+                            {{ member.name }} ({{ member.email }})
+                        </label>
+                    } @empty {
+                        <p class="muted hint">Keine aktive Person mit passender Rolle.</p>
+                    }
+                } @else {
+                    <p class="error hint">Die Personalliste konnte nicht geladen werden.</p>
+                }
+            </fieldset>
             <div class="form-actions">
                 <button type="submit" class="primary" [disabled]="stationForm().invalid()">
                     Station speichern

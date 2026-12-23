@@ -4,6 +4,8 @@ Servicekräfte korrigieren eine abgeschickte Bestellung unter `/service/tables/<
 
 Die ursprüngliche Bestellung (`CustomerOrder`) bleibt unverändert. Angezeigt wird sie mit allen übernommenen Korrekturen, auch in der Gastansicht. Es gelten weiter die Preise vom Zeitpunkt der Bestellung.
 
+Nur Service und Leitung dürfen korrigieren ([Login](T01-US41-login.md)). Ihre E-Mail-Adresse steht im Verlauf.
+
 ## Ablauf
 
 | Status | Bedeutung |
@@ -33,7 +35,6 @@ Fehler: 409 bei geschlossenem Tisch, veralteter `version`, schon offener oder ab
 
 ## Offen
 
-- Login (US41): `AmendmentController` braucht `@PreAuthorize("hasAnyRole('SERVICE', 'MANAGER')")`, die Route `service/amendments` den `roleGuard` und `AmendmentIntegrationTests` `@WithManagerSession`. Bis dahin steht als Person „Service“ im Verlauf.
 - Freigabe durch die Station folgt mit US22.
 - Extras lassen sich erst ändern, wenn Produkte welche haben (US13).
 - Offene Korrekturen geschlossener Tische kann man nur über die API zurückziehen.

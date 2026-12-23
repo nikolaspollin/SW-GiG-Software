@@ -2,6 +2,7 @@ package de.oth.swgigbackend.preparation.persistence;
 
 import de.oth.swgigbackend.preparation.domain.PreparationStation;
 import de.oth.swgigbackend.preparation.domain.PreparationStation.Type;
+import de.oth.swgigbackend.staff.domain.Role;
 import jakarta.persistence.LockModeType;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -17,6 +18,12 @@ public interface PreparationStationRepository extends JpaRepository<PreparationS
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select s from PreparationStation s where s.id in :ids order by s.id")
     List<PreparationStation> findAllByIdForUpdate(Collection<UUID> ids);
+
+    @Query("""
+            select count(m) > 0 from PreparationStation s join s.staff m join m.roles r
+            where s.id = :stationId and m.id = :staffId and m.active = true and r.name = :role
+            """)
+    boolean hasAssignedStaff(UUID stationId, UUID staffId, Role.Name role);
 
     @Query("""
             select s from PreparationStation s

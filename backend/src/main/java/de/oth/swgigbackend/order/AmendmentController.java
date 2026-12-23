@@ -12,6 +12,7 @@ import org.springframework.data.web.PagedModel;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -38,6 +39,7 @@ import java.util.UUID;
  */
 @RestController
 @RequestMapping("/service")
+@PreAuthorize("hasAnyRole('SERVICE', 'MANAGER')")
 public class AmendmentController {
     private final AmendmentService service;
 
@@ -67,19 +69,19 @@ public class AmendmentController {
     @ResponseStatus(HttpStatus.CREATED)
     public AmendmentView create(@PathVariable UUID orderId, @Valid @RequestBody AmendmentDtos.CreateInput input,
                                 Principal user) {
-        return service.create(orderId, authorName(user), input);
+        return service.create(orderId, user.getName(), input);
     }
 
     @PutMapping("/amendments/{id}")
     public AmendmentView edit(@PathVariable UUID id, @Valid @RequestBody AmendmentDtos.EditInput input,
                               Principal user) {
-        return service.edit(id, authorName(user), input);
+        return service.edit(id, user.getName(), input);
     }
 
     // Cancelled amendments are kept for the history.
     @DeleteMapping("/amendments/{id}")
     public AmendmentView cancel(@PathVariable UUID id, Principal user) {
-        return service.cancel(id, authorName(user));
+        return service.cancel(id, user.getName());
     }
 
     @ExceptionHandler(ResponseStatusException.class)
@@ -91,10 +93,5 @@ public class AmendmentController {
     ProblemDetail handleConcurrentChange() {
         return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT,
                 "Die Bestellung wird gerade geändert. Bitte erneut versuchen.");
-    }
-
-    // There is no staff login on main yet (US41).
-    private static String authorName(Principal user) {
-        return user == null ? "Service" : user.getName();
     }
 }

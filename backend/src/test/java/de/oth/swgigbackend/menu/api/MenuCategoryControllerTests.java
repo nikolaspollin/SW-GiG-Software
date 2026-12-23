@@ -9,6 +9,7 @@ import de.oth.swgigbackend.menu.domain.RegularServingDays;
 import de.oth.swgigbackend.menu.domain.ServingTimeWindow;
 import de.oth.swgigbackend.menu.persistence.MenuCategoryRepository;
 import de.oth.swgigbackend.menu.persistence.MenuRepository;
+import de.oth.swgigbackend.security.WithManagerSession;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -37,6 +38,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @SpringBootTest
 @AutoConfigureMockMvc
+@WithManagerSession
 class MenuCategoryControllerTests {
     private static final String COLLECTION = "/menus/{menuId}/categories";
     private static final String ASSIGNMENT = COLLECTION + "/{assignmentId}";

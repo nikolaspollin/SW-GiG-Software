@@ -11,6 +11,7 @@ import de.oth.swgigbackend.preparation.persistence.PreparationTicketRepository;
 import de.oth.swgigbackend.preparation.persistence.RoutingRuleRepository;
 import de.oth.swgigbackend.product.domain.Product;
 import de.oth.swgigbackend.product.persistence.ProductRepository;
+import de.oth.swgigbackend.security.WithManagerSession;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -50,6 +51,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         "gig.email.token=test-token", "gig.email.sender=gig@example.com"})
 @AutoConfigureMockMvc
 @ActiveProfiles("cart-demo")
+@WithManagerSession
 class ServiceOrderIntegrationTests {
     private static final String TABLE = "/service/tables/00000000-0000-0000-0000-000000000001";
     private static final String OTHER_TABLE = "/service/tables/00000000-0000-0000-0000-000000000002";

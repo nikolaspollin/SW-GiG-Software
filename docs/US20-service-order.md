@@ -28,10 +28,10 @@ Ohne Schlüssel oder Absender wird nichts verschickt und die Bestätigung als `F
 
 ```bash
 cd backend
-GIG_EMAIL_TOKEN=<schlüssel> GIG_EMAIL_SENDER=<absender> ./mvnw spring-boot:run -Dspring-boot.run.profiles=cart-demo,demo-data
+GIG_EMAIL_TOKEN=<schlüssel> GIG_EMAIL_SENDER=<absender> ./mvnw spring-boot:run -Dspring-boot.run.profiles=cart-demo,demo-data,demo-accounts
 ```
 
-Danach `http://localhost:4200/service/tables` öffnen. Die Gastansicht dazu ist `http://localhost:4200/cart#access=demo-table-1`.
+Danach `http://localhost:4200/service/tables` öffnen und als [Service oder Leitung](T01-US41-login.md) anmelden. Nur diese beiden Rollen dürfen für Tische bestellen. Die Gastansicht dazu ist `http://localhost:4200/cart#access=demo-table-1`.
 
 ## API
 
@@ -45,7 +45,6 @@ Fehler wie in US19. 409 bedeutet hier auch: Der Tisch hat keine offene Sitzung. 
 
 ## Offen
 
-- Login (US41): `ServiceOrderController` braucht wie `ServiceDraftController` `@PreAuthorize("hasAnyRole('SERVICE', 'MANAGER')")`. `/orders` ist im Vorschlag für #8 schon für Gäste freigegeben.
 - Echter Versand: Es fehlt noch ein Brevo-Konto mit Schlüssel und bestätigtem Absender. Getestet ist bisher gegen einen lokalen HTTP-Server.
 - Wird der Server während des Versands beendet, bleibt die Bestätigung auf `PENDING`. Ein erneuter Versand ist nicht vorgesehen.
 - E-Mail-Adressen werden noch nicht gelöscht. Das sollte mit dem Schließen der Tischsitzung (F03) passieren.

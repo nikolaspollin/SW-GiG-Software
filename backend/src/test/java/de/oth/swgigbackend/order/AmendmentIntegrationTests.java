@@ -15,6 +15,7 @@ import de.oth.swgigbackend.preparation.persistence.PreparationTicketRepository;
 import de.oth.swgigbackend.preparation.persistence.RoutingRuleRepository;
 import de.oth.swgigbackend.product.domain.Product;
 import de.oth.swgigbackend.product.persistence.ProductRepository;
+import de.oth.swgigbackend.security.WithManagerSession;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -53,6 +54,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest(properties = "spring.datasource.url=jdbc:h2:mem:amendment-tests;DB_CLOSE_DELAY=-1")
 @AutoConfigureMockMvc
 @ActiveProfiles("cart-demo")
+@WithManagerSession
 class AmendmentIntegrationTests {
     private static final String TABLE = "/service/tables/00000000-0000-0000-0000-000000000001";
     private static final String OTHER_TABLE = "/service/tables/00000000-0000-0000-0000-000000000002";
@@ -110,7 +112,7 @@ class AmendmentIntegrationTests {
                 .andExpect(jsonPath("$.orderId").value(order))
                 .andExpect(jsonPath("$.tableName").value("Tisch 1"))
                 .andExpect(jsonPath("$.reason").value("Gast hat sich umentschieden"))
-                .andExpect(jsonPath("$.author").value("Service"))
+                .andExpect(jsonPath("$.author").value("manager-test"))
                 .andExpect(jsonPath("$.changes[0].itemId").value(itemId(order, "Pasta")))
                 .andExpect(jsonPath("$.changes[0].previousQuantity").value(1))
                 .andExpect(jsonPath("$.changes[0].quantity").value(0))
