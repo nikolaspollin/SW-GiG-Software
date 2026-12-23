@@ -87,12 +87,24 @@ Beim ersten Wechsel zu `READY` sendet der `ProductionNotificationService` nach d
 - Die Auftrags-API nutzt die Rollen `KITCHEN`, `BAR`, `SERVICE` und `MANAGER` und die angemeldete Person aus [T01](T01-US41-login.md).
 - Eine Stornierung ändert den Vorbereitungsstatus. Die Anpassung der Rechnung gehört zum Bestell- und Abrechnungsablauf.
 
-## Vorprüfung der Anzeige (US44)
+## Lasttest der Auftragsanzeigen (US44)
 
-Lokaler Test vom 19.12.2026 mit H2 und Chromium. Dafür wurden die Bestellabgabe aus PR #7 (`3788800`) und die Anmeldung aus PR #8 (`adef74c`) zusammen mit US26/28 getestet. Nur im Testaufbau waren `/orders/**` für Gäste freigegeben und die 20 Demo-Tische verfügbar. Die Profile waren `cart-demo,demo-data,demo-accounts`.
+Den [Lasttest](../frontend/e2e/queue-load.spec.ts) im Ordner `frontend` einzeln starten. Playwright startet die Anwendung mit einer leeren H2-Datenbank und den Profilen `cart-demo,demo-accounts`. Die normale Demo hat weiterhin zwei Tische.
 
-1. Über den Warenkorb für jeden Tisch fünf einzelne Portionen Pasta und fünf Wasser bestellen. Küche und Schänke öffnen und je 100 offene Positionen prüfen.
-2. Nacheinander pro Tisch eine weitere Pasta und ein Wasser mit eindeutiger Notiz bestellen. Vom Start von `POST /api/orders` messen, bis die Notiz auf beiden Anzeigen erscheint.
-3. Eine Bestellung mit demselben Schlüssel wiederholen, beide Seiten neu laden und die Schänke kurz offline schalten. Der Warnhinweis muss nach der Rückkehr verschwinden. Pro Station bleiben 40 Aufträge mit 120 Positionen.
+```bash
+GIG_DEMO_TABLES=20 npm run test:e2e -- queue-load.spec.ts
+```
 
-Alle 20 Bestellungen erschienen innerhalb von drei Sekunden. Das 95. Perzentil lag bei 1,994 Sekunden, das Maximum bei 2,007 Sekunden. Nach dem Wiederverbinden gab es keine doppelten Aufträge. Die Abnahme auf dem gemeinsamen Stand steht noch aus.
+Unter Windows gilt die Einstellung mit diesem Befehl nur für den Testlauf.
+
+```powershell
+cmd /c "set GIG_DEMO_TABLES=20&& npm run test:e2e -- queue-load.spec.ts"
+```
+
+Die Gäste bestellen ohne Personal-Login an 20 Tischen je fünf Portionen Pasta und fünf Wasser. Küche und Schänke melden sich getrennt an und sehen je 100 offene Positionen.
+
+Danach bestellt jeder Tisch noch einmal Pasta und Wasser. Der Test misst ab dem Absenden von `POST /api/orders`, bis die Bestellnotiz auf beiden Anzeigen sichtbar ist. Mindestens 19 von 20 Bestellungen müssen innerhalb von drei Sekunden erscheinen.
+
+Bei einem Verbindungsabbruch muss die Schänke eine Warnung anzeigen. Nach dem Wiederverbinden verschwindet sie. Auch nach dem Neuladen bleiben pro Station genau 40 Aufträge mit 120 Positionen sichtbar.
+
+Im lokalen Lauf mit Chromium am 23.12.2026 erschienen alle 20 Bestellungen rechtzeitig. Das 95. Perzentil lag bei 2,315 Sekunden, der Höchstwert bei 2,318 Sekunden. Nach dem Wiederverbinden und Neuladen gab es keine doppelten Aufträge.
