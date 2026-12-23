@@ -11,6 +11,7 @@ import de.oth.swgigbackend.preparation.domain.TicketReassignment;
 import de.oth.swgigbackend.preparation.persistence.PreparationStationRepository;
 import de.oth.swgigbackend.preparation.persistence.PreparationTicketRepository;
 import de.oth.swgigbackend.preparation.persistence.TicketReassignmentRepository;
+import de.oth.swgigbackend.security.StaffUserDetails;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -84,12 +85,12 @@ public class PreparationTicketService {
     }
 
     @Transactional(readOnly = true)
-    public PreparationTicketResponse.OpenQueue open(UUID stationId, Set<Type> permittedTypes) {
+    public PreparationTicketResponse.OpenQueue open(UUID stationId, Set<Type> permittedTypes, StaffUserDetails user) {
         var station = requireStation(stationId, permittedTypes);
         var open = tickets.search(stationId, PreparationTicket.OPEN_STATUSES, "", null, null, Pageable.unpaged())
                 .map(PreparationTicketResponse::from);
         return new PreparationTicketResponse.OpenQueue(PreparationStationResponse.from(station, open.getTotalElements()),
-                open.getContent(), new PagedModel<>(open).getMetadata());
+                routing.canChangeAvailability(station, user), open.getContent(), new PagedModel<>(open).getMetadata());
     }
 
     @Transactional(readOnly = true)

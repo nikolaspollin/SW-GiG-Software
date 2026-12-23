@@ -13,8 +13,8 @@ import java.util.UUID;
 public record PreparationTicketResponse(UUID id, UUID orderId, UUID stationId, String stationName, String tableName,
                                         Instant submittedAt, Long openMinutes, Status status, boolean urgent,
                                         String cancellationReason, List<PreparationItem> items) {
-    public record OpenQueue(PreparationStationResponse station, List<PreparationTicketResponse> content,
-                            PagedModel.PageMetadata page) {}
+    public record OpenQueue(PreparationStationResponse station, boolean canChangeAvailability,
+                            List<PreparationTicketResponse> content, PagedModel.PageMetadata page) {}
 
     public static PreparationTicketResponse from(PreparationTicket ticket) {
         var submittedAt = ticket.getSubmittedAt();

@@ -48,6 +48,7 @@ export interface TicketPage {
     content: Ticket[];
     page: StationPage['page'];
     station?: Station;
+    canChangeAvailability?: boolean;
 }
 
 @Service()

@@ -2,6 +2,8 @@ package de.oth.swgigbackend.preparation.api;
 
 import de.oth.swgigbackend.preparation.application.PreparationStationService;
 import de.oth.swgigbackend.preparation.domain.PreparationStation.Type;
+import de.oth.swgigbackend.security.StaffUserDetails;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -14,6 +16,7 @@ import org.springframework.data.web.PagedModel;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -54,8 +57,22 @@ public class PreparationStationController {
 
     @GetMapping("/preparation-stations/{id}")
     @PreAuthorize("isAuthenticated()")
-    public PreparationStationResponse.Details getStation(@PathVariable UUID id) {
-        return service.getStation(id);
+    public PreparationStationResponse.Details getStation(@PathVariable UUID id, HttpServletRequest user) {
+        return service.getStation(id, user.isUserInRole("MANAGER"));
+    }
+
+    @GetMapping("/preparation-stations/staff")
+    public List<PreparationStationResponse.StaffOption> staffOptions() {
+        return service.staffOptions();
+    }
+
+    @PutMapping("/preparation-stations/{id}/availability")
+    @PreAuthorize("hasAnyRole('KITCHEN', 'BAR', 'MANAGER')")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void changeAvailability(@PathVariable UUID id,
+                                   @Valid @RequestBody PreparationStationRequest.Availability request,
+                                   @AuthenticationPrincipal StaffUserDetails user) {
+        service.changeAvailability(id, request, user);
     }
 
     @PostMapping("/preparation-stations")

@@ -110,7 +110,7 @@ Ein lauffähiges Beispiel mit Tests steht in `SecurityIntegrationTests` (`RolePr
 | `CartController` | `/order-drafts/**` | `permitAll()` (Gäste, siehe Grundregel) |
 | `OrderController` | `/orders/**` | `permitAll()` (Gäste, nur Bestellungen der eigenen Tischsitzung) |
 | `ServiceDraftController` | `/service/**` | `SERVICE` oder `MANAGER` |
-| `PreparationStationController` | `/preparation-stations/**`, `/station-routing-rules/**` | `GET` angemeldet, Änderungen `MANAGER` |
+| `PreparationStationController` | `/preparation-stations/**`, `/station-routing-rules/**` | Lesen für Personal, Personalauswahl und Änderungen nur für `MANAGER`. Zugewiesene Personen dürfen auch Annahme und Kapazität ihrer Station ändern. |
 | `PreparationTicketController` | `/preparation-tickets/**` | angemeldet (die Rollenprüfungen per `isUserInRole` bleiben im Code) |
 
 `isUserInRole("MANAGER")` im Code (z. B. bei der Umbuchung von Tickets) funktioniert weiterhin. Die angemeldete Person lässt sich über `@AuthenticationPrincipal StaffUserDetails user` oder `request.getUserPrincipal()` lesen.

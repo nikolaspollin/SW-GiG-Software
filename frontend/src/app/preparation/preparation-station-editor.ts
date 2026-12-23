@@ -9,7 +9,7 @@ import {
     viewChild,
 } from '@angular/core';
 import { form, FormField, maxLength, min, required, validate } from '@angular/forms/signals';
-import { RoutingOptions, RoutingRule, RuleFields, Station, StationFields } from './preparation-api';
+import { RoutingRule, RuleFields, Station, StationFields, StationOptions } from './preparation-api';
 
 const NEW_STATION: StationFields = {
     name: '',
@@ -34,7 +34,7 @@ export class PreparationStationEditor {
     private readonly heading = viewChild.required<ElementRef<HTMLElement>>('heading');
     readonly initial = input<Station | null>(null);
     readonly rules = input<RoutingRule[]>([]);
-    readonly options = input.required<RoutingOptions>();
+    readonly options = input.required<StationOptions>();
     readonly busy = input(false);
     readonly serverError = input('');
     readonly saved = output<StationFields>();
@@ -58,6 +58,10 @@ export class PreparationStationEditor {
             Number.isInteger(value()) ? null : { kind: 'integer' },
         );
     });
+    readonly staff = computed(() =>
+        this.options().staff?.filter((member) => member.type === this.stationValues().type),
+    );
+    readonly selectedStaff = linkedSignal(() => this.initial()?.staffIds ?? []);
     readonly ruleValues = signal<RuleFields>(NEW_RULE);
     readonly ruleForm = form(this.ruleValues, (path) => required(path.targetId));
     readonly targetName = computed(() =>
@@ -84,11 +88,24 @@ export class PreparationStationEditor {
         return option.archived ? option.label + ' · Archiviert' : option.label;
     }
 
+    toggleStaff(id: string) {
+        this.selectedStaff.update((ids) =>
+            ids.includes(id) ? ids.filter((entry) => entry !== id) : [...ids, id],
+        );
+    }
+
     saveStation(event: Event) {
         event.preventDefault();
         if (this.busy() || this.stationForm().invalid()) return;
         const fields = this.stationValues();
-        this.saved.emit({ ...fields, name: fields.name.trim() });
+        const initial = this.initial();
+        const updated = { ...fields, name: fields.name.trim() };
+        if (fields.type !== initial?.type || this.selectedStaff() !== initial.staffIds) {
+            updated.staffIds = this.staff()
+                ?.filter((member) => this.selectedStaff().includes(member.id))
+                .map((member) => member.id);
+        }
+        this.saved.emit(updated);
     }
 
     editRule(rule: RoutingRule) {
