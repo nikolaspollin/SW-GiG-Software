@@ -15,7 +15,9 @@ import de.oth.swgigbackend.preparation.persistence.PreparationTicketRepository;
 import de.oth.swgigbackend.preparation.persistence.RoutingRuleRepository;
 import de.oth.swgigbackend.product.domain.Product;
 import de.oth.swgigbackend.product.persistence.ProductRepository;
+import de.oth.swgigbackend.security.StaffUserDetails;
 import de.oth.swgigbackend.security.WithManagerSession;
+import de.oth.swgigbackend.staff.persistence.StaffRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -25,6 +27,7 @@ import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.math.BigDecimal;
@@ -41,6 +44,7 @@ import static org.assertj.core.api.Assertions.tuple;
 import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -53,7 +57,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 /** US21 (F11): service staff correct submitted orders. */
 @SpringBootTest(properties = "spring.datasource.url=jdbc:h2:mem:amendment-tests;DB_CLOSE_DELAY=-1")
 @AutoConfigureMockMvc
-@ActiveProfiles("cart-demo")
+@ActiveProfiles({"cart-demo", "demo-accounts"})
 @WithManagerSession
 class AmendmentIntegrationTests {
     private static final String TABLE = "/service/tables/00000000-0000-0000-0000-000000000001";
@@ -69,6 +73,7 @@ class AmendmentIntegrationTests {
     @Autowired private PreparationStationRepository stations;
     @Autowired private ProductRepository products;
     @Autowired private CategoryRepository categories;
+    @Autowired private StaffRepository accounts;
 
     private Product pasta;
     private Product pizza;
@@ -112,7 +117,7 @@ class AmendmentIntegrationTests {
                 .andExpect(jsonPath("$.orderId").value(order))
                 .andExpect(jsonPath("$.tableName").value("Tisch 1"))
                 .andExpect(jsonPath("$.reason").value("Gast hat sich umentschieden"))
-                .andExpect(jsonPath("$.author").value("manager-test"))
+                .andExpect(jsonPath("$.author").value("Demo Manager"))
                 .andExpect(jsonPath("$.changes[0].itemId").value(itemId(order, "Pasta")))
                 .andExpect(jsonPath("$.changes[0].previousQuantity").value(1))
                 .andExpect(jsonPath("$.changes[0].quantity").value(0))
@@ -218,7 +223,7 @@ class AmendmentIntegrationTests {
                 .andExpect(jsonPath("$.status").value("APPLIED"));
         assertThat(ticketItems(bar, order)).singleElement().extracting(PreparationItem::quantity).isEqualTo(2);
         edit(id, newVersion + 1, "Zu spät", change(order, "Mineralwasser", 3, null)).andExpect(status().isConflict());
-        mvc.perform(delete("/service/amendments/" + id)).andExpect(status().isConflict());
+        mvc.perform(delete("/service/amendments/" + id).with(staff("MANAGER"))).andExpect(status().isConflict());
     }
 
     @Test
@@ -227,7 +232,7 @@ class AmendmentIntegrationTests {
         advance(kitchen, order, Status.IN_PROGRESS);
         String id = id(amend(order, "Allergie", change(order, "Pasta", 0, null)));
 
-        mvc.perform(delete("/service/amendments/" + id))
+        mvc.perform(delete("/service/amendments/" + id).with(staff("MANAGER")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("CANCELLED"))
                 .andExpect(jsonPath("$.history[1].action").value("CANCELLED"));
@@ -235,7 +240,7 @@ class AmendmentIntegrationTests {
         assertThat(ticketItems(kitchen, order)).hasSize(1);
         amend(order, "Neuer Versuch", change(order, "Pasta", 2, null)).andExpect(status().isCreated());
         mvc.perform(get("/service/amendments")).andExpect(jsonPath("$.page.totalElements").value(2));
-        mvc.perform(delete("/service/amendments/" + UUID.randomUUID())).andExpect(status().isNotFound());
+        mvc.perform(delete("/service/amendments/" + UUID.randomUUID()).with(staff("MANAGER"))).andExpect(status().isNotFound());
     }
 
     @Test
@@ -359,13 +364,20 @@ class AmendmentIntegrationTests {
     }
 
     private ResultActions amend(String order, String reason, String... changes) throws Exception {
-        return mvc.perform(post("/service/orders/" + order + "/amendments").contentType(MediaType.APPLICATION_JSON)
+        return mvc.perform(post("/service/orders/" + order + "/amendments").with(staff("MANAGER"))
+                .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"reason\":\"%s\",\"changes\":[%s]}".formatted(reason, String.join(",", changes))));
     }
 
     private ResultActions edit(String id, int version, String reason, String change) throws Exception {
-        return mvc.perform(put("/service/amendments/" + id).contentType(MediaType.APPLICATION_JSON)
+        return mvc.perform(put("/service/amendments/" + id).with(staff("MANAGER"))
+                .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"version\":%d,\"reason\":\"%s\",\"changes\":[%s]}".formatted(version, reason, change)));
+    }
+
+    // Amendments store the name of the account, which the mocked user of the class does not have.
+    private RequestPostProcessor staff(String role) {
+        return user(new StaffUserDetails(accounts.findByEmail(role.toLowerCase() + "@gig.local").orElseThrow()));
     }
 
     private String change(String order, String product, int quantity, String note) {

@@ -10,6 +10,7 @@ import {
 } from '@angular/core';
 import {
     applyEach,
+    FieldTree,
     form,
     FormField,
     max,
@@ -35,11 +36,36 @@ import type { Amendment, AmendmentInput } from './amendment-api';
             @for (item of fields.items; track $index) {
                 <fieldset>
                     <legend>{{ order().items[$index].name }}</legend>
-                    <label>Menge <input type="number" [formField]="item.quantity" /></label>
+                    <label>
+                        Menge
+                        <input
+                            type="number"
+                            [formField]="item.quantity"
+                            [attr.aria-invalid]="showError(item.quantity)"
+                            [attr.aria-describedby]="
+                                showError(item.quantity) ? 'quantity-error-' + $index : null
+                            "
+                        />
+                    </label>
+                    @if (showError(item.quantity)) {
+                        <p class="error" [id]="'quantity-error-' + $index" role="alert">
+                            Bitte gib eine ganze Zahl von 0 bis 99 ein.
+                        </p>
+                    }
                     <label class="note">Notiz <input [formField]="item.note" /></label>
                 </fieldset>
             }
-            <label>Grund <input [formField]="fields.reason" /></label>
+            <label>
+                Grund
+                <input
+                    [formField]="fields.reason"
+                    [attr.aria-invalid]="showError(fields.reason)"
+                    [attr.aria-describedby]="showError(fields.reason) ? 'reason-error' : null"
+                />
+            </label>
+            @if (showError(fields.reason)) {
+                <p class="error" id="reason-error" role="alert">Bitte gib einen Grund an.</p>
+            }
             <div class="actions">
                 <button type="submit" class="primary" [disabled]="!canSave()">
                     Korrektur speichern
@@ -86,6 +112,9 @@ import type { Amendment, AmendmentInput } from './amendment-api';
         .note {
             flex: 1 1 12rem;
         }
+        fieldset .error {
+            flex-basis: 100%;
+        }
     `,
 })
 export class AmendmentEditor {
@@ -131,6 +160,10 @@ export class AmendmentEditor {
 
     constructor() {
         afterNextRender(() => this.heading().nativeElement.focus());
+    }
+
+    showError(field: FieldTree<unknown>) {
+        return field().touched() && field().invalid();
     }
 
     submit(event: Event) {

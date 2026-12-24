@@ -122,6 +122,30 @@ describe('TableOrders', () => {
         expect(page.element.querySelector('app-amendment-editor')).toBeNull();
     });
 
+    it('explains invalid input once a field was left', () => {
+        const page = open(order);
+        page.click('Bestellung korrigieren');
+        const editor = page.element.querySelector('app-amendment-editor')!;
+        const [quantity, , , , reason] = editor.querySelectorAll('input');
+        expect(editor.querySelector('.error')).toBeNull();
+
+        for (const [index, field, value, valid, message] of [
+            [0, quantity, '100', '2', 'ganze Zahl von 0 bis 99'],
+            [4, reason, '   ', 'Allergie', 'Bitte gib einen Grund an.'],
+        ] as const) {
+            page.fill(index, value);
+            field.dispatchEvent(new Event('blur'));
+            page.fixture.detectChanges();
+            expect(field.getAttribute('aria-invalid')).toBe('true');
+            const error = editor.querySelector('#' + field.getAttribute('aria-describedby'));
+            expect(error?.textContent).toContain(message);
+
+            page.fill(index, valid);
+            expect(field.getAttribute('aria-invalid')).toBe('false');
+            expect(editor.querySelector('.error')).toBeNull();
+        }
+    });
+
     it('edits a pending amendment in its version and keeps the input after a conflict', () => {
         const page = open({ ...order, amendments: [pending] });
         expect(page.element.textContent).toContain('Wartet auf Freigabe');

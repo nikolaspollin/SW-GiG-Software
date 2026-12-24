@@ -153,7 +153,12 @@ test('service corrects an order and finds the correction again', async ({ page, 
     // The list still starts with an earlier order until it was loaded again.
     await expect(order).toContainText('15,70');
     await order.getByRole('button', { name: 'Bestellung korrigieren' }).click();
-    await order.getByRole('group', { name: 'Pasta' }).getByLabel('Menge').fill('2');
+    const quantity = order.getByRole('group', { name: 'Pasta' }).getByLabel('Menge');
+    await quantity.fill('100');
+    await quantity.blur();
+    await expect(quantity).toHaveAccessibleDescription(/ganze Zahl von 0 bis 99/);
+    await expectNoAccessibilityViolations(page);
+    await quantity.fill('2');
     await order.getByLabel('Grund').fill('Eine Portion mehr');
     await expectNoAccessibilityViolations(page);
     await expectToFitScreen(page);

@@ -4,7 +4,7 @@ Servicekräfte korrigieren eine abgeschickte Bestellung unter `/service/tables/<
 
 Die ursprüngliche Bestellung (`CustomerOrder`) bleibt unverändert. Angezeigt wird sie mit allen übernommenen Korrekturen, auch in der Gastansicht. Es gelten weiter die Preise vom Zeitpunkt der Bestellung.
 
-Nur Service und Leitung dürfen korrigieren ([Login](T01-US41-login.md)). Ihre E-Mail-Adresse steht im Verlauf.
+Nur Service und Leitung dürfen korrigieren ([Login](T01-US41-login.md)). Ihr Name steht im Verlauf.
 
 ## Ablauf
 
