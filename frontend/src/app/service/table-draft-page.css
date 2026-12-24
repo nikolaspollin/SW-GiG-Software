@@ -8,6 +8,9 @@ app-item-editor {
     display: block;
     margin-bottom: 1.5rem;
 }
+h1 {
+    overflow-wrap: anywhere;
+}
 .columns {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));

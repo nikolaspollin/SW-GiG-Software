@@ -78,4 +78,9 @@ export const routes: Routes = [
         title: 'Bestellung | GIG',
         loadComponent: () => import('./order/order-page').then((m) => m.OrderPage),
     },
+    {
+        path: 'feedback',
+        title: 'Feedback | GIG',
+        loadComponent: () => import('./feedback/feedback-page').then((m) => m.FeedbackPage),
+    },
 ];

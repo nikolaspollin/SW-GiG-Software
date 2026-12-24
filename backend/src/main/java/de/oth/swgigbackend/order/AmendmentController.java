@@ -2,6 +2,7 @@ package de.oth.swgigbackend.order;
 
 import de.oth.swgigbackend.order.AmendmentDtos.AmendmentView;
 import de.oth.swgigbackend.order.OrderAmendment.Status;
+import de.oth.swgigbackend.security.StaffUserDetails;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import org.springframework.data.domain.Pageable;
@@ -11,6 +12,7 @@ import org.springframework.data.web.PagedModel;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
@@ -23,7 +25,6 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-import java.security.Principal;
 import java.time.Instant;
 import java.util.EnumSet;
 import java.util.Set;
@@ -64,19 +65,19 @@ public class AmendmentController {
     @PostMapping("/orders/{orderId}/amendments")
     @ResponseStatus(HttpStatus.CREATED)
     public AmendmentView create(@PathVariable UUID orderId, @Valid @RequestBody AmendmentDtos.CreateInput input,
-                                Principal user) {
+                                @AuthenticationPrincipal StaffUserDetails user) {
         return service.create(orderId, user.getName(), input);
     }
 
     @PutMapping("/amendments/{id}")
     public AmendmentView edit(@PathVariable UUID id, @Valid @RequestBody AmendmentDtos.EditInput input,
-                              Principal user) {
+                              @AuthenticationPrincipal StaffUserDetails user) {
         return service.edit(id, user.getName(), input);
     }
 
     // Cancelled amendments are kept for the history.
     @DeleteMapping("/amendments/{id}")
-    public AmendmentView cancel(@PathVariable UUID id, Principal user) {
+    public AmendmentView cancel(@PathVariable UUID id, @AuthenticationPrincipal StaffUserDetails user) {
         return service.cancel(id, user.getName());
     }
 }

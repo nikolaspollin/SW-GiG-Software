@@ -70,7 +70,7 @@ Die Regeln sind zweistufig („mehrschichtige Absicherung“ aus der Security-Vo
    | Pfad | Regel |
    |------|-------|
    | `/auth/login`, `/error` | offen |
-   | `/order-drafts/**` und `/orders/**` | Gäste nutzen Warenkorb und Bestellung mit dem Tisch-Token im Header `Authorization`. Der Browser schickt diesen Header nie von sich aus mit, deshalb ist CSRF hier nicht nötig. |
+   | `/order-drafts/**`, `/orders/**` und `/feedback/**` | Gäste nutzen Warenkorb, Bestellung und Feedback mit dem Tisch-Token im Header `Authorization`. Der Browser schickt diesen Header nie von sich aus mit, deshalb ist CSRF hier nicht nötig. |
    | alles andere | angemeldet (sonst `401`) |
 
 2. **Regel pro Endpunkt** mit `@PreAuthorize` direkt am eigenen Controller (`@EnableMethodSecurity` ist aktiv). Falsche Rolle → `403`. Die Annotation über der Klasse gilt für alle Methoden. Eine Annotation an einer Methode ersetzt die der Klasse.
@@ -109,6 +109,7 @@ Ein lauffähiges Beispiel mit Tests steht in `SecurityIntegrationTests` (`RolePr
 | `ProductController` | `/products/**` | `GET` angemeldet, Änderungen `MANAGER` |
 | `CartController` | `/order-drafts/**` | `permitAll()` (Gäste, siehe Grundregel) |
 | `OrderController` | `/orders/**` | `permitAll()` (Gäste, nur Bestellungen der eigenen Tischsitzung) |
+| `FeedbackController` | `/feedback/**` | `permitAll()` (Gäste, nur Feedback der eigenen Tischsitzung) |
 | `ServiceDraftController` | `/service/**` | `SERVICE` oder `MANAGER` |
 | `PreparationStationController` | `/preparation-stations/**`, `/station-routing-rules/**` | Lesen für Personal, Personalauswahl und Änderungen nur für `MANAGER`. Zugewiesene Personen dürfen auch Annahme und Kapazität ihrer Station ändern. |
 | `ServiceOrderController`, `AmendmentController` | `/service/**` | `SERVICE` oder `MANAGER` |
