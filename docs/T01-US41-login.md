@@ -100,10 +100,12 @@ Ein lauffähiges Beispiel mit Tests steht in `SecurityIntegrationTests` (`RolePr
 | `@PreAuthorize("hasAnyRole('KITCHEN', 'BAR', 'MANAGER')")` | eine dieser Rollen |
 | `@PreAuthorize("permitAll()")` | ohne Login, z. B. für Gäste. Der Pfad muss **zusätzlich** in `SecurityConfiguration` mit `permitAll()` freigegeben werden, weil die Grundregel vorher greift. |
 
-**Vorschlag für die bestehenden Controller** (bis die Regeln gesetzt sind, ist `EndpointRoleRuleTests` rot):
+**Übersicht der gesetzten Regeln** (neue Controller bitte ergänzen):
 
-| Controller | Pfad | Vorschlag |
-|------------|------|-----------|
+| Controller | Pfad | Regel |
+|------------|------|-------|
+| `AuthController` | `/auth/me` | angemeldet |
+| `StaffController` | `/staff/**` | `MANAGER` |
 | `MenuController` | `/menus/**` | `GET` angemeldet, Änderungen `MANAGER` |
 | `CategoryController` | `/categories/**` | `GET` angemeldet, Änderungen `MANAGER` |
 | `ProductController` | `/products/**` | `GET` angemeldet, Änderungen `MANAGER` |
@@ -111,7 +113,7 @@ Ein lauffähiges Beispiel mit Tests steht in `SecurityIntegrationTests` (`RolePr
 | `OrderController` | `/orders/**` | `permitAll()` (Gäste, nur Bestellungen der eigenen Tischsitzung) |
 | `ServiceDraftController` | `/service/**` | `SERVICE` oder `MANAGER` |
 | `PreparationStationController` | `/preparation-stations/**`, `/station-routing-rules/**` | Lesen für Personal, Personalauswahl und Änderungen nur für `MANAGER`. Zugewiesene Personen dürfen auch Annahme und Kapazität ihrer Station ändern. |
-| `PreparationTicketController` | `/preparation-tickets/**` | angemeldet (die Rollenprüfungen per `isUserInRole` bleiben im Code) |
+| `PreparationTicketController` | `/preparation-tickets/**` | angemeldet (weitere Rollenprüfungen per `isUserInRole` im Code) |
 
 `isUserInRole("MANAGER")` im Code (z. B. bei der Umbuchung von Tickets) funktioniert weiterhin. Die angemeldete Person lässt sich über `@AuthenticationPrincipal StaffUserDetails user` oder `request.getUserPrincipal()` lesen.
 
