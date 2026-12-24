@@ -1,6 +1,8 @@
 import AxeBuilder from '@axe-core/playwright';
 import { APIRequestContext, expect, Page, test } from '@playwright/test';
 
+test.use({ storageState: { cookies: [], origins: [] }, extraHTTPHeaders: {} });
+
 const TABLE_ONE = 'demo-table-1';
 const TABLE_TWO = 'demo-table-2';
 
@@ -46,6 +48,7 @@ test.beforeEach(async ({ request }) => {
 });
 
 test('guest creates, edits, reloads and deletes own feedback', async ({ page }) => {
+    expect((await page.request.get('/api/auth/me')).status()).toBe(401);
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/feedback#access=demo-table-1');
     await expect(page).toHaveURL(/\/feedback$/);
@@ -53,7 +56,9 @@ test('guest creates, edits, reloads and deletes own feedback', async ({ page }) 
     await expect(page.getByText('You have not left feedback for this visit yet.')).toBeVisible();
 
     await page.getByLabel('Rating (1-5)').fill('4');
-    await page.getByLabel('Comment (optional, up to 1000 characters)').fill('Very friendly service');
+    await page
+        .getByLabel('Comment (optional, up to 1000 characters)')
+        .fill('Very friendly service');
     await page.getByRole('button', { name: 'Send feedback', exact: true }).click();
 
     await expect(page.getByText('4 / 5')).toBeVisible();
