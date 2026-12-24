@@ -1,6 +1,7 @@
 package de.oth.swgigbackend.cart;
 
 import com.jayway.jsonpath.JsonPath;
+import de.oth.swgigbackend.security.WithManagerSession;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -22,6 +23,8 @@ import java.util.stream.IntStream;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.contains;
 import static org.mockito.Mockito.when;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.anonymous;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -33,6 +36,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("cart-demo")
+@WithManagerSession
 class ServiceDraftIntegrationTests {
     private static final String TABLES = "/service/tables";
     private static final String GUEST_CART = "/order-drafts/current";
@@ -66,6 +70,13 @@ class ServiceDraftIntegrationTests {
         when(openTables.findAll()).thenReturn(IntStream.of(10, 2, 1)
                 .mapToObj(number -> new OpenTables.OpenTable(session(number), "Tisch " + number))
                 .toList());
+    }
+
+    @Test
+    void onlyServiceAndManagersCanOpenTables() throws Exception {
+        mvc.perform(get(TABLES).with(anonymous()).header("Authorization", GUEST)).andExpect(status().isUnauthorized());
+        mvc.perform(get(TABLES).with(user("cook").roles("KITCHEN"))).andExpect(status().isForbidden());
+        mvc.perform(get(TABLES).with(user("waiter").roles("SERVICE"))).andExpect(status().isOk());
     }
 
     @Test

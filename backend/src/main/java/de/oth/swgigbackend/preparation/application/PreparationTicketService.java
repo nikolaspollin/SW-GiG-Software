@@ -11,6 +11,7 @@ import de.oth.swgigbackend.preparation.domain.TicketReassignment;
 import de.oth.swgigbackend.preparation.persistence.PreparationStationRepository;
 import de.oth.swgigbackend.preparation.persistence.PreparationTicketRepository;
 import de.oth.swgigbackend.preparation.persistence.TicketReassignmentRepository;
+import de.oth.swgigbackend.security.StaffUserDetails;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -90,17 +91,19 @@ public class PreparationTicketService {
     }
 
     @Transactional(readOnly = true)
-    public PreparationTicketResponse.OpenQueue open(UUID stationId, Set<Type> permittedTypes) {
+    public PreparationTicketResponse.OpenQueue open(UUID stationId, Set<Type> permittedTypes, StaffUserDetails user) {
         var station = requireStation(stationId, permittedTypes);
         var open = tickets.search(stationId, PreparationTicket.OPEN_STATUSES, "", null, null, Pageable.unpaged())
                 .map(PreparationTicketResponse::from);
         return new PreparationTicketResponse.OpenQueue(PreparationStationResponse.from(station, open.getTotalElements()),
-                open.getContent(), new PagedModel<>(open).getMetadata());
+                routing.canChangeAvailability(station, user), open.getContent(), new PagedModel<>(open).getMetadata());
     }
 
+    /** Started tickets of the station, or none if the person is not assigned to it (US22). */
     @Transactional(readOnly = true)
-    public List<PreparationTicket> started(UUID stationId, Set<Type> permittedTypes) {
-        requireStation(stationId, permittedTypes);
+    public List<PreparationTicket> startedForAssigned(UUID stationId, StaffUserDetails user) {
+        var station = stations.findById(stationId);
+        if (station.isEmpty() || !routing.isAssigned(station.get(), user)) return List.of();
         return tickets.search(stationId, Set.of(Status.IN_PROGRESS, Status.READY), "", null, null, Pageable.unpaged())
                 .getContent();
     }
@@ -191,7 +194,13 @@ public class PreparationTicketService {
         return ticket;
     }
 
-    public static void requireAccess(PreparationStation station, Set<Type> permittedTypes) {
+    public void requireAssigned(PreparationTicket ticket, StaffUserDetails user) {
+        if (!routing.isAssigned(ticket.getStation(), user)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Du bist dieser Station nicht zugeordnet.");
+        }
+    }
+
+    private static void requireAccess(PreparationStation station, Set<Type> permittedTypes) {
         if (!permittedTypes.contains(station.getType())) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Keine Berechtigung für diese Station.");
         }

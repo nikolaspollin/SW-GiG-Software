@@ -10,10 +10,10 @@ Die Tischliste lässt sich nach Tischname, nach dem Tag der letzten Änderung un
 
 ```bash
 cd backend
-./mvnw spring-boot:run -Dspring-boot.run.profiles=cart-demo,demo-data
+./mvnw spring-boot:run -Dspring-boot.run.profiles=cart-demo,demo-data,demo-accounts
 ```
 
-Danach `http://localhost:4200/service/tables` öffnen. Das Profil `cart-demo` stellt „Tisch 1“ und „Tisch 2“ bereit. Ohne das Profil antworten die Tisch-Routen mit 503.
+Danach `http://localhost:4200/service/tables` öffnen und als [Service oder Leitung](T01-US41-login.md) anmelden. Nur diese beiden Rollen dürfen auf `/service/**` zugreifen. Das Profil `cart-demo` stellt „Tisch 1“ und „Tisch 2“ bereit. Ohne das Profil antworten die Tisch-Routen mit 503.
 
 ## API
 
@@ -31,7 +31,6 @@ Fehler wie in US17. 409 bedeutet hier auch: Der Tisch hat keine offene Sitzung.
 
 ## Offen
 
-- Login (US41): Die Routen brauchen `@PreAuthorize` für Service und Manager, die Seiten den Routen-Schutz. Sie liegen bewusst nicht unter `/order-drafts`, weil dieser Pfad für Gäste ohne Login offen ist.
 - Sitzungen (F03): `openTables` in `CartDependencies` durch die echten Tischsitzungen ersetzen.
 
 ## Tests

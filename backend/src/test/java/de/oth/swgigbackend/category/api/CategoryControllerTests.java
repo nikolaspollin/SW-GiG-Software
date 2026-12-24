@@ -5,6 +5,7 @@ import de.oth.swgigbackend.category.persistence.CategoryRepository;
 import de.oth.swgigbackend.menu.domain.LifecycleStatus;
 import de.oth.swgigbackend.product.domain.Product;
 import de.oth.swgigbackend.product.persistence.ProductRepository;
+import de.oth.swgigbackend.security.WithManagerSession;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -28,6 +29,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 // MockMvc uses controller-relative paths; the servlet container adds the /api context path.
 @SpringBootTest
 @AutoConfigureMockMvc
+@WithManagerSession
 class CategoryControllerTests {
     @Autowired MockMvc mvc;
     @Autowired JsonMapper json;

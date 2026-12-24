@@ -16,6 +16,9 @@ import de.oth.swgigbackend.preparation.persistence.PreparationTicketRepository;
 import de.oth.swgigbackend.preparation.persistence.RoutingRuleRepository;
 import de.oth.swgigbackend.product.domain.Product;
 import de.oth.swgigbackend.product.persistence.ProductRepository;
+import de.oth.swgigbackend.security.StaffUserDetails;
+import de.oth.swgigbackend.security.WithManagerSession;
+import de.oth.swgigbackend.staff.persistence.StaffRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -37,6 +40,7 @@ import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
+import java.util.stream.Stream;
 
 import static de.oth.swgigbackend.menu.domain.LifecycleStatus.ACTIVE;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -45,6 +49,8 @@ import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.anonymous;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -57,7 +63,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 /** US21 and US22 (F11): service staff correct submitted orders, stations decide on started items. */
 @SpringBootTest(properties = "spring.datasource.url=jdbc:h2:mem:amendment-tests;DB_CLOSE_DELAY=-1")
 @AutoConfigureMockMvc
-@ActiveProfiles("cart-demo")
+@ActiveProfiles({"cart-demo", "demo-accounts"})
+@WithManagerSession
 @RecordApplicationEvents
 class AmendmentIntegrationTests {
     private static final String TABLE = "/service/tables/00000000-0000-0000-0000-000000000001";
@@ -73,6 +80,7 @@ class AmendmentIntegrationTests {
     @Autowired private PreparationStationRepository stations;
     @Autowired private ProductRepository products;
     @Autowired private CategoryRepository categories;
+    @Autowired private StaffRepository accounts;
     @Autowired private ApplicationEvents events;
 
     private Product pasta;
@@ -88,7 +96,7 @@ class AmendmentIntegrationTests {
         orders.deleteAll();
         tickets.deleteAll();
         rules.deleteAllInBatch();
-        stations.deleteAllInBatch();
+        stations.deleteAll();
         products.deleteAllInBatch();
         categories.deleteAllInBatch();
 
@@ -98,8 +106,8 @@ class AmendmentIntegrationTests {
         pizza = products.save(new Product("Pizza", null, new BigDecimal("11.00"), ACTIVE, true, mains));
         soup = products.save(new Product("Suppe", null, new BigDecimal("6.00"), ACTIVE, true, mains));
         water = products.save(new Product("Mineralwasser", null, new BigDecimal("3.20"), ACTIVE, true, drinks));
-        kitchen = stations.save(new PreparationStation("Küche", Type.KITCHEN, true, true, 4));
-        bar = stations.save(new PreparationStation("Schänke", Type.BAR, true, true, 2));
+        kitchen = station("Küche", Type.KITCHEN, 4, "kitchen@gig.local");
+        bar = station("Schänke", Type.BAR, 2, "bar@gig.local");
         rules.save(new RoutingRule(kitchen, RoutingRule.TargetType.CATEGORY, mains.getId(), true));
         rules.save(new RoutingRule(bar, RoutingRule.TargetType.CATEGORY, drinks.getId(), true));
     }
@@ -117,7 +125,7 @@ class AmendmentIntegrationTests {
                 .andExpect(jsonPath("$.orderId").value(order))
                 .andExpect(jsonPath("$.tableName").value("Tisch 1"))
                 .andExpect(jsonPath("$.reason").value("Gast hat sich umentschieden"))
-                .andExpect(jsonPath("$.author").value("Service"))
+                .andExpect(jsonPath("$.author").value("manager-test"))
                 .andExpect(jsonPath("$.changes[0].itemId").value(itemId(order, "Pasta")))
                 .andExpect(jsonPath("$.changes[0].previousQuantity").value(1))
                 .andExpect(jsonPath("$.changes[0].quantity").value(0))
@@ -301,15 +309,10 @@ class AmendmentIntegrationTests {
 
             var start = CompletableFuture.runAsync(() ->
                     ticketService.changeStatus(ticket, EnumSet.of(Type.KITCHEN), Status.IN_PROGRESS));
-            var amendment = CompletableFuture.supplyAsync(() -> {
-                try {
-                    return body(amend(order, "Gleichzeitig", change).andExpect(status().isCreated()));
-                } catch (Exception exception) {
-                    throw new IllegalStateException(exception);
-                }
-            });
+            // On this thread, because only this one is signed in.
+            String result = JsonPath.read(body(amend(order, "Gleichzeitig", change).andExpect(status().isCreated())),
+                    "$.status");
             start.get(10, TimeUnit.SECONDS);
-            String result = JsonPath.read(amendment.get(10, TimeUnit.SECONDS), "$.status");
 
             // Either the change came first and is in the ticket, or it waits for the kitchen.
             assertThat(ticketItems(kitchen, order)).singleElement().extracting(PreparationItem::quantity)
@@ -345,7 +348,7 @@ class AmendmentIntegrationTests {
                 .andExpect(jsonPath("$[0].order.total").value(18.90))
                 .andExpect(jsonPath("$[0].amendments[0].history[*].action",
                         contains("CREATED", "APPROVED", "APPROVED", "APPLIED")))
-                .andExpect(jsonPath("$[0].amendments[0].history[1].author").value("KITCHEN-01"));
+                .andExpect(jsonPath("$[0].amendments[0].history[1].author").value("Demo Kitchen"));
         assertThat(events.stream(AmendmentDecided.class))
                 .extracting(AmendmentDecided::stationName, AmendmentDecided::outcome)
                 .containsExactly(tuple("Küche", "Korrektur freigegeben, weitere Station offen"),
@@ -379,18 +382,40 @@ class AmendmentIntegrationTests {
         String id = id(amend(order, "Allergie", change(order, "Pasta", 1, "Ohne Käse"),
                 change(order, "Mineralwasser", 2, null)));
 
-        for (String role : List.of("BAR", "SERVICE", "MANAGER")) {
+        for (String role : List.of("SERVICE", "MANAGER")) {
             awaiting(kitchen, role).andExpect(status().isForbidden());
+        }
+        for (String role : List.of("BAR", "SERVICE", "MANAGER")) {
             approve(kitchen, role, order, id).andExpect(status().isForbidden());
             reject(kitchen, role, order, id, "Nein").andExpect(status().isForbidden());
         }
-        mvc.perform(get("/preparation-tickets/amendments?stationId=" + kitchen.getId()))
+        mvc.perform(get("/preparation-tickets/amendments?stationId=" + kitchen.getId()).with(anonymous()))
                 .andExpect(status().isUnauthorized());
+        mvc.perform(get("/service/amendments").with(staff("KITCHEN"))).andExpect(status().isForbidden());
         // The bar has not started, so it has nothing to decide.
         awaiting(bar, "BAR").andExpect(jsonPath("$.length()").value(0));
         reject(bar, "BAR", order, id, "Nein").andExpect(status().isConflict());
         approve(kitchen, "KITCHEN", order(OTHER_TABLE, pasta), id).andExpect(status().isNotFound());
         assertThat(ticketItems(bar, order)).singleElement().extracting(PreparationItem::quantity).isEqualTo(1);
+    }
+
+    @Test
+    void staffOfAnotherKitchenNeitherSeesNorDecidesTheAmendment() throws Exception {
+        String order = order(TABLE, pasta);
+        advance(kitchen, order, Status.IN_PROGRESS);
+        String id = id(amend(order, "Eine mehr", change(order, "Pasta", 2, null)));
+        awaiting(kitchen, "KITCHEN").andExpect(jsonPath("$.length()").value(1));
+
+        // The cook moves to the other kitchen while still signed in.
+        assign(kitchen);
+        var grill = station("Grill", Type.KITCHEN, 1, "kitchen@gig.local");
+        awaiting(kitchen, "KITCHEN").andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
+        awaiting(grill, "KITCHEN").andExpect(jsonPath("$.length()").value(0));
+        approve(kitchen, "KITCHEN", order, id).andExpect(status().isForbidden());
+        reject(kitchen, "KITCHEN", order, id, "Nein").andExpect(status().isForbidden());
+
+        assign(kitchen, "kitchen@gig.local");
+        approve(kitchen, "KITCHEN", order, id).andExpect(status().isNoContent());
     }
 
     @Test
@@ -530,12 +555,19 @@ class AmendmentIntegrationTests {
         return amendments.findById(UUID.fromString(id)).orElseThrow().version.intValue();
     }
 
-    private static RequestPostProcessor staff(String role) {
-        return request -> {
-            request.setUserPrincipal(() -> role + "-01");
-            request.addUserRole(role);
-            return request;
-        };
+    private RequestPostProcessor staff(String role) {
+        return user(new StaffUserDetails(accounts.findByEmail(role.toLowerCase() + "@gig.local").orElseThrow()));
+    }
+
+    private PreparationStation station(String name, Type type, int capacity, String staff) {
+        var station = stations.save(new PreparationStation(name, type, true, true, capacity));
+        assign(station, staff);
+        return station;
+    }
+
+    private void assign(PreparationStation station, String... staff) {
+        transaction.executeWithoutResult(_ -> stations.findById(station.getId()).orElseThrow().assignStaff(
+                Stream.of(staff).map(email -> accounts.findByEmail(email).orElseThrow()).toList()));
     }
 
     private String change(String order, String product, int quantity, String note) {

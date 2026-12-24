@@ -9,9 +9,9 @@ import de.oth.swgigbackend.order.OrderAmendment.Status;
 import de.oth.swgigbackend.preparation.application.PreparationTicketService;
 import de.oth.swgigbackend.preparation.application.ProductionNotificationService.AmendmentDecided;
 import de.oth.swgigbackend.preparation.domain.PreparationItem;
-import de.oth.swgigbackend.preparation.domain.PreparationStation;
 import de.oth.swgigbackend.preparation.domain.PreparationTicket;
 import de.oth.swgigbackend.preparation.domain.PreparationTicket.ItemChange;
+import de.oth.swgigbackend.security.StaffUserDetails;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -109,8 +109,8 @@ public class AmendmentService {
 
     /** Pending amendments of started tickets that the station has not approved yet. */
     @Transactional(readOnly = true)
-    public List<StationAmendmentView> awaitingDecision(UUID stationId, Set<PreparationStation.Type> permittedTypes) {
-        var started = tickets.started(stationId, permittedTypes);
+    public List<StationAmendmentView> awaitingDecision(UUID stationId, StaffUserDetails user) {
+        var started = tickets.startedForAssigned(stationId, user);
         var pendingByOrder = amendments.findByOrderIds(started.stream().map(PreparationTicket::getOrderId).toList())
                 .stream()
                 .filter(amendment -> amendment.status == Status.PENDING)
@@ -124,40 +124,37 @@ public class AmendmentService {
     }
 
     @Transactional
-    public void approve(UUID ticketId, UUID id, Set<PreparationStation.Type> permittedTypes, String author,
-                        long version) {
+    public void approve(UUID ticketId, UUID id, StaffUserDetails user, long version) {
         var ticketByItem = lockTickets(requireOrderId(id));
         var amendment = requirePending(id);
-        var ticket = requireDecision(amendment, ticketId, permittedTypes, version, ticketByItem);
+        var ticket = requireDecision(amendment, ticketId, user, version, ticketByItem);
         requireOpenTable(amendment.order);
         if (affectedTickets(amendment, ticketByItem).stream()
                 .anyMatch(affected -> !PreparationTicket.OPEN_STATUSES.contains(affected.getStatus()))) {
             throw conflict("Ein betroffener Auftrag ist schon ausgeliefert oder storniert. "
                     + "Die Korrektur lässt sich nur noch ablehnen.");
         }
-        amendment.approve(ticketId, author);
-        applyIfApproved(amendment, author, ticketByItem);
+        amendment.approve(ticketId, user.getName());
+        applyIfApproved(amendment, user.getName(), ticketByItem);
         notifyService(amendment, ticket);
     }
 
     @Transactional
-    public void reject(UUID ticketId, UUID id, Set<PreparationStation.Type> permittedTypes, String author,
-                       AmendmentDtos.RejectionInput input) {
+    public void reject(UUID ticketId, UUID id, StaffUserDetails user, AmendmentDtos.RejectionInput input) {
         var ticketByItem = lockTickets(requireOrderId(id));
         var amendment = requirePending(id);
-        var ticket = requireDecision(amendment, ticketId, permittedTypes, input.version(), ticketByItem);
-        amendment.reject(author, input.reason().strip());
+        var ticket = requireDecision(amendment, ticketId, user, input.version(), ticketByItem);
+        amendment.reject(user.getName(), input.reason().strip());
         notifyService(amendment, ticket);
     }
 
-    private PreparationTicket requireDecision(OrderAmendment amendment, UUID ticketId,
-                                              Set<PreparationStation.Type> permittedTypes, long version,
+    private PreparationTicket requireDecision(OrderAmendment amendment, UUID ticketId, StaffUserDetails user, long version,
                                               Map<UUID, PreparationTicket> ticketByItem) {
         var ticket = affectedTickets(amendment, ticketByItem).stream()
                 .filter(affected -> affected.getId().equals(ticketId))
                 .findFirst().orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
                         "Die Korrektur betrifft diesen Auftrag nicht."));
-        PreparationTicketService.requireAccess(ticket.getStation(), permittedTypes);
+        tickets.requireAssigned(ticket, user);
         requireVersion(amendment, version);
         if (ticket.getStatus() == PreparationTicket.Status.QUEUED || amendment.approvedTickets.contains(ticketId)) {
             throw conflict("Für diesen Auftrag ist keine Freigabe nötig.");

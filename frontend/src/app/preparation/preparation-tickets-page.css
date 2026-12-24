@@ -10,6 +10,20 @@
     flex-grow: 0;
 }
 
+.availability {
+    min-width: 0;
+    border: 0;
+    padding: 0;
+    gap: 1rem;
+}
+
+.availability .check {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    gap: 0.5rem;
+}
+
 .period {
     max-width: 100%;
 }

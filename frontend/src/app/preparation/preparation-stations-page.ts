@@ -15,13 +15,13 @@ import { CategoryApi } from '../categories/api/category-api';
 import {
     PreparationApi,
     preparationErrorMessage,
-    RoutingOptions,
     RoutingRule,
     RuleFields,
     Station,
     StationDetails,
     StationFields,
     StationFilters,
+    StationOptions,
     StationPage,
 } from './preparation-api';
 import { PreparationStationEditor } from './preparation-station-editor';
@@ -48,7 +48,7 @@ export class PreparationStationsPage {
 
     readonly stationTypes = { KITCHEN: 'Küche', BAR: 'Schänke' };
     readonly results = signal<StationPage | null>(null);
-    readonly options = signal<RoutingOptions>({ CATEGORY: null, PRODUCT: null });
+    readonly options = signal<StationOptions>({ CATEGORY: null, PRODUCT: null, staff: null });
     readonly editor = signal<{ station: Station | null; routingRules: RoutingRule[] } | null>(null);
     readonly busy = signal(false);
     readonly error = signal('');
@@ -76,6 +76,7 @@ export class PreparationStationsPage {
                 catchError(() => of(null)),
             ),
             PRODUCT: this.api.productOptions().pipe(catchError(() => of(null))),
+            staff: this.api.staffOptions().pipe(catchError(() => of(null))),
         })
             .pipe(takeUntilDestroyed(this.destroyRef))
             .subscribe((options) => this.options.set(options));
@@ -130,7 +131,10 @@ export class PreparationStationsPage {
 
         const saved = await this.run(
             this.api.saveStation(fields, current.station?.id ?? null),
-            (station) => this.editor.set({ ...current, station }),
+            (station) => {
+                const staffIds = fields.staffIds ?? current.station?.staffIds;
+                this.editor.set({ ...current, station: { ...station, staffIds } });
+            },
             'Die Station konnte nicht gespeichert werden.',
         );
         if (saved) {
@@ -185,7 +189,7 @@ export class PreparationStationsPage {
         this.message.set('');
         this.error.set('');
         this.editor.set({
-            station: details?.station ?? null,
+            station: details ? { ...details.station, staffIds: details.staffIds } : null,
             routingRules: details?.routingRules ?? [],
         });
         this.stationEditor()?.resetRule();

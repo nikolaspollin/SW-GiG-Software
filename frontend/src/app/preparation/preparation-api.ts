@@ -10,7 +10,16 @@ export interface RoutingOption {
     archived: boolean;
 }
 
-export type RoutingOptions = Record<RoutingTarget, RoutingOption[] | null>;
+interface StaffOption {
+    id: string;
+    name: string;
+    email: string;
+    type: StationType;
+}
+
+export type StationOptions = Record<RoutingTarget, RoutingOption[] | null> & {
+    staff: StaffOption[] | null;
+};
 
 export interface StationFields {
     name: string;
@@ -18,6 +27,7 @@ export interface StationFields {
     active: boolean;
     acceptingOrders: boolean;
     capacity: number;
+    staffIds?: string[];
 }
 
 export interface Station extends StationFields {
@@ -39,6 +49,7 @@ export interface RoutingRule extends RuleFields {
 export interface StationDetails {
     station: Station;
     routingRules: RoutingRule[];
+    staffIds: string[];
 }
 
 export interface StationFilters {
@@ -69,6 +80,14 @@ export class PreparationApi {
 
     getStation(id: string) {
         return this.http.get<StationDetails>(`${this.stations}/${id}`);
+    }
+
+    staffOptions() {
+        return this.http.get<StaffOption[]>(`${this.stations}/staff`);
+    }
+
+    changeAvailability(id: string, fields: Pick<StationFields, 'acceptingOrders' | 'capacity'>) {
+        return this.http.put<void>(`${this.stations}/${id}/availability`, fields);
     }
 
     productOptions() {

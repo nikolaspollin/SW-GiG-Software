@@ -1,0 +1,48 @@
+<main class="login" aria-labelledby="login-title">
+    <h1 id="login-title">Anmelden</h1>
+    <p class="muted">Melde dich mit deinem GIG-Personalkonto an.</p>
+
+    @if (error()) {
+        <p class="error" role="alert">{{ error() }}</p>
+    }
+
+    <form (submit)="submit($event)" novalidate [attr.aria-busy]="busy()">
+        <fieldset [disabled]="busy()">
+            <legend class="visually-hidden">Zugangsdaten</legend>
+            <div class="field">
+                <label for="login-email">E-Mail-Adresse</label>
+                <input
+                    id="login-email"
+                    type="email"
+                    [formField]="fields.email"
+                    autocomplete="username"
+                    spellcheck="false"
+                    aria-describedby="login-email-error"
+                />
+                @if (fields.email().invalid() && (fields.email().touched() || attempted())) {
+                    <p class="error" id="login-email-error">Bitte gib eine gültige E-Mail-Adresse ein.</p>
+                } @else {
+                    <span id="login-email-error"></span>
+                }
+            </div>
+            <div class="field">
+                <label for="login-password">Passwort</label>
+                <input
+                    id="login-password"
+                    type="password"
+                    [formField]="fields.password"
+                    autocomplete="current-password"
+                    aria-describedby="login-password-error"
+                />
+                @if (fields.password().invalid() && (fields.password().touched() || attempted())) {
+                    <p class="error" id="login-password-error">Bitte gib dein Passwort ein.</p>
+                } @else {
+                    <span id="login-password-error"></span>
+                }
+            </div>
+        </fieldset>
+        <button class="primary" type="submit" [disabled]="busy()">
+            {{ busy() ? 'Bitte warten …' : 'Anmelden' }}
+        </button>
+    </form>
+</main>

@@ -1,0 +1,38 @@
+.login {
+    max-width: 26rem;
+    margin: 3rem auto;
+    padding: 2rem;
+    border: 1px solid #dce2dd;
+    border-radius: 0.5rem;
+    background: white;
+}
+h1 {
+    margin-top: 0;
+}
+fieldset {
+    border: 0;
+    padding: 0;
+    margin: 0 0 1rem;
+}
+.field {
+    display: grid;
+    gap: 0.4rem;
+    margin-bottom: 0.75rem;
+}
+label {
+    font-weight: 600;
+}
+input {
+    width: 100%;
+}
+button {
+    width: 100%;
+}
+.visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}

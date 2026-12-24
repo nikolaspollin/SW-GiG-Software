@@ -16,10 +16,8 @@ Hat eine Station einen Auftrag schon begonnen, wartet die Korrektur des Service 
 | `POST /api/preparation-tickets/{ticketId}/amendments/{id}/approval` | Freigeben: `{ "version": 0 }` |
 | `POST /api/preparation-tickets/{ticketId}/amendments/{id}/rejection` | Ablehnen: `{ "version": 0, "reason": "…" }` |
 
-Nur `KITCHEN` und `BAR` dürfen entscheiden, jeweils für Stationen ihrer Art. Sonst 401 oder 403.
+Entscheiden darf nur Personal, das der Station zugeordnet ist ([US30](US29-US30-preparation-stations.md)), auch nicht die Leitung. Geprüft wird bei jeder Anfrage die aktuelle Zuordnung. Für andere Stationen bleibt die Liste leer, eine Entscheidung endet mit 403.
 
-## Offen
+## Lokale Datenbank
 
-- Login (US41): `StationAmendmentController` braucht `@PreAuthorize("hasAnyRole('KITCHEN', 'BAR')")`. Ohne Login ist die Ansicht wie bisher gesperrt.
-- Zuordnung zur Station (US30, #14): Bis dahin darf jede Küche für alle Küchen entscheiden. Die Prüfung gehört in `AmendmentService.requireDecision` und `awaitingDecision`.
-- Eine lokale Datenbank, die schon mit US21 lief, kennt die neuen Status nicht. Dann `backend/data` löschen.
+Eine lokale Datenbank, die schon mit US21 lief, kennt die neuen Status nicht. Dann `backend/data` löschen.

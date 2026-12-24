@@ -1,5 +1,6 @@
 package de.oth.swgigbackend.preparation.domain;
 
+import de.oth.swgigbackend.staff.domain.Staff;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -7,9 +8,15 @@ import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.JoinTable;
+import jakarta.persistence.ManyToMany;
 import jakarta.persistence.Table;
 import jakarta.persistence.Version;
 
+import java.util.Collection;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.UUID;
 
 /** A kitchen or bar station with its current capacity and order availability. */
@@ -33,6 +40,12 @@ public class PreparationStation {
     private boolean acceptingOrders;
     private int capacity;
 
+    @ManyToMany
+    @JoinTable(name = "preparation_station_staff",
+            joinColumns = @JoinColumn(name = "station_id"),
+            inverseJoinColumns = @JoinColumn(name = "staff_id"))
+    private Set<Staff> staff = new HashSet<>();
+
     @Version
     private long version;
 
@@ -46,8 +59,17 @@ public class PreparationStation {
         this.name = name.strip();
         this.type = type;
         this.active = active;
+        changeAvailability(acceptingOrders, capacity);
+    }
+
+    public void changeAvailability(boolean acceptingOrders, int capacity) {
         this.acceptingOrders = active && acceptingOrders;
         this.capacity = capacity;
+    }
+
+    public void assignStaff(Collection<Staff> members) {
+        staff.clear();
+        staff.addAll(members);
     }
 
     public void deactivate() {
@@ -61,4 +83,5 @@ public class PreparationStation {
     public boolean isActive() { return active; }
     public boolean isAcceptingOrders() { return acceptingOrders; }
     public int getCapacity() { return capacity; }
+    public Set<Staff> getStaff() { return Set.copyOf(staff); }
 }

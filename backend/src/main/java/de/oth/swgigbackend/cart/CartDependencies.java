@@ -1,12 +1,15 @@
 package de.oth.swgigbackend.cart;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Profile;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 /**
@@ -15,9 +18,6 @@ import java.util.UUID;
  */
 @Configuration
 class CartDependencies {
-    static final UUID SESSION_ONE = UUID.fromString("00000000-0000-0000-0000-000000000001");
-    static final UUID SESSION_TWO = UUID.fromString("00000000-0000-0000-0000-000000000002");
-
     @Bean
     @Profile("!cart-demo")
     GuestSessionAccess guestSessionAccess() {
@@ -29,14 +29,26 @@ class CartDependencies {
 
     @Bean
     @Profile("cart-demo")
-    GuestSessionAccess demoGuestSessionAccess() {
-        return token -> switch (token) {
-            case "demo-table-1" -> new GuestSessionAccess.GuestSession(SESSION_ONE, "Tisch 1");
-            case "demo-table-2" -> new GuestSessionAccess.GuestSession(SESSION_TWO, "Tisch 2");
-            case "demo-closed-table" ->
-                    throw new ResponseStatusException(HttpStatus.CONFLICT, "The dining session is closed.");
-            default ->
-                    throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid or expired guest access.");
+    Map<String, OpenTables.OpenTable> demoTables(@Value("${gig.demo.tables:2}") int count) {
+        var tables = new LinkedHashMap<String, OpenTables.OpenTable>();
+        for (int i = 1; i <= count; i++) {
+            tables.put("demo-table-" + i, new OpenTables.OpenTable(new UUID(0, i), "Tisch " + i));
+        }
+        return tables;
+    }
+
+    @Bean
+    @Profile("cart-demo")
+    GuestSessionAccess demoGuestSessionAccess(Map<String, OpenTables.OpenTable> demoTables) {
+        return token -> {
+            if ("demo-closed-table".equals(token)) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT, "The dining session is closed.");
+            }
+            var table = demoTables.get(token);
+            if (table == null) {
+                throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid or expired guest access.");
+            }
+            return new GuestSessionAccess.GuestSession(table.sessionId(), table.tableName());
         };
     }
 
@@ -51,8 +63,8 @@ class CartDependencies {
 
     @Bean
     @Profile("cart-demo")
-    OpenTables demoOpenTables() {
-        return () -> List.of(new OpenTables.OpenTable(SESSION_ONE, "Tisch 1"),
-                new OpenTables.OpenTable(SESSION_TWO, "Tisch 2"));
+    OpenTables demoOpenTables(Map<String, OpenTables.OpenTable> demoTables) {
+        var tables = List.copyOf(demoTables.values());
+        return () -> tables;
     }
 }

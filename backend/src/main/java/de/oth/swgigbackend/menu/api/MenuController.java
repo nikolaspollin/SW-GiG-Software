@@ -10,6 +10,7 @@ import java.util.List;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -22,6 +23,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 @RequestMapping("/menus")
+@PreAuthorize("hasRole('MANAGER')")
 public class MenuController {
 
     private final MenuService menuService;
@@ -33,11 +35,13 @@ public class MenuController {
     }
 
     @GetMapping
+    @PreAuthorize("isAuthenticated()")
     public List<MenuResponse> getMenus() {
         return menuService.getMenus();
     }
 
     @GetMapping("/{menuId}")
+    @PreAuthorize("isAuthenticated()")
     public MenuResponse getMenu(@PathVariable UUID menuId) {
         return menuService.getMenu(menuId);
     }
@@ -61,6 +65,7 @@ public class MenuController {
     }
 
     @GetMapping("/{menuId}/categories")
+    @PreAuthorize("isAuthenticated()")
     public List<MenuCategoryResponse> getMenuCategories(@PathVariable UUID menuId) {
         return menuCategoryService.getMenuCategories(menuId);
     }

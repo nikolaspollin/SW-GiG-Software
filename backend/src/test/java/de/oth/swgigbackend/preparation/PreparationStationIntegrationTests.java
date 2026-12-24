@@ -9,6 +9,9 @@ import de.oth.swgigbackend.preparation.persistence.PreparationStationRepository;
 import de.oth.swgigbackend.preparation.persistence.PreparationTicketRepository;
 import de.oth.swgigbackend.preparation.persistence.RoutingRuleRepository;
 import de.oth.swgigbackend.preparation.persistence.TicketReassignmentRepository;
+import de.oth.swgigbackend.security.StaffUserDetails;
+import de.oth.swgigbackend.security.WithManagerSession;
+import de.oth.swgigbackend.staff.persistence.StaffRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -16,6 +19,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.event.ApplicationEvents;
 import org.springframework.test.context.event.RecordApplicationEvents;
 import org.springframework.test.web.servlet.MockMvc;
@@ -30,6 +34,8 @@ import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.anonymous;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -40,6 +46,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @RecordApplicationEvents
 @SpringBootTest(properties = "spring.datasource.url=jdbc:h2:mem:preparation-tests;DB_CLOSE_DELAY=-1")
 @AutoConfigureMockMvc
+@ActiveProfiles("demo-accounts")
+@WithManagerSession
 class PreparationStationIntegrationTests {
     private static final String STATIONS = "/preparation-stations";
     private static final String RULES = "/station-routing-rules";
@@ -48,6 +56,7 @@ class PreparationStationIntegrationTests {
     @Autowired private MockMvc mvc;
     @Autowired private PreparationStationService service;
     @Autowired private PreparationStationRepository stations;
+    @Autowired private StaffRepository accounts;
     @Autowired private RoutingRuleRepository rules;
     @Autowired private PreparationTicketRepository tickets;
     @Autowired private TicketReassignmentRepository reassignments;
@@ -59,7 +68,61 @@ class PreparationStationIntegrationTests {
         reassignments.deleteAllInBatch();
         tickets.deleteAll();
         rules.deleteAllInBatch();
-        stations.deleteAllInBatch();
+        stations.deleteAll();
+    }
+
+    @Test
+    void onlyManagersCanChangeStationsAndRules() throws Exception {
+        var station = createStation("Küche", "KITCHEN");
+        var rule = createRule(station, "CATEGORY", createCategory());
+
+        mvc.perform(get(STATIONS).with(anonymous())).andExpect(status().isUnauthorized());
+        mvc.perform(get(STATIONS).with(staff("KITCHEN"))).andExpect(status().isOk());
+        mvc.perform(get(STATIONS + "/" + station).with(staff("KITCHEN"))).andExpect(status().isOk());
+        mvc.perform(get(RULES + "/products").with(staff("SERVICE"))).andExpect(status().isOk());
+        mvc.perform(get(STATIONS + "/" + UUID.randomUUID()).with(staff("BAR")))
+                .andExpect(status().isNotFound()).andExpect(jsonPath("$.detail").exists());
+
+        mvc.perform(delete(STATIONS + "/" + station).with(staff("KITCHEN"))).andExpect(status().isForbidden());
+        mvc.perform(delete(RULES + "/" + rule).with(staff("SERVICE"))).andExpect(status().isForbidden());
+    }
+
+    @Test
+    void onlyAssignedStaffAndManagersCanChangeAvailability() throws Exception {
+        var cook = new StaffUserDetails(accounts.findByEmail("kitchen@gig.local").orElseThrow());
+        var manager = new StaffUserDetails(accounts.findByEmail("manager@gig.local").orElseThrow());
+        var kitchen = createStation("Küche", "KITCHEN");
+        var other = createStation("Außenküche", "KITCHEN");
+        var path = STATIONS + "/" + kitchen;
+        var assignment = """
+                {"name":"Küche","type":"KITCHEN","active":true,"acceptingOrders":true,"capacity":2,"staffIds":%s}
+                """;
+        var assigned = assignment.formatted("[\"" + cook.getId() + "\"]");
+        mvc.perform(get(STATIONS + "/staff").with(user(cook))).andExpect(status().isForbidden());
+        mvc.perform(put(path).with(user(cook)).contentType(MediaType.APPLICATION_JSON).content(assigned))
+                .andExpect(status().isForbidden());
+        mvc.perform(put(path).contentType(MediaType.APPLICATION_JSON).content(assigned)).andExpect(status().isOk());
+        mvc.perform(get(path).with(user(cook))).andExpect(jsonPath("$.staffIds").isEmpty());
+
+        var pause = """
+                {"acceptingOrders":false,"capacity":3}
+                """;
+        var availability = STATIONS + "/{id}/availability";
+        mvc.perform(put(availability, other).with(user(cook)).contentType(MediaType.APPLICATION_JSON).content(pause))
+                .andExpect(status().isForbidden());
+        mvc.perform(put(availability, other).with(user(manager)).contentType(MediaType.APPLICATION_JSON).content(pause))
+                .andExpect(status().isNoContent());
+        mvc.perform(put(availability, kitchen).with(user(cook)).contentType(MediaType.APPLICATION_JSON).content(pause))
+                .andExpect(status().isNoContent());
+        mvc.perform(get(TICKETS + "/open").param("stationId", kitchen.toString()).with(user(cook)))
+                .andExpect(jsonPath("$.canChangeAvailability").value(true))
+                .andExpect(jsonPath("$.station.acceptingOrders").value(false))
+                .andExpect(jsonPath("$.station.capacity").value(3));
+
+        mvc.perform(put(path).contentType(MediaType.APPLICATION_JSON).content(assignment.formatted("[]")))
+                .andExpect(status().isOk());
+        mvc.perform(put(availability, kitchen).with(user(cook)).contentType(MediaType.APPLICATION_JSON).content(pause))
+                .andExpect(status().isForbidden());
     }
 
     @Test
@@ -274,7 +337,7 @@ class PreparationStationIntegrationTests {
         transaction.executeWithoutResult(tx ->
                 ticketService.createForOrder(UUID.randomUUID(), "5", List.of(meal, drink)));
 
-        mvc.perform(get(TICKETS + "/stations")).andExpect(status().isUnauthorized());
+        mvc.perform(get(TICKETS + "/stations").with(anonymous())).andExpect(status().isUnauthorized());
         mvc.perform(get(TICKETS + "/stations").with(staff("BAR")))
                 .andExpect(jsonPath("$.stations.length()").value(1))
                 .andExpect(jsonPath("$.stations[0].id").value(bar.toString()));
@@ -388,8 +451,8 @@ class PreparationStationIntegrationTests {
         String path = "/preparation-tickets/" + ticket + "/station";
         String body = "{\"stationId\":\"" + destination + "\"}";
 
-        mvc.perform(put(path).contentType(MediaType.APPLICATION_JSON).content(body))
-                .andExpect(status().isForbidden());
+        mvc.perform(put(path).contentType(MediaType.APPLICATION_JSON).content(body).with(anonymous()))
+                .andExpect(status().isUnauthorized());
         mvc.perform(put(path).contentType(MediaType.APPLICATION_JSON).content(body).with(staff("KITCHEN")))
                 .andExpect(status().isForbidden());
         assertThat(reassignments.count()).isZero();
@@ -430,11 +493,7 @@ class PreparationStationIntegrationTests {
     }
 
     private RequestPostProcessor staff(String role) {
-        return request -> {
-            request.setUserPrincipal(() -> "employee-01");
-            request.addUserRole(role);
-            return request;
-        };
+        return user("employee-01").roles(role);
     }
 
     private PreparationItem item(UUID product) {
