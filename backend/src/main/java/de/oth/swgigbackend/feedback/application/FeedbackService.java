@@ -25,7 +25,7 @@ public class FeedbackService {
 
     @Transactional(readOnly = true)
     public List<FeedbackResponse> list(String token) {
-        var sessionId = guestSessions.requireOpenSession(token);
+        var sessionId = guestSessions.requireOpenSession(token).id();
         return feedbacks.findBySessionIdAndDeletedFalseOrderByCreatedAtDesc(sessionId).stream()
                 .map(FeedbackResponse::from)
                 .toList();
@@ -33,14 +33,14 @@ public class FeedbackService {
 
     @Transactional
     public FeedbackResponse create(String token, FeedbackRequest request) {
-        var sessionId = guestSessions.requireOpenSession(token);
+        var sessionId = guestSessions.requireOpenSession(token).id();
         var feedback = feedbacks.save(new Feedback(sessionId, request.rating(), normalizeText(request.text())));
         return FeedbackResponse.from(feedback);
     }
 
     @Transactional
     public FeedbackResponse update(String token, UUID id, FeedbackRequest request) {
-        var sessionId = guestSessions.requireOpenSession(token);
+        var sessionId = guestSessions.requireOpenSession(token).id();
         var feedback = findOwned(id, sessionId);
         feedback.change(request.rating(), normalizeText(request.text()));
         return FeedbackResponse.from(feedback);
@@ -48,7 +48,7 @@ public class FeedbackService {
 
     @Transactional
     public void delete(String token, UUID id) {
-        var sessionId = guestSessions.requireOpenSession(token);
+        var sessionId = guestSessions.requireOpenSession(token).id();
         findOwned(id, sessionId).delete();
     }
 

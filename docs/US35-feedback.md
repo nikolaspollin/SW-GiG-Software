@@ -19,7 +19,7 @@ Gelöschte Einträge bleiben für Audit und spätere Follow-ups erhalten und wer
 
 ## API
 
-Alle Routen liegen unter `/api/feedback` und brauchen `Authorization: Bearer <token>`. Die Session wird aus dem Token bestimmt, nie aus dem Request.
+Alle Routen liegen unter `/api/feedback` und brauchen `Authorization: Bearer <token>`. Die Session wird aus dem Token bestimmt, nie aus dem Request. `/feedback/**` ist in `SecurityConfiguration` als Gastpfad freigegeben und der Controller trägt `@PreAuthorize("permitAll()")`, damit Gäste ohne Mitarbeiter-Login zugreifen können.
 
 | Route | Zweck |
 | --- | --- |
@@ -72,5 +72,4 @@ Die Backend-Tests decken Validierung, Grenzwerte, fremde Tische, geschlossene Se
 ## Offen
 
 - Gast-Login (F03): `GuestSessionAccess` wird später durch echte Sessions ersetzt.
-- Rollenregeln (PR #8/T01): Sobald der Login auf `main` ist, wird `/feedback/**` als Gastpfad freigegeben und der Controller bekommt `@PreAuthorize("permitAll()")`.
 - Managersuche und Follow-ups: US36.

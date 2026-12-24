@@ -1,10 +1,12 @@
 package de.oth.swgigbackend.feedback.api;
 
+import de.oth.swgigbackend.cart.GuestSessionAccess;
 import de.oth.swgigbackend.feedback.application.FeedbackService;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
@@ -16,16 +18,14 @@ import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
-import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
 import java.util.UUID;
 
 @RestController
 @RequestMapping("/feedback")
+@PreAuthorize("permitAll()")
 public class FeedbackController {
-    private static final String BEARER_PREFIX = "Bearer ";
-
     private final FeedbackService feedbackService;
 
     public FeedbackController(FeedbackService feedbackService) {
@@ -68,10 +68,6 @@ public class FeedbackController {
     }
 
     private static String token(String authorization) {
-        if (authorization == null || !authorization.startsWith(BEARER_PREFIX)
-                || authorization.substring(BEARER_PREFIX.length()).isBlank()) {
-            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "A valid guest access token is required.");
-        }
-        return authorization.substring(BEARER_PREFIX.length());
+        return GuestSessionAccess.bearerToken(authorization);
     }
 }
