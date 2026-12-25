@@ -20,4 +20,4 @@ Entscheiden darf nur Personal, das der Station zugeordnet ist ([US30](US29-US30-
 
 ## Lokale Datenbank
 
-Eine lokale Datenbank, die schon mit US21 lief, kennt die neuen Status nicht. Dann `backend/data` löschen.
+Falls eine ältere H2-Datenbank aus US21 die neuen Statuswerte ablehnt, starte das Backend mit `SPRING_DATASOURCE_URL=jdbc:h2:file:./data/gig-us22`. Das legt eine separate Testdatenbank an. Die bisherigen Daten bleiben in der alten Datenbank erhalten.
