@@ -90,6 +90,15 @@ public class OrderService {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Order not found."));
     }
 
+    // For staff, who work with the orders of all tables.
+    @Transactional(readOnly = true)
+    public OrderDtos.OrderView getOrder(UUID orderId) {
+        return orders.findById(orderId)
+                .map(this::view)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
+                        "Die Bestellung wurde nicht gefunden."));
+    }
+
     // Newest first, no matter whether a guest or service staff placed the order.
     @Transactional(readOnly = true)
     public List<OrderDtos.OrderView> getOrders(String token) {
