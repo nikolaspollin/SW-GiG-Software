@@ -8,7 +8,7 @@ Die Bestellung läuft in einer Transaktion:
 2. Den Warenkorb des Tisches sperren (`CartService.lockCart`). Weitere Bestellungen desselben Tisches warten hier.
 3. Gibt es zu diesem `submissionKey` schon eine Bestellung, wird sie unverändert zurückgegeben.
 4. Warenkorb gegen das aktuelle Menü prüfen und leeren (`CartService.checkOut`). Bestellt wird nur der Stand, den der Gast gesehen hat (siehe unten).
-5. Bestellung mit Namen und Preisen zum Zeitpunkt der Abgabe anlegen (`source = QR`).
+5. Bestellung mit Namen und Preisen zum Zeitpunkt der Abgabe anlegen (`source = QR`). Dazu kommt der Startzeitpunkt des Warenkorbs als Schnappschuss (`cartStartedAt`, für die Auswertungen in US33).
 6. Einmal `PreparationTicketService.createForOrder(orderId, tableName, items)` aufrufen. Küche und Schänke erhalten so ihre Aufträge. Die zuständige Station wird pro Position gespeichert.
 
 Schlägt ein Schritt fehl, wird nichts gespeichert und der Warenkorb bleibt unverändert. Ist eine Station pausiert oder hat ein Produkt keine Zuordnung, nennt die Fehlermeldung die betroffenen Positionen. So kann der Gast sie entfernen.
