@@ -12,35 +12,45 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { form, FormField, maxLength } from '@angular/forms/signals';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { finalize, Observable } from 'rxjs';
+import { catchError, finalize, map, Observable, of, switchMap } from 'rxjs';
 import { CartItem, ItemInput, Product } from '../cart/cart-api';
 import { ItemEditor } from '../cart/item-editor';
 import { STAFF_EDITOR_TEXTS } from '../cart/item-editor-texts';
+import { newSubmissionKey } from '../order/order-api';
 import { Page, ServiceDraftApi, serviceErrorMessage, TableDraft } from './service-draft-api';
+import { changedDraft, ServiceOrderApi, submitErrorMessage } from './service-order-api';
+import { SubmitOrder } from './submit-order';
+import { TableOrders } from './table-orders';
 
 const euro = new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' });
 
-/** Service staff manage the draft order of one table. Its guests see the same draft as their cart. */
+/** Service staff manage and submit the draft order of one table. Its guests see the same draft as their cart. */
 @Component({
     selector: 'app-table-draft-page',
-    imports: [FormField, ItemEditor, RouterLink],
+    imports: [FormField, ItemEditor, RouterLink, SubmitOrder, TableOrders],
     templateUrl: './table-draft-page.html',
     styleUrls: ['../shared/styles/management-page.css', './table-draft-page.css'],
 })
 export class TableDraftPage implements OnInit {
     private readonly api = inject(ServiceDraftApi);
+    private readonly orderApi = inject(ServiceOrderApi);
     private readonly destroyRef = inject(DestroyRef);
     private readonly injector = inject(Injector);
-    private readonly sessionId = inject(ActivatedRoute).snapshot.paramMap.get('sessionId') ?? '';
+    readonly sessionId = inject(ActivatedRoute).snapshot.paramMap.get('sessionId') ?? '';
     private readonly heading = viewChild.required<ElementRef<HTMLElement>>('heading');
+    private readonly submitForm = viewChild(SubmitOrder);
     private returnFocus: HTMLElement | null = null;
     private appliedName = '';
+    // Reused when an order attempt fails, so a retry cannot place the same order twice.
+    // Only for the draft version it was created for: a changed draft is a new order.
+    private submission: { key: string; cartVersion: string } | null = null;
 
     readonly table = signal<TableDraft | null>(null);
     readonly products = signal<Page<Product> | null>(null);
     // Without an item the editor adds the product, otherwise it changes the item.
     readonly editor = signal<{ product: Product; item: CartItem | null } | null>(null);
     readonly busy = signal(false);
+    readonly ordersRevision = signal(0);
     readonly error = signal('');
     readonly message = signal('');
     readonly productSearch = signal({ name: '' });
@@ -57,6 +67,7 @@ export class TableDraftPage implements OnInit {
             this.api.getDraft(this.sessionId),
             (table) => {
                 this.table.set(table);
+                this.ordersRevision.update((revision) => revision + 1);
                 if (!this.products()) this.loadProducts(0);
             },
             'Der Entwurf konnte nicht geladen werden.',
@@ -117,6 +128,42 @@ export class TableDraftPage implements OnInit {
         );
     }
 
+    submitOrder(email: string | null) {
+        const cartVersion = this.table()?.draft.version;
+        if (!cartVersion || this.busy()) return;
+        if (this.submission?.cartVersion !== cartVersion) {
+            this.submission = { key: newSubmissionKey(), cartVersion };
+        }
+
+        this.run(
+            this.orderApi.submit(this.sessionId, this.submission.key, cartVersion, email).pipe(
+                switchMap(({ receipt }) =>
+                    // The order is placed. Not getting the new draft must not look like a failed order.
+                    this.api.getDraft(this.sessionId).pipe(
+                        catchError(() => of(null)),
+                        map((table) => ({ receipt, table })),
+                    ),
+                ),
+            ),
+            ({ receipt, table }) => {
+                this.submission = null;
+                this.submitForm()?.reset();
+                this.table.set(table);
+                this.ordersRevision.update((revision) => revision + 1);
+                this.message.set(
+                    'Bestellung abgeschickt. Küche und Schänke haben sie erhalten.' +
+                        (receipt ? ` Die Bestätigung geht an ${receipt.email}.` : ''),
+                );
+                this.heading().nativeElement.focus();
+            },
+            (error) => {
+                const draft = changedDraft(error);
+                if (draft) this.table.update((table) => table && { ...table, draft });
+                return submitErrorMessage(error);
+            },
+        );
+    }
+
     closeEditor() {
         this.editor.set(null);
         // The button that opened the editor is disabled until the page is rendered again.
@@ -129,7 +176,11 @@ export class TableDraftPage implements OnInit {
         this.heading().nativeElement.focus();
     }
 
-    private run<T>(request: Observable<T>, apply: (result: T) => void, fallback: string) {
+    private run<T>(
+        request: Observable<T>,
+        apply: (result: T) => void,
+        errorMessage: string | ((error: unknown) => string),
+    ) {
         if (this.busy()) return;
         this.busy.set(true);
         this.error.set('');
@@ -146,7 +197,12 @@ export class TableDraftPage implements OnInit {
             )
             .subscribe({
                 next: (value) => (result = { value }),
-                error: (error: unknown) => this.error.set(serviceErrorMessage(error, fallback)),
+                error: (error: unknown) =>
+                    this.error.set(
+                        typeof errorMessage === 'string'
+                            ? serviceErrorMessage(error, errorMessage)
+                            : errorMessage(error),
+                    ),
             });
     }
 }

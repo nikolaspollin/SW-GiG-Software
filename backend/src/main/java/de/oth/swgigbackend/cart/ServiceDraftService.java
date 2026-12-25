@@ -101,12 +101,16 @@ public class ServiceDraftService {
         return cartService.getProduct(productId);
     }
 
-    private TableDraftView forOpenTable(UUID sessionId, Function<UUID, CartDtos.DraftView> action) {
-        var table = openTables.findAll().stream()
+    public OpenTable requireOpenTable(UUID sessionId) {
+        return openTables.findAll().stream()
                 .filter(open -> open.sessionId().equals(sessionId))
                 .findFirst()
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.CONFLICT,
                         "The table has no open dining session."));
+    }
+
+    private TableDraftView forOpenTable(UUID sessionId, Function<UUID, CartDtos.DraftView> action) {
+        var table = requireOpenTable(sessionId);
         return new TableDraftView(table.sessionId(), table.tableName(), action.apply(sessionId));
     }
 

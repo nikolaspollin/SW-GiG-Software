@@ -2,7 +2,7 @@
 
 Servicekräfte wählen unter „Bestellaufnahme“ (`/service/tables`) einen offenen Tisch und pflegen dessen Bestellentwurf: Produkt suchen und hinzufügen, Portionen, Extras und Notiz ändern, Position entfernen.
 
-Der Entwurf ist der gemeinsame Warenkorb des Tisches aus [US17](US17-cart.md). Gäste sehen die Positionen also sofort in ihrem Warenkorb und umgekehrt. Beide Wege laufen durch `CartService`, deshalb gelten dieselben Prüfungen, Grenzen und Preise.
+Der Entwurf ist der gemeinsame Warenkorb des Tisches aus [US17](US17-cart.md). Gäste sehen die Positionen also sofort in ihrem Warenkorb und umgekehrt. Beide Wege laufen durch `CartService`, deshalb gelten dieselben Prüfungen, Grenzen und Preise. Das Abschicken ist in [US20](US20-service-order.md) beschrieben.
 
 Die Tischliste lässt sich nach Tischname, nach dem Tag der letzten Änderung und nach „Nur mit Entwurf“ filtern. Sie ist seitenweise und nach Tisch oder letzter Änderung sortierbar. Dafür speichert `OrderDraft` jetzt `updatedAt`. Warenkörbe von vor dieser Änderung haben dort keinen Wert und erscheinen bei der Suche nach Datum erst nach der nächsten Änderung.
 
@@ -32,7 +32,6 @@ Fehler wie in US17. 409 bedeutet hier auch: Der Tisch hat keine offene Sitzung.
 ## Offen
 
 - Sitzungen (F03): `openTables` in `CartDependencies` durch die echten Tischsitzungen ersetzen.
-- Abschicken durch den Service mit `source = SERVICE` (US20).
 
 ## Tests
 

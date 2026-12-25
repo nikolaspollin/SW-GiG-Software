@@ -84,6 +84,12 @@
                             : formatPrice(draft.total)
                     }}
                 </p>
+                @if (draft.items.length) {
+                    <app-submit-order
+                        [disabled]="locked || !draft.canSubmit"
+                        (submitted)="submitOrder($event)"
+                    />
+                }
             </section>
 
             <section aria-labelledby="products-title">
@@ -141,5 +147,6 @@
                 }
             </section>
         </div>
+        <app-table-orders [sessionId]="sessionId" [revision]="ordersRevision()" />
     }
 </main>

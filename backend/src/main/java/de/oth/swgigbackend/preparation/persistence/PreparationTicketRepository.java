@@ -34,6 +34,11 @@ public interface PreparationTicketRepository extends JpaRepository<PreparationTi
     @Query("select t from PreparationTicket t where t.id = :id")
     Optional<PreparationTicket> findByIdForUpdate(UUID id);
 
+    // Always in the same order, so two transactions cannot block each other.
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select t from PreparationTicket t where t.orderId = :orderId order by t.id")
+    List<PreparationTicket> findByOrderIdForUpdate(UUID orderId);
+
     @Query("select distinct t.status from PreparationTicket t where t.orderId = :orderId")
     List<Status> findStatusesByOrderId(UUID orderId);
 

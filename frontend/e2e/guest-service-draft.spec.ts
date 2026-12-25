@@ -84,7 +84,98 @@ test('service searches drafts by table and date on a phone', async ({ page, requ
     await expectToFitScreen(page);
 
     await tables.getByRole('link').click();
-    await expect(page.getByText('1 × Mineralwasser')).toBeVisible();
+    // The table's earlier orders can list the same item, but only the draft has it as a heading.
+    await expect(page.getByRole('heading', { name: '1 × Mineralwasser' })).toBeVisible();
     await expectNoAccessibilityViolations(page);
     await expectToFitScreen(page);
+});
+
+test('service orders for a table, a failed confirmation keeps the order and guests see it', async ({
+    page,
+    browser,
+    baseURL,
+    request,
+}) => {
+    await addItem(request, 'demo-table-1', { productId: menu!.pasta, quantity: 2 });
+    await addItem(request, 'demo-table-1', { productId: menu!.water, quantity: 1 });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/service/tables');
+    await page.getByRole('link', { name: /Tisch 1/ }).click();
+
+    const submit = page.getByRole('button', { name: 'Bestellung abschicken' });
+    await page.getByLabel('Bestätigung per E-Mail senden').check();
+    await expect(submit).toBeDisabled();
+    await page.getByLabel('E-Mail-Adresse des Gastes').fill('guest@example.com');
+    await expectNoAccessibilityViolations(page);
+    await expectToFitScreen(page);
+    await submit.click();
+
+    await expect(page.getByRole('status')).toContainText('Bestellung abgeschickt');
+    await expect(page.getByRole('heading', { name: 'Tisch 1' })).toBeFocused();
+    await expect(page.getByText('Noch keine Positionen.')).toBeVisible();
+    // The test backend has no email service configured.
+    const newest = page.locator('app-table-orders article').first();
+    await expect(newest).toContainText('2 × Pasta');
+    await expect(newest).toContainText('konnte nicht gesendet werden');
+    await expectNoAccessibilityViolations(page);
+    await expectToFitScreen(page);
+
+    const guestContext = await browser.newContext({ baseURL });
+    try {
+        const guest = await guestContext.newPage();
+        await guest.goto('/cart#access=demo-table-1');
+        await guest.getByRole('link', { name: 'Orders of your table' }).click();
+        const order = guest.getByRole('article').first();
+        await expect(order).toContainText('Taken by our staff');
+        await expect(order).toContainText('2 × Pasta');
+        await expect(order).toContainText('1 × Mineralwasser');
+        await expect(guest.getByText('guest@example.com')).toHaveCount(0);
+        await expectNoAccessibilityViolations(guest);
+        await order.getByRole('link').click();
+        await expect(guest.getByRole('heading', { name: 'Your order', level: 1 })).toBeVisible();
+        await expect(guest.getByRole('heading', { name: 'Orders of your table' })).toHaveCount(0);
+        await expect(guest.getByText('Total: €28.20')).toBeVisible();
+    } finally {
+        await guestContext.close();
+    }
+});
+
+test('service corrects an order and finds the correction again', async ({ page, request }) => {
+    await addItem(request, 'demo-table-1', { productId: menu!.pasta, quantity: 1 });
+    await addItem(request, 'demo-table-1', { productId: menu!.water, quantity: 1 });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/service/tables');
+    await page.getByRole('link', { name: /Tisch 1/ }).click();
+    await page.getByRole('button', { name: 'Bestellung abschicken' }).click();
+    await expect(page.getByRole('status')).toContainText('Bestellung abgeschickt');
+
+    const order = page.locator('app-table-orders article').first();
+    // The list still starts with an earlier order until it was loaded again.
+    await expect(order).toContainText('15,70');
+    await order.getByRole('button', { name: 'Bestellung korrigieren' }).click();
+    const quantity = order.getByRole('group', { name: 'Pasta' }).getByLabel('Menge');
+    await quantity.fill('100');
+    await quantity.blur();
+    await expect(quantity).toHaveAccessibleDescription(/ganze Zahl von 0 bis 99/);
+    await expectNoAccessibilityViolations(page);
+    await quantity.fill('2');
+    await order.getByLabel('Grund').fill('Eine Portion mehr');
+    await expectNoAccessibilityViolations(page);
+    await expectToFitScreen(page);
+    await order.getByRole('button', { name: 'Korrektur speichern' }).click();
+    await expect(page.getByText('Korrektur: Übernommen.')).toBeVisible();
+    await expect(order).toContainText('2 × Pasta');
+    await expect(order).toContainText('28,20');
+    await expectNoAccessibilityViolations(page);
+    await expectToFitScreen(page);
+
+    await page.getByRole('link', { name: 'Korrekturen' }).click();
+    await page.getByLabel('Status').selectOption('APPLIED');
+    await page.getByRole('button', { name: 'Suchen' }).click();
+    const found = page.getByRole('main').getByRole('article').first();
+    await expect(found).toContainText('Grund: Eine Portion mehr');
+    await expectNoAccessibilityViolations(page);
+    await expectToFitScreen(page);
+    await found.getByRole('link', { name: 'Tisch 1' }).click();
+    await expect(page.getByRole('heading', { name: 'Tisch 1' })).toBeVisible();
 });

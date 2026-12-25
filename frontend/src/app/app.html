@@ -10,6 +10,7 @@
             }
             @if (auth.hasAnyRole(['SERVICE', 'MANAGER'])) {
                 <a routerLink="/service/tables" routerLinkActive="active" ariaCurrentWhenActive="page">Bestellaufnahme</a>
+                <a routerLink="/service/amendments" routerLinkActive="active" ariaCurrentWhenActive="page">Korrekturen</a>
             }
             <a routerLink="/preparation-tickets" routerLinkActive="active" ariaCurrentWhenActive="page">Aufträge</a>
         </nav>

@@ -57,9 +57,21 @@ export const routes: Routes = [
         loadComponent: () => import('./service/table-draft-page').then((m) => m.TableDraftPage),
     },
     {
+        path: 'service/amendments',
+        title: 'Korrekturen | GIG',
+        canActivate: [roleGuard('SERVICE', 'MANAGER')],
+        loadComponent: () =>
+            import('./service/amendment-list-page').then((m) => m.AmendmentListPage),
+    },
+    {
         path: 'cart',
         title: 'Warenkorb | GIG',
         loadComponent: () => import('./cart/cart-page').then((m) => m.CartPage),
+    },
+    {
+        path: 'orders',
+        title: 'Bestellungen | GIG',
+        loadComponent: () => import('./order/orders-page').then((m) => m.OrdersPage),
     },
     {
         path: 'orders/:orderId',

@@ -39,6 +39,7 @@ Alle Routen brauchen `Authorization: Bearer <token>`. Die Sitzung wird aus dem T
 | Route | Zweck |
 | --- | --- |
 | `POST /api/orders` | Warenkorb bestellen: `{ "submissionKey": "<uuid>", "cartVersion": "<version>" }`. `201` mit `Location` für eine neue Bestellung, `200` mit derselben Bestellung bei Wiederholung |
+| `GET /api/orders` | Alle Bestellungen des eigenen Tisches, neueste zuerst |
 | `GET /api/orders/{id}` | Bestätigte Bestellung des eigenen Tisches lesen |
 
 Fehler kommen als Problem Details: 400 fehlender oder ungültiger Schlüssel bzw. Version, 401 ungültiger Zugang, 404 fremde oder unbekannte Bestellung, 409 geschlossene Sitzung, gleichzeitige Bestellung oder geänderter Warenkorb (dann mit `cart`), 422 leerer oder ungültiger Warenkorb, Station nimmt nichts an oder Schlüssel schon für einen anderen Warenkorb benutzt, 503 noch nicht angebunden.
@@ -46,8 +47,7 @@ Fehler kommen als Problem Details: 400 fehlender oder ungültiger Schlüssel bzw
 ## Offen
 
 - Gast-Login (F03/T01): Sobald US41 auf `main` ist, müssen `/api/order-drafts/**` und `/api/orders/**` in `SecurityConfiguration` für Gäste mit Tisch-Token freigegeben werden.
-- Service-Bestellungen mit `source = SERVICE` und Bestätigungsnachricht (US20).
-- Bestellverlauf und Status für Gäste (US24). Bis dahin ist die Bestätigung nur über ihre Adresse erreichbar.
+- Status der Bestellungen für Gäste (US24). Die Liste aller Bestellungen des Tisches gibt es seit [US20](US20-service-order.md).
 
 ## Tests
 
