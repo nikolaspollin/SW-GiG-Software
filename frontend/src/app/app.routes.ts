@@ -70,6 +70,13 @@ export const routes: Routes = [
             import('./service/amendment-list-page').then((m) => m.AmendmentListPage),
     },
     {
+        path: 'service/clarifications',
+        title: 'Rückfragen | GIG',
+        canActivate: [roleGuard('SERVICE', 'MANAGER')],
+        loadComponent: () =>
+            import('./service/clarification-list-page').then((m) => m.ClarificationListPage),
+    },
+    {
         path: 'cart',
         title: 'Warenkorb | GIG',
         loadComponent: () => import('./cart/cart-page').then((m) => m.CartPage),

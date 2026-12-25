@@ -1,0 +1,70 @@
+<main [attr.aria-busy]="busy()">
+    <header class="page-header">
+        <div>
+            <p class="eyebrow">Service</p>
+            <h1>Rückfragen</h1>
+            <p class="muted">Neue Rückfragen stellst du bei der Bestellung am Tisch.</p>
+        </div>
+    </header>
+
+    <p class="status-message" role="status">{{ busy() ? 'Rückfragen werden geladen …' : '' }}</p>
+    @if (error()) {
+        <p class="error feedback" role="alert">{{ error() }}</p>
+    }
+
+    <form class="filters" (submit)="search($event)">
+        <label>Tisch <input type="search" [formField]="filterForm.tableName" /></label>
+        <label>
+            Status
+            <select [formField]="filterForm.status">
+                <option value="">Alle</option>
+                <option value="DRAFT">Entwurf</option>
+                <option value="SENT">Gesendet</option>
+            </select>
+        </label>
+        <label>Erstellt am <input type="date" [formField]="filterForm.date" /></label>
+        <label>
+            Sortierung
+            <select [formField]="filterForm.sort">
+                <option value="createdAt,desc">Neueste zuerst</option>
+                <option value="createdAt,asc">Älteste zuerst</option>
+            </select>
+        </label>
+        <button type="submit" [disabled]="busy() || filterForm().invalid()">Suchen</button>
+    </form>
+
+    @if (clarifications(); as result) {
+        @for (clarification of result.content; track clarification.id) {
+            <article class="station-card">
+                <h2>
+                    <a [routerLink]="['/service/tables', clarification.sessionId]">{{
+                        clarification.tableName
+                    }}</a>
+                    · {{ clarification.createdAt | date: 'dd.MM.yyyy, HH:mm' }} Uhr
+                </h2>
+                <app-clarification-summary [clarification]="clarification" />
+            </article>
+        } @empty {
+            <p class="empty-state">Keine passenden Rückfragen gefunden.</p>
+        }
+        @if (result.page.totalPages > 1) {
+            <nav class="actions pagination" aria-label="Seiten der Rückfragen">
+                <button
+                    type="button"
+                    (click)="load(result.page.number - 1)"
+                    [disabled]="busy() || result.page.number === 0"
+                >
+                    Zurück
+                </button>
+                <span>Seite {{ result.page.number + 1 }} von {{ result.page.totalPages }}</span>
+                <button
+                    type="button"
+                    (click)="load(result.page.number + 1)"
+                    [disabled]="busy() || result.page.number + 1 >= result.page.totalPages"
+                >
+                    Weiter
+                </button>
+            </nav>
+        }
+    }
+</main>
