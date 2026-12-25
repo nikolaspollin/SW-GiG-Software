@@ -1,0 +1,68 @@
+.feedback-list {
+    min-width: 0;
+}
+
+.feedback-card {
+    padding: 1.25rem;
+    border: 1px solid #c2ccc4;
+    border-radius: 0.6rem;
+    background: white;
+    margin-bottom: 1rem;
+}
+
+.rating-badge {
+    background: #173b31;
+    color: white;
+}
+
+.feedback-text {
+    margin: 0.75rem 0;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.follow-ups {
+    list-style: none;
+    padding: 0;
+    margin: 0.75rem 0;
+    display: grid;
+    gap: 0.5rem;
+}
+
+.follow-ups li {
+    padding: 0.75rem;
+    border: 1px solid #dce2dd;
+    border-radius: 0.5rem;
+    background: #f8f9f6;
+}
+
+.follow-up-heading {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.follow-up-heading strong {
+    overflow-wrap: anywhere;
+}
+
+.follow-ups p {
+    margin-top: 0.25rem;
+}
+
+.follow-ups .actions {
+    margin-top: 0.5rem;
+}
+
+@media (max-width: 56rem) {
+    .with-editor app-feedback-follow-up-editor {
+        grid-row: 1;
+    }
+}
+
+@media (max-width: 30rem) {
+    .feedback-card {
+        padding: 1rem;
+    }
+}

@@ -1,0 +1,213 @@
+<main [attr.aria-busy]="busy()">
+    <header class="page-header">
+        <div>
+            <p class="eyebrow">Leitung</p>
+            <h1 #heading tabindex="-1">Feedback</h1>
+            <p class="muted">
+                Gästefeedback durchsuchen und Maßnahmen für den Service anlegen.
+            </p>
+        </div>
+        <div class="actions">
+            <button type="button" (click)="refresh()" [disabled]="busy() || !!editor()">
+                Aktualisieren
+            </button>
+        </div>
+    </header>
+
+    <p class="status-message" role="status">{{ busy() ? 'Bitte warten …' : message() }}</p>
+    @if (error() && !editor()) {
+        <p class="error feedback" role="alert">{{ error() }}</p>
+    }
+
+    <div class="workspace" [class.with-editor]="!!editor()">
+        <section class="feedback-list" aria-labelledby="feedback-list-title">
+            <div class="list-heading">
+                <h2 id="feedback-list-title">Gästefeedback</h2>
+                @if (results(); as result) {
+                    <span
+                        class="count"
+                        [attr.aria-label]="result.page.totalElements + ' Einträge gefunden'"
+                    >
+                        {{ result.page.totalElements }}
+                    </span>
+                }
+            </div>
+
+            <form class="filters" aria-label="Feedback filtern" (submit)="search($event)">
+                <label>Tisch <input type="search" [formField]="filterForm.tableName" /></label>
+                <label>
+                    Bewertung
+                    <select [formField]="filterForm.rating">
+                        <option value="">Alle</option>
+                        <option value="1">1 von 5</option>
+                        <option value="2">2 von 5</option>
+                        <option value="3">3 von 5</option>
+                        <option value="4">4 von 5</option>
+                        <option value="5">5 von 5</option>
+                    </select>
+                </label>
+                <label>Von <input type="date" [formField]="filterForm.from" /></label>
+                <label>Bis <input type="date" [formField]="filterForm.until" /></label>
+                <label>
+                    Sortierung
+                    <select [formField]="filterForm.sort">
+                        <option value="createdAt,desc">Neueste zuerst</option>
+                        <option value="createdAt,asc">Älteste zuerst</option>
+                        <option value="rating,desc">Beste Bewertung</option>
+                        <option value="rating,asc">Schlechteste Bewertung</option>
+                    </select>
+                </label>
+                <button
+                    type="submit"
+                    [disabled]="busy() || filterForm().invalid() || dateRangeInvalid()"
+                >
+                    Suchen
+                </button>
+            </form>
+            @if (dateRangeInvalid()) {
+                <p class="error feedback" role="alert">
+                    Das Bis-Datum darf nicht vor dem Von-Datum liegen.
+                </p>
+            }
+
+            @if (results(); as result) {
+                @for (feedback of result.content; track feedback.id) {
+                    <article class="feedback-card">
+                        <div class="card-heading">
+                            <h3>{{ feedback.tableName ?? 'Unbekannter Tisch' }}</h3>
+                            <span class="badge rating-badge">{{ feedback.rating }} / 5</span>
+                        </div>
+                        <p class="muted">
+                            <time [attr.datetime]="feedback.createdAt">{{
+                                feedback.createdAt | date: 'dd.MM.yyyy, HH:mm'
+                            }}</time>
+                            Uhr
+                        </p>
+                        @if (feedback.text) {
+                            <p class="feedback-text">{{ feedback.text }}</p>
+                        } @else {
+                            <p class="muted">Kein Kommentar.</p>
+                        }
+
+                        @if (feedback.followUps.length) {
+                            <ul class="follow-ups" aria-label="Maßnahmen zu diesem Feedback">
+                                @for (followUp of feedback.followUps; track followUp.id) {
+                                    <li>
+                                        <div class="follow-up-heading">
+                                            <span
+                                                class="badge"
+                                                [class.status-open]="followUp.status === 'OPEN'"
+                                                [class.status-progress]="
+                                                    followUp.status === 'IN_PROGRESS'
+                                                "
+                                                [class.status-done]="followUp.status === 'DONE'"
+                                                [class.status-cancelled]="
+                                                    followUp.status === 'CANCELLED'
+                                                "
+                                            >
+                                                {{ statusLabels[followUp.status] }}
+                                            </span>
+                                            <strong>{{ followUp.note }}</strong>
+                                        </div>
+                                        <p class="muted">
+                                            {{ followUp.assigneeName }} · Fällig am
+                                            {{ formatDate(followUp.dueDate) }}
+                                        </p>
+                                        @if (followUp.status !== 'CANCELLED') {
+                                            <div class="actions">
+                                                <button
+                                                    type="button"
+                                                    (click)="editFollowUp(feedback, followUp, $event)"
+                                                    [disabled]="busy()"
+                                                    [attr.aria-label]="'Bearbeiten: ' + followUp.note"
+                                                >
+                                                    Bearbeiten
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    class="danger"
+                                                    (click)="requestCancel(followUp)"
+                                                    [disabled]="busy()"
+                                                    [attr.aria-label]="'Stornieren: ' + followUp.note"
+                                                >
+                                                    Stornieren
+                                                </button>
+                                            </div>
+                                        }
+                                    </li>
+                                }
+                            </ul>
+                        }
+
+                        <div class="actions">
+                            <button
+                                type="button"
+                                (click)="newFollowUp(feedback, $event)"
+                                [disabled]="busy()"
+                                [attr.aria-label]="
+                                    'Maßnahme anlegen: ' +
+                                    (feedback.tableName ?? 'unbekannter Tisch') +
+                                    ', ' +
+                                    feedback.rating +
+                                    ' von 5'
+                                "
+                            >
+                                Maßnahme anlegen
+                            </button>
+                        </div>
+                    </article>
+                } @empty {
+                    <p class="empty-state">Keine passenden Feedback-Einträge gefunden.</p>
+                }
+                @if (result.page.totalPages > 1) {
+                    <nav class="actions pagination" aria-label="Seiten des Feedbacks">
+                        <button
+                            type="button"
+                            (click)="load(result.page.number - 1)"
+                            [disabled]="busy() || result.page.number === 0"
+                        >
+                            Zurück
+                        </button>
+                        <span
+                            >Seite {{ result.page.number + 1 }} von
+                            {{ result.page.totalPages }}</span
+                        >
+                        <button
+                            type="button"
+                            (click)="load(result.page.number + 1)"
+                            [disabled]="
+                                busy() || result.page.number + 1 >= result.page.totalPages
+                            "
+                        >
+                            Weiter
+                        </button>
+                    </nav>
+                }
+            }
+        </section>
+
+        @if (editor(); as current) {
+            <app-feedback-follow-up-editor
+                [feedback]="current.feedback"
+                [followUp]="current.followUp"
+                [assignees]="assignees()"
+                [busy]="busy()"
+                [serverError]="error()"
+                (saved)="save($event)"
+                (cancelled)="closeEditor()"
+            />
+        }
+    </div>
+
+    <app-delete-dialog
+        [open]="!!pendingCancel()"
+        title="Maßnahme stornieren?"
+        [description]="cancelDescription()"
+        confirmLabel="Stornieren"
+        busyLabel="Wird storniert …"
+        [busy]="busy()"
+        [error]="cancelError()"
+        (confirmed)="confirmCancel()"
+        (cancelled)="cancelCancel()"
+    />
+</main>
