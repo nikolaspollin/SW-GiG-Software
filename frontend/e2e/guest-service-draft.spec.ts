@@ -220,7 +220,10 @@ test('the assigned kitchen approves a correction of a started order', async ({
         await kitchen.getByLabel('E-Mail-Adresse').fill('kitchen@gig.local');
         await kitchen.getByLabel('Passwort').fill('gig-demo');
         await kitchen.getByRole('button', { name: 'Anmelden' }).click();
-        await kitchen.getByRole('button', { name: menu!.kitchen.name }).click();
+        const station = kitchen.getByRole('button', { name: menu!.kitchen.name });
+        const heading = kitchen.getByRole('heading', { name: menu!.kitchen.name });
+        await expect(station.or(heading).first()).toBeVisible();
+        if (await station.isVisible()) await station.click();
         const ticket = kitchen.getByRole('article').filter({ hasText: 'Extra scharf' });
         await ticket.getByRole('button', { name: 'Starten' }).click();
         await expect(ticket.getByRole('button', { name: 'Fertig melden' })).toBeEnabled();
