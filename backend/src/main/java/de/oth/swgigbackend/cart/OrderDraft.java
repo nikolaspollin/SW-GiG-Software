@@ -27,6 +27,12 @@ class OrderDraft {
     @Version
     long version;
 
+    // When the current cart was started (its first change), used for the report's
+    // draft-to-submission time (US33). Cleared at checkout for the next cart.
+    // Null for carts saved before this column existed.
+    @Column(name = "created_at")
+    Instant createdAt;
+
     // Last change to the items. Null for carts saved before this column existed.
     @Column(name = "updated_at")
     Instant updatedAt;
@@ -45,5 +51,8 @@ class OrderDraft {
 
     void touch() {
         updatedAt = Instant.now();
+        if (createdAt == null) {
+            createdAt = updatedAt;
+        }
     }
 }

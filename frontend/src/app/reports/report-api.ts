@@ -1,0 +1,168 @@
+import { HttpClient, HttpErrorResponse, HttpParams } from '@angular/common/http';
+import { inject, Service } from '@angular/core';
+
+export type ReportFilterField = 'TABLE' | 'SOURCE';
+export type ReportSource = 'QR' | 'SERVICE';
+export type ReportSort = 'createdAt,desc' | 'name,asc' | 'fromDate,desc';
+
+export const REPORT_SORTS: { value: ReportSort; label: string }[] = [
+    { value: 'createdAt,desc', label: 'Zuletzt erstellt' },
+    { value: 'name,asc', label: 'Name (A–Z)' },
+    { value: 'fromDate,desc', label: 'Zeitraum (neueste zuerst)' },
+];
+
+export const SOURCE_LABELS: Record<ReportSource, string> = {
+    QR: 'QR-Code',
+    SERVICE: 'Service',
+};
+
+export const AMENDMENT_STATUS_LABELS: Record<string, string> = {
+    PENDING: 'Offen',
+    APPLIED: 'Angewendet',
+    REJECTED: 'Abgelehnt',
+    CANCELLED: 'Storniert',
+};
+
+export interface ReportFilter {
+    field: ReportFilterField;
+    value: string;
+}
+
+// Fields of the editor; the API receives the table and source as filter criteria.
+export interface ReportFields {
+    name: string;
+    fromDate: string;
+    untilDate: string;
+    tableName: string;
+    source: '' | ReportSource;
+}
+
+export interface ReportSummary {
+    id: string;
+    version: number;
+    name: string;
+    fromDate: string;
+    untilDate: string;
+    filters: ReportFilter[];
+    ownerName: string;
+    createdAt: string;
+    updatedAt: string;
+}
+
+export interface ExtraMetric {
+    name: string;
+    quantity: number;
+    orders: number;
+}
+
+export interface AmendmentStatusMetric {
+    status: string;
+    count: number;
+}
+
+export interface ReportMetrics {
+    orderCount: number;
+    qrOrders: number;
+    serviceOrders: number;
+    qrShare: number | null;
+    timedOrderCount: number;
+    averageDraftToSubmissionSeconds: number | null;
+    commonExtras: ExtraMetric[];
+    amendmentCount: number;
+    amendmentsByStatus: AmendmentStatusMetric[];
+}
+
+export interface ReportDetail {
+    report: ReportSummary;
+    metrics: ReportMetrics;
+}
+
+export interface ReportPage {
+    content: ReportSummary[];
+    page: { number: number; totalPages: number; totalElements: number };
+}
+
+export interface ReportSearch {
+    name: string;
+    sort: ReportSort;
+}
+
+/** Calls the reports REST API that only managers may use. */
+@Service()
+export class ReportApi {
+    private readonly http = inject(HttpClient);
+    private readonly url = '/api/reports';
+
+    list(search: ReportSearch, page: number) {
+        const params = new HttpParams()
+            .set('name', search.name.trim())
+            .set('sort', search.sort)
+            .set('page', page);
+        return this.http.get<ReportPage>(this.url, { params });
+    }
+
+    get(id: string) {
+        return this.http.get<ReportDetail>(`${this.url}/${id}`);
+    }
+
+    create(fields: ReportFields) {
+        return this.http.post<ReportSummary>(this.url, requestBody(fields));
+    }
+
+    update(report: ReportSummary, fields: ReportFields) {
+        return this.http.put<ReportSummary>(`${this.url}/${report.id}`, {
+            ...requestBody(fields),
+            version: report.version,
+        });
+    }
+
+    delete(id: string) {
+        return this.http.delete<void>(`${this.url}/${id}`);
+    }
+}
+
+function requestBody(fields: ReportFields) {
+    const filters: ReportFilter[] = [];
+    if (fields.tableName.trim()) filters.push({ field: 'TABLE', value: fields.tableName.trim() });
+    if (fields.source) filters.push({ field: 'SOURCE', value: fields.source });
+    return {
+        name: fields.name.trim(),
+        fromDate: fields.fromDate,
+        untilDate: fields.untilDate,
+        filters,
+    };
+}
+
+export function reportFilter(report: ReportSummary, field: ReportFilterField): string {
+    return report.filters.find((filter) => filter.field === field)?.value ?? '';
+}
+
+export function formatReportDate(date: string): string {
+    return date.split('-').reverse().join('.');
+}
+
+export function formatDateRange(report: ReportSummary): string {
+    const from = formatReportDate(report.fromDate);
+    const until = formatReportDate(report.untilDate);
+    return from === until ? from : `${from} – ${until}`;
+}
+
+export function formatReportFilter(filter: ReportFilter): string {
+    if (filter.field === 'TABLE') return `Tisch: ${filter.value}`;
+    return `Quelle: ${SOURCE_LABELS[filter.value as ReportSource] ?? filter.value}`;
+}
+
+export function formatReportFilters(filters: ReportFilter[]): string {
+    return filters.length === 0 ? 'Alle Bestellungen' : filters.map(formatReportFilter).join(' · ');
+}
+
+// The backend sends German messages for business errors, e.g. an outdated version.
+export function reportErrorMessage(error: unknown, fallback: string): string {
+    if (!(error instanceof HttpErrorResponse)) return fallback;
+    if (error.status === 0) return 'Der Server ist nicht erreichbar.';
+    const body: unknown = error.error;
+    if (body && typeof body === 'object' && 'detail' in body && typeof body.detail === 'string') {
+        return body.detail;
+    }
+    return fallback;
+}

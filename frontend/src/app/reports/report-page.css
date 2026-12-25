@@ -1,0 +1,32 @@
+/* Same look as the other management pages; the shared stylesheet only names their own cards. */
+.report-list {
+    min-width: 0;
+}
+
+.report-card {
+    padding: 1.25rem;
+    border: 1px solid #c2ccc4;
+    border-radius: 0.6rem;
+    background: white;
+    margin-bottom: 1rem;
+}
+
+.workspace.with-panel {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+}
+
+@media (max-width: 56rem) {
+    .workspace.with-panel {
+        grid-template-columns: minmax(0, 1fr);
+    }
+    .with-panel app-report-editor,
+    .with-panel app-report-detail {
+        grid-row: 1;
+    }
+}
+
+@media (max-width: 30rem) {
+    .report-card {
+        padding: 1rem;
+    }
+}

@@ -32,4 +32,14 @@ interface AmendmentRepository extends JpaRepository<OrderAmendment, UUID> {
 
     @Query("select a.order.id from OrderAmendment a where a.id = :id")
     Optional<UUID> findOrderId(UUID id);
+
+    @Query("""
+            select a.status, count(a) from OrderAmendment a
+            where a.createdAt >= :fromTime and a.createdAt < :untilTime
+              and (:tableName = '' or locate(lower(:tableName), lower(a.order.tableName)) > 0)
+              and (:source is null or a.order.source = :source)
+            group by a.status
+            order by a.status
+            """)
+    List<Object[]> countByStatus(Instant fromTime, Instant untilTime, String tableName, OrderSource source);
 }
