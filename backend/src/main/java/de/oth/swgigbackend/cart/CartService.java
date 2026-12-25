@@ -10,6 +10,7 @@ import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HexFormat;
@@ -141,6 +142,9 @@ public class CartService {
         draftRepository.lockBySessionId(sessionId);
     }
 
+    /** The checked cart and when its table started filling it, for the order's report data (US33). */
+    public record Checkout(CartDtos.DraftView cart, Instant startedAt) {}
+
     /**
      * Checks the cart against the current menu and empties it for the order.
      * Only the version the guest confirmed is ordered: if it changed in the meantime,
@@ -148,16 +152,19 @@ public class CartService {
      * Runs inside the order transaction, so a failed order keeps the cart unchanged.
      */
     @Transactional(propagation = Propagation.MANDATORY)
-    public CartDtos.DraftView checkOut(UUID sessionId, String confirmedVersion) {
+    public Checkout checkOut(UUID sessionId, String confirmedVersion) {
         var draft = draftRepository.lockBySessionId(sessionId).orElse(null);
         var cart = requireSubmittable(cartView(draft, productsById()));
         if (!cart.version().equals(confirmedVersion)) {
             throw new CartChangedException(cart);
         }
 
+        var startedAt = draft.createdAt;
         draft.items.clear();
+        // The next cart of this table starts its own draft-to-submission time.
+        draft.createdAt = null;
         draftRepository.flush();
-        return cart;
+        return new Checkout(cart, startedAt);
     }
 
     private static CartDtos.DraftView requireSubmittable(CartDtos.DraftView cart) {
