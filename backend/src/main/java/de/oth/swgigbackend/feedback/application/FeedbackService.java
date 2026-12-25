@@ -33,8 +33,9 @@ public class FeedbackService {
 
     @Transactional
     public FeedbackResponse create(String token, FeedbackRequest request) {
-        var sessionId = guestSessions.requireOpenSession(token).id();
-        var feedback = feedbacks.save(new Feedback(sessionId, request.rating(), normalizeText(request.text())));
+        var session = guestSessions.requireOpenSession(token);
+        var feedback = feedbacks.save(new Feedback(session.id(), session.tableName(), request.rating(),
+                normalizeText(request.text())));
         return FeedbackResponse.from(feedback);
     }
 

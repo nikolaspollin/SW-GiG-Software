@@ -1,0 +1,13 @@
+.feedback-quote {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.follow-up-card .card-heading {
+    margin-bottom: 0.75rem;
+}
+
+.follow-up-card dl {
+    display: grid;
+    gap: 0.25rem;
+}
