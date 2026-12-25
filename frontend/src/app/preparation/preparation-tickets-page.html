@@ -176,6 +176,14 @@
                         @let queued = ticket.status === 'QUEUED';
                         @let preparing = ticket.status === 'IN_PROGRESS';
                         @let disabled = busy() || !!loadError();
+                        @for (amendment of amendmentsOf(ticket); track amendment.id) {
+                            <app-ticket-amendment
+                                [amendment]="amendment"
+                                [disabled]="disabled"
+                                (approved)="approve(amendment)"
+                                (rejected)="reject(amendment, $event)"
+                            />
+                        }
                         @if (station()?.canPrepare && (queued || preparing)) {
                             <div class="actions">
                                 <button

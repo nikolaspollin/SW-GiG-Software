@@ -1,0 +1,39 @@
+<main [attr.aria-busy]="loading()">
+    <h1>Orders of your table</h1>
+    <p role="status">{{ loading() ? 'Loading your orders…' : '' }}</p>
+    @if (error()) {
+        <p class="error" role="alert">{{ error() }}</p>
+    }
+
+    @if (!hasAccess) {
+        <p>Scan the QR code at your table to see your orders.</p>
+    } @else {
+        <button type="button" (click)="reload()" [disabled]="loading()">Refresh orders</button>
+        <section aria-label="Orders">
+            @for (order of orders(); track order.id) {
+                <article>
+                    <h2>
+                        <a [routerLink]="['/orders', order.id]"
+                            >Order at {{ order.submittedAt | date: 'shortTime' }}</a
+                        >
+                    </h2>
+                    @if (order.source === 'SERVICE') {
+                        <p>Taken by our staff.</p>
+                    }
+                    <ul>
+                        @for (item of order.items; track item.id) {
+                            <li>{{ item.quantity }} × {{ item.name }}</li>
+                        }
+                    </ul>
+                    <p class="total">Total: {{ order.total | currency: order.currency }}</p>
+                </article>
+            } @empty {
+                @if (orders()) {
+                    <p>Nothing has been ordered at your table yet.</p>
+                }
+            }
+        </section>
+    }
+
+    <p><a routerLink="/cart">Back to your cart</a></p>
+</main>

@@ -1,0 +1,106 @@
+<main [attr.aria-busy]="busy()">
+    <h1 tabindex="-1" #heading>Your feedback</h1>
+    <p class="muted">Tell us how your visit was.</p>
+    <p role="status" aria-live="polite">{{ busy() ? 'Updating…' : message() }}</p>
+    @if (error()) {
+        <p class="error" role="alert">{{ error() }}</p>
+    }
+
+    @if (!hasAccess()) {
+        <p>Scan the QR code at your table to leave feedback.</p>
+    } @else {
+        <button type="button" (click)="reload()" [disabled]="busy()">Refresh</button>
+
+        @if (!blocked()) {
+            <section aria-labelledby="feedback-form-title">
+                <h2 id="feedback-form-title">
+                    {{ editingId() ? 'Edit your feedback' : 'Leave feedback' }}
+                </h2>
+                <form (submit)="submit($event)" novalidate>
+                    <fieldset [disabled]="busy()">
+                        <legend class="visually-hidden">Feedback</legend>
+
+                        <label for="feedback-rating">Rating (1-5)</label>
+                        <input
+                            id="feedback-rating"
+                            type="number"
+                            step="1"
+                            [formField]="fields.rating"
+                            aria-describedby="feedback-rating-error"
+                        />
+                        @if (
+                            fields.rating().invalid() && (fields.rating().touched() || attempted())
+                        ) {
+                            <p class="error" id="feedback-rating-error">
+                                Enter a rating between 1 and 5.
+                            </p>
+                        } @else {
+                            <span id="feedback-rating-error"></span>
+                        }
+
+                        <label for="feedback-text">
+                            Comment (optional, up to 1000 characters)
+                        </label>
+                        <textarea
+                            id="feedback-text"
+                            rows="4"
+                            [formField]="fields.text"
+                            aria-describedby="feedback-text-error"
+                        ></textarea>
+                        @if (
+                            fields.text().invalid() && (fields.text().touched() || attempted())
+                        ) {
+                            <p class="error" id="feedback-text-error">
+                                Keep your comment to 1000 characters.
+                            </p>
+                        } @else {
+                            <span id="feedback-text-error"></span>
+                        }
+
+                        <div class="actions">
+                            <button
+                                type="submit"
+                                class="primary"
+                                [disabled]="busy() || fields().invalid()"
+                            >
+                                {{ editingId() ? 'Save changes' : 'Send feedback' }}
+                            </button>
+                            @if (editingId()) {
+                                <button type="button" (click)="cancelEdit()" [disabled]="busy()">
+                                    Cancel
+                                </button>
+                            }
+                        </div>
+                    </fieldset>
+                </form>
+            </section>
+
+            <section aria-labelledby="feedback-list-title">
+                <h2 id="feedback-list-title">Your feedback</h2>
+                @for (entry of entries(); track entry.id) {
+                    <article>
+                        <p class="rating"><strong>{{ entry.rating }} / 5</strong></p>
+                        @if (entry.text) {
+                            <p class="text">{{ entry.text }}</p>
+                        }
+                        <p class="muted">
+                            <time [attr.datetime]="entry.createdAt">{{
+                                entry.createdAt | date: 'medium'
+                            }}</time>
+                        </p>
+                        <div class="actions">
+                            <button type="button" (click)="edit(entry)" [disabled]="busy()">
+                                Edit
+                            </button>
+                            <button type="button" (click)="remove(entry)" [disabled]="busy()">
+                                Delete
+                            </button>
+                        </div>
+                    </article>
+                } @empty {
+                    <p>You have not left feedback for this visit yet.</p>
+                }
+            </section>
+        }
+    }
+</main>

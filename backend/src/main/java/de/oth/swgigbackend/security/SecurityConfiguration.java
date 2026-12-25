@@ -23,7 +23,7 @@ import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 @EnableMethodSecurity
 public class SecurityConfiguration {
     // Guests are not signed in. Their endpoints check the table access token from the Authorization header themselves.
-    private static final String[] GUEST_PATHS = {"/order-drafts/**", "/orders/**"};
+    private static final String[] GUEST_PATHS = {"/order-drafts/**", "/orders/**", "/feedback/**"};
 
     @Bean
     public SecurityFilterChain filterChain(HttpSecurity http, StaffRepository staffRepository) throws Exception {

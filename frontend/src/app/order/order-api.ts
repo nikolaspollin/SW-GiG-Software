@@ -46,6 +46,11 @@ export class OrderApi {
         );
     }
 
+    // All orders of the table, newest first, including those taken by service staff
+    getOrders(token: string) {
+        return this.http.get<Order[]>(this.baseUrl, withGuestToken(token));
+    }
+
     getOrder(token: string, orderId: string) {
         return this.http.get<Order>(
             `${this.baseUrl}/${encodeURIComponent(orderId)}`,

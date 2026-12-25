@@ -37,6 +37,16 @@ export interface Ticket {
     }[];
 }
 
+export interface StationAmendment {
+    id: string;
+    version: number;
+    ticketId: string;
+    author: string;
+    reason: string;
+    // One line per changed item of the ticket
+    changes: string;
+}
+
 export interface TicketFilters {
     tableName: string;
     status: TicketStatus | 'OPEN' | '';
@@ -77,6 +87,27 @@ export class TicketApi {
         if (filters.from) params = params.set('from', new Date(filters.from).toISOString());
         if (filters.until) params = params.set('until', new Date(filters.until).toISOString());
         return this.http.get<TicketPage>(this.root, { params });
+    }
+
+    // Corrections of started tickets that this station has to decide
+    amendments(station: QueueStation | null) {
+        if (!station?.canPrepare) return of([]);
+        return this.http.get<StationAmendment[]>(`${this.root}/amendments`, {
+            params: { stationId: station.id },
+        });
+    }
+
+    approve({ id, ticketId, version }: StationAmendment) {
+        return this.http.post<void>(`${this.root}/${ticketId}/amendments/${id}/approval`, {
+            version,
+        });
+    }
+
+    reject({ id, ticketId, version }: StationAmendment, reason: string) {
+        return this.http.post<void>(`${this.root}/${ticketId}/amendments/${id}/rejection`, {
+            version,
+            reason,
+        });
     }
 
     changeStatus(id: string, status: TicketStatus) {

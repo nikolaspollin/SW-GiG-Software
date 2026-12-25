@@ -22,6 +22,8 @@ import org.hibernate.annotations.BatchSize;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 
@@ -34,6 +36,9 @@ public class PreparationTicket {
     public static class InvalidChange extends RuntimeException {
         public InvalidChange(String message) { super(message); }
     }
+
+    /** New quantity and note of an item. Quantity 0 removes it. */
+    public record ItemChange(int quantity, String note) {}
 
     public static final Set<Status> OPEN_STATUSES = Set.of(Status.QUEUED, Status.IN_PROGRESS, Status.READY);
 
@@ -107,6 +112,37 @@ public class PreparationTicket {
         }
         cancellationReason = reason.strip();
         status = Status.CANCELLED;
+    }
+
+    /**
+     * Changes items by order item ID. Once the station has started, the caller needs its approval (US22).
+     * Without any items left, the ticket is cancelled. A finished ticket with new work goes back to the station.
+     */
+    public void amendItems(Map<UUID, ItemChange> changes, String reason) {
+        if (!OPEN_STATUSES.contains(status)) {
+            throw new InvalidChange("Der Auftrag ist schon ausgeliefert oder storniert.");
+        }
+        var amended = new ArrayList<PreparationItem>();
+        boolean newWork = false;
+        for (var item : items) {
+            var change = changes.get(item.orderItemId());
+            if (change == null) {
+                amended.add(item);
+            } else if (change.quantity() > 0) {
+                var note = change.note().isEmpty() ? null : change.note();
+                newWork |= change.quantity() > item.quantity() || !Objects.equals(note, item.note());
+                amended.add(new PreparationItem(item.orderItemId(), item.productId(), item.productName(),
+                        change.quantity(), item.extras(), note));
+            }
+        }
+        if (amended.isEmpty()) {
+            cancellationReason = reason;
+            status = Status.CANCELLED;
+        } else {
+            // A new list, so all rows are written again. Moving items up one by one would break uk_ticket_order_item.
+            items = amended;
+            if (status == Status.READY && newWork) status = Status.IN_PROGRESS;
+        }
     }
 
     public void reassignTo(PreparationStation station) {

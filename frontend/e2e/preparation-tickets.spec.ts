@@ -22,6 +22,9 @@ test('a paused kitchen keeps its tickets through a lost connection', async ({ pa
     await page.route('**/api/preparation-tickets/stations', (route) =>
         route.fulfill({ json: { stations: [station], manager: true, service: false } }),
     );
+    await page.route('**/api/preparation-tickets/amendments?*', (route) =>
+        route.fulfill({ json: [] }),
+    );
     let connected = true;
     await page.route('**/api/preparation-tickets/open?*', (route) =>
         connected
@@ -57,6 +60,78 @@ test('a paused kitchen keeps its tickets through a lost connection', async ({ pa
     await expect(workload).toHaveText(['0', '1', '2', '0']);
     await expect(page.getByRole('article')).toContainText('8 Min. offen');
     await expect(page.getByRole('article')).toHaveCount(1);
+});
+
+test('the kitchen decides on corrections of started tickets', async ({ page }) => {
+    const station = {
+        id: 'kitchen',
+        name: 'Hauptküche',
+        type: 'KITCHEN',
+        active: true,
+        acceptingOrders: true,
+        capacity: 4,
+        canPrepare: true,
+    };
+    const ticket = {
+        id: 'ticket',
+        tableName: '5',
+        status: 'IN_PROGRESS',
+        submittedAt: '2026-12-13T12:00:00Z',
+        items: [{ orderItemId: 'item', productName: 'Pasta', quantity: 2 }],
+    };
+    const amendment = { version: 3, ticketId: ticket.id, author: 'Service', reason: 'Allergie' };
+    const amendments = [
+        { ...amendment, id: 'first', changes: 'Pasta: 2 ×, Notiz: Ohne Käse' },
+        { ...amendment, id: 'second', changes: 'Pasta: 2 × entfernt' },
+    ];
+    await page.route('**/api/preparation-tickets/stations', (route) =>
+        route.fulfill({ json: { stations: [station], manager: false, service: false } }),
+    );
+    await page.route('**/api/preparation-tickets/open?*', (route) =>
+        route.fulfill({
+            json: {
+                station,
+                content: [ticket],
+                page: { number: 0, totalPages: 1, totalElements: 1 },
+            },
+        }),
+    );
+    await page.route('**/api/preparation-tickets/amendments?*', (route) =>
+        route.fulfill({ json: amendments }),
+    );
+    const decisions: unknown[] = [];
+    await page.route('**/api/preparation-tickets/ticket/amendments/*/*', (route) => {
+        const [id, decision] = route.request().url().split('/').slice(-2);
+        decisions.push({ id, decision, ...route.request().postDataJSON() });
+        amendments.shift();
+        return route.fulfill({ status: 204 });
+    });
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/preparation-tickets');
+    const waiting = page.locator('app-ticket-amendment');
+    await expect(waiting).toHaveCount(2);
+    await expect(waiting.first()).toContainText('Notiz: Ohne Käse');
+    await expect(waiting.first()).toContainText('Allergie');
+    await waiting.last().getByText('Korrektur ablehnen').click();
+    expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+
+    await waiting.first().getByRole('button', { name: 'Korrektur freigeben' }).click();
+    await expect(page.getByRole('status')).toContainText('Korrektur freigegeben');
+    await expect(waiting).toHaveCount(1);
+
+    // A rejection needs a reason. The list reloads every two seconds and must keep what was typed.
+    const confirm = waiting.getByRole('button', { name: 'Ablehnung bestätigen' });
+    await confirm.click();
+    await waiting.getByLabel('Ablehnungsgrund').fill('Schon auf dem Teller');
+    await page.waitForResponse('**/api/preparation-tickets/amendments?*');
+    await confirm.click();
+    await expect(page.getByRole('status')).toContainText('Korrektur abgelehnt');
+    await expect(waiting).toHaveCount(0);
+    expect(decisions).toEqual([
+        { id: 'first', decision: 'approval', version: 3 },
+        { id: 'second', decision: 'rejection', version: 3, reason: 'Schon auf dem Teller' },
+    ]);
 });
 
 test('service delivers the drink before the rest of the order', async ({ page }) => {

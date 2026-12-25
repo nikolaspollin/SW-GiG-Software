@@ -28,6 +28,7 @@ h1 {
 }
 h2 {
     font-size: 1.2rem;
+    overflow-wrap: anywhere;
 }
 h3 {
     font-size: 1.15rem;

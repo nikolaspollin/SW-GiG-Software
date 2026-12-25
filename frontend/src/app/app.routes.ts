@@ -39,6 +39,12 @@ export const routes: Routes = [
             import('./preparation/preparation-stations-page').then((m) => m.PreparationStationsPage),
     },
     {
+        path: 'admin/staff',
+        title: 'Personal verwalten | GIG',
+        canActivate: [roleGuard('MANAGER')],
+        loadComponent: () => import('./staff/staff-page').then((m) => m.StaffPage),
+    },
+    {
         path: 'preparation-tickets',
         title: 'Aufträge | GIG',
         loadComponent: () =>
@@ -57,19 +63,30 @@ export const routes: Routes = [
         loadComponent: () => import('./service/table-draft-page').then((m) => m.TableDraftPage),
     },
     {
+        path: 'service/amendments',
+        title: 'Korrekturen | GIG',
+        canActivate: [roleGuard('SERVICE', 'MANAGER')],
+        loadComponent: () =>
+            import('./service/amendment-list-page').then((m) => m.AmendmentListPage),
+    },
+    {
         path: 'cart',
         title: 'Warenkorb | GIG',
         loadComponent: () => import('./cart/cart-page').then((m) => m.CartPage),
     },
     {
-        path: 'admin/staff',
-        title: 'Personal verwalten | GIG',
-        canActivate: [roleGuard('MANAGER')],
-        loadComponent: () => import('./staff/staff-page').then((m) => m.StaffPage),
+        path: 'orders',
+        title: 'Bestellungen | GIG',
+        loadComponent: () => import('./order/orders-page').then((m) => m.OrdersPage),
     },
     {
         path: 'orders/:orderId',
         title: 'Bestellung | GIG',
         loadComponent: () => import('./order/order-page').then((m) => m.OrderPage),
+    },
+    {
+        path: 'feedback',
+        title: 'Feedback | GIG',
+        loadComponent: () => import('./feedback/feedback-page').then((m) => m.FeedbackPage),
     },
 ];

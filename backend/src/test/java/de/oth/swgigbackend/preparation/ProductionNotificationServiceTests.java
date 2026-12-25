@@ -3,6 +3,7 @@ package de.oth.swgigbackend.preparation;
 import com.sun.net.httpserver.HttpServer;
 import de.oth.swgigbackend.preparation.application.PreparationTicketService.TicketReady;
 import de.oth.swgigbackend.preparation.application.ProductionNotificationService;
+import de.oth.swgigbackend.preparation.application.ProductionNotificationService.AmendmentDecided;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.boot.test.system.CapturedOutput;
@@ -39,6 +40,12 @@ class ProductionNotificationServiceTests {
             await().until(() -> output.getAll().contains(ticket.ticketId() + ": HTTP 503"));
             assertThat(authorization.get()).isEqualTo("Bearer test-token");
             assertThat(message.get()).isEqualTo("Tisch 5 · Bar – servierbereit\nBestellung " + ticket.orderId());
+
+            var decision = new AmendmentDecided(UUID.randomUUID(), UUID.randomUUID(), "Tisch 5", "Bar", "Korrektur abgelehnt");
+            service.notifyService(decision);
+            await().until(() -> output.getAll().contains(decision.ticketId() + ": HTTP 503"));
+            assertThat(message.get())
+                    .isEqualTo("Tisch 5 · Bar – Korrektur abgelehnt\nBestellung " + decision.orderId());
         } finally {
             server.stop(0);
         }

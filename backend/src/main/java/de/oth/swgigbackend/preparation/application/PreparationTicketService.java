@@ -78,6 +78,12 @@ public class PreparationTicketService {
         return Map.copyOf(assignments);
     }
 
+    /** Keeps stations from starting or finishing the order until the caller's transaction ends (US21). */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public List<PreparationTicket> lockForOrder(UUID orderId) {
+        return tickets.findByOrderIdForUpdate(orderId);
+    }
+
     @Transactional(readOnly = true)
     public List<PreparationStation> listStations(Set<Type> permittedTypes) {
         return stations.findAll(Sort.by("name", "id")).stream()
@@ -91,6 +97,15 @@ public class PreparationTicketService {
                 .map(PreparationTicketResponse::from);
         return new PreparationTicketResponse.OpenQueue(PreparationStationResponse.from(station, open.getTotalElements()),
                 routing.canChangeAvailability(station, user), open.getContent(), new PagedModel<>(open).getMetadata());
+    }
+
+    /** Started tickets of the station, or none if the person is not assigned to it (US22). */
+    @Transactional(readOnly = true)
+    public List<PreparationTicket> startedForAssigned(UUID stationId, StaffUserDetails user) {
+        var station = stations.findById(stationId);
+        if (station.isEmpty() || !routing.isAssigned(station.get(), user)) return List.of();
+        return tickets.search(stationId, Set.of(Status.IN_PROGRESS, Status.READY), "", null, null, Pageable.unpaged())
+                .getContent();
     }
 
     @Transactional(readOnly = true)
@@ -177,6 +192,12 @@ public class PreparationTicketService {
                 new ResponseStatusException(HttpStatus.NOT_FOUND, "Der Auftrag wurde nicht gefunden."));
         requireAccess(ticket.getStation(), permittedTypes);
         return ticket;
+    }
+
+    public void requireAssigned(PreparationTicket ticket, StaffUserDetails user) {
+        if (!routing.isAssigned(ticket.getStation(), user)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Du bist dieser Station nicht zugeordnet.");
+        }
     }
 
     private static void requireAccess(PreparationStation station, Set<Type> permittedTypes) {

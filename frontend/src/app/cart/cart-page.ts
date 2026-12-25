@@ -10,7 +10,7 @@ import {
     viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { firstValueFrom, Observable } from 'rxjs';
 import { newSubmissionKey, OrderApi } from '../order/order-api';
 import { Cart, CartApi, CartItem, ItemInput, Product } from './cart-api';
@@ -24,7 +24,7 @@ interface OpenEditor {
 
 @Component({
     selector: 'app-cart-page',
-    imports: [CurrencyPipe, ItemEditor],
+    imports: [CurrencyPipe, ItemEditor, RouterLink],
     templateUrl: './cart-page.html',
     styleUrl: './cart-page.css',
 })

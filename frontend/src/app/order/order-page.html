@@ -9,6 +9,9 @@
         <p>Scan the QR code at your table to see your order.</p>
     } @else if (order(); as current) {
         <p class="confirmation">Order received. The kitchen and bar have your order.</p>
+        @if (current.source === 'SERVICE') {
+            <p>Taken by our staff.</p>
+        }
         <dl>
             <div>
                 <dt>Table</dt>
@@ -38,5 +41,6 @@
         </section>
     }
 
+    <p><a routerLink="/orders">All orders of your table</a></p>
     <p><a routerLink="/cart">Back to your cart</a></p>
 </main>

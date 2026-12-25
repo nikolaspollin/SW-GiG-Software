@@ -43,6 +43,67 @@ classDiagram
         -BigDecimal surcharge
     }
 
+    note for OrderReceipt "Only if the guest asked for an email.
+          A failed email never changes the order"
+
+    class OrderReceipt {
+        -UUID orderId
+        -String email
+        -Status status
+        -String failure
+        -Instant updatedAt
+    }
+
+    class Status {
+        <<enumeration>>
+        PENDING
+        SENT
+        FAILED
+    }
+
+    note for OrderAmendment "Corrections by staff. Applied ones change
+          what the table gets, never the order itself"
+
+    class OrderAmendment {
+        -UUID id
+        -Long version
+        -String reason
+        -String author
+        -AmendmentStatus status
+        -Instant createdAt
+        -Instant updatedAt
+        %% started tickets whose station agreed
+        -Set~UUID~ approvedTickets
+    }
+
+    class AmendmentStatus {
+        <<enumeration>>
+        PENDING
+        APPLIED
+        REJECTED
+        CANCELLED
+    }
+
+    class AmendmentChange {
+        <<embeddable>>
+        -UUID itemId
+        -String productName
+        -int previousQuantity
+        -String previousNote
+        %% 0 removes the item
+        -int quantity
+        -String note
+    }
+
+    class AmendmentEvent {
+        <<embeddable>>
+        -Action action
+        -String author
+        -Instant at
+        -String reason
+        -String details
+    }
+
     class OrderSource {
         <<enumeration>>
         QR
@@ -60,4 +121,12 @@ classDiagram
     CustomerOrder "1" *-- "1..100" OrderItem
     OrderItem "1" *-- "0..50" OrderedExtra
     CustomerOrder --> OrderSource
+    CustomerOrder "1" <.. "0..1" OrderReceipt : orderId
+    OrderReceipt --> Status
+    CustomerOrder "1" <-- "0..*" OrderAmendment
+    OrderAmendment --> AmendmentStatus
+    OrderAmendment "1" *-- "1..100" AmendmentChange
+    OrderAmendment "1" *-- "1..*" AmendmentEvent : history
+    AmendmentChange ..> OrderItem : itemId
+    OrderAmendment ..> PreparationTicket : approvedTickets
     CustomerOrder "1" <.. "1..*" PreparationTicket : orderId
