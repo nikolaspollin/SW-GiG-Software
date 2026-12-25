@@ -1,11 +1,35 @@
 package de.oth.swgigbackend.staff.persistence;
 
+import de.oth.swgigbackend.staff.domain.Role;
 import de.oth.swgigbackend.staff.domain.Staff;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
 
 import java.util.Optional;
 import java.util.UUID;
 
+/** Stores staff members and searches them by name, role and active flag. */
 public interface StaffRepository extends JpaRepository<Staff, UUID> {
     Optional<Staff> findByEmail(String email);
+
+    boolean existsByEmail(String email);
+
+    boolean existsByEmailAndIdNot(String email, UUID id);
+
+    @Query("""
+            select count(s) from Staff s join s.roles r
+            where s.active = true and r.name = :role
+            """)
+    long countActiveWithRole(Role.Name role);
+
+    @Query("""
+            select s from Staff s
+            where lower(s.name) like lower(:namePattern) escape '!'
+                and (:active is null or s.active = :active)
+                and (:role is null or exists (
+                    select 1 from Staff x join x.roles r where x = s and r.name = :role))
+            """)
+    Page<Staff> search(String namePattern, Role.Name role, Boolean active, Pageable pageable);
 }

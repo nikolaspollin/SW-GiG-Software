@@ -39,6 +39,12 @@ export const routes: Routes = [
             import('./preparation/preparation-stations-page').then((m) => m.PreparationStationsPage),
     },
     {
+        path: 'admin/staff',
+        title: 'Personal verwalten | GIG',
+        canActivate: [roleGuard('MANAGER')],
+        loadComponent: () => import('./staff/staff-page').then((m) => m.StaffPage),
+    },
+    {
         path: 'preparation-tickets',
         title: 'Aufträge | GIG',
         loadComponent: () =>

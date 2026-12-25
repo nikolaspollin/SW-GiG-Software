@@ -1,0 +1,73 @@
+# F01 / US01 – Personal und Rollen verwalten
+
+Die Leitung legt Personal an, bearbeitet es, deaktiviert es und sucht danach. Jede Person hat eine E-Mail-Adresse, ein Aktiv-Flag und mindestens eine Rolle (`MANAGER`, `SERVICE`, `KITCHEN`, `BAR`). Grundlage sind die Entities `Staff` und `Role` aus T01 (siehe [Anmeldung und Rollen](T01-US41-login.md)).
+
+## REST-API `/api/staff` (nur `MANAGER`)
+
+Zugriff: `@PreAuthorize("hasRole('MANAGER')")` über `StaffController`, andere Rollen bekommen `403` (siehe Abschnitt „Freigaben“ in [Anmeldung und Rollen](T01-US41-login.md)).
+
+| Methode | Pfad | Ergebnis |
+|---------|------|----------|
+| `GET` | `/api/staff?name=&role=&active=&page=&size=` | Seite (`PagedModel`), sortiert nach Name (ohne Groß-/Kleinschreibung) |
+| `GET` | `/api/staff/{id}` | eine Person |
+| `POST` | `/api/staff` | anlegen → `201` |
+| `PUT` | `/api/staff/{id}` | bearbeiten |
+| `DELETE` | `/api/staff/{id}` | deaktivieren → `204` (es wird nichts gelöscht) |
+
+Beispiel `POST /api/staff`:
+
+```json
+{
+  "name": "Lena Leitung",
+  "email": "lena@gig.local",
+  "initialPassword": "lena-start-1",
+  "active": true,
+  "roles": ["MANAGER", "SERVICE"]
+}
+```
+
+`PUT` hat dieselben Felder ohne `initialPassword`. Die Antwort enthält `id`, `name`, `email`, `active` und `roles`, nie das Passwort oder den Hash.
+
+Suchparameter: `name` (Teiltext), `role` (eine Rolle), `active` (`true`/`false`), `page` (ab 0), `size` (1 bis 50, Standard 20). Alle sind optional.
+
+## Regeln
+
+| Fall | Antwort |
+|------|---------|
+| E-Mail schon vergeben (Groß-/Kleinschreibung egal) | `409` |
+| unbekannte Rolle, keine Rolle, ungültige E-Mail, Passwort kürzer als 8 Zeichen oder länger als 72 Bytes (BCrypt-Grenze, Umlaute zählen doppelt; Meldung „Das Passwort ist zu lang.“) | `400` |
+| Person nicht gefunden | `404` |
+| letzte aktive Leitung deaktivieren oder ihr die Rolle `MANAGER` nehmen | `409` |
+
+Fehler kommen als `ProblemDetail`. Der Text in `detail` ist deutsch und kann direkt angezeigt werden.
+
+**Deaktivieren statt löschen:** Deaktivierte Personen bleiben in der Datenbank, damit spätere Bestellungen und Protokolle weiter auf sie verweisen können. Wer bei Bestellungen oder Tickets auf `Staff` verweist, muss deshalb nicht mit gelöschten Personen rechnen.
+
+**Sofort wirksam:** Wird eine Person deaktiviert, endet auch ihre laufende Session bei der nächsten Anfrage (`401`). Neue oder entzogene Rollen gelten ab der nächsten Anfrage. Details stehen in der Login-Doku unter „Änderungen an Konten wirken sofort“.
+
+## Aufbau
+
+```mermaid
+flowchart LR
+    UI["Angular: staff-page / staff-editor"] -->|"/api/staff"| C[StaffController]
+    C --> S[StaffService]
+    S --> SR[StaffRepository]
+    S --> RR[RoleRepository]
+    C -.Exceptions.-> E[StaffErrorHandler]
+```
+
+- **Backend** (`staff/`): `api/` (Controller, `StaffCreateRequest`, `StaffUpdateRequest`, `StaffResponse`, `StaffErrorHandler`), `application/` (`StaffService` und die Exceptions `StaffNotFoundException`, `DuplicateStaffEmailException`, `LastManagerException`), `persistence/` (Suche mit `exists`-Unterabfrage für die Rolle, damit Personen mit mehreren Rollen nicht doppelt erscheinen).
+- **Gleichzeitige Änderungen:** Bevor eine aktive Leitung deaktiviert wird oder ihre Rolle verliert, sperrt der Service die Zeile der Rolle `MANAGER` (`PESSIMISTIC_WRITE`). Zwei Leitungen, die sich gleichzeitig gegenseitig deaktivieren, werden so nacheinander geprüft, und eine von beiden bleibt aktiv.
+- **Frontend** (`frontend/src/app/staff/`): Seite `/admin/staff` (Link „Personal“), Suche nach Name, Rolle und Status mit Seitenwechsel, Formular für Anlegen und Bearbeiten, Rückfrage beim Deaktivieren über den gemeinsamen `DeleteDialog`.
+
+## Tests
+
+- `StaffControllerTests`: HTTP-Integrationstests (eigene In-Memory-DB): Anlegen, Duplikate, ungültige Eingaben, Bearbeiten, Deaktivieren, letzte Leitung, Suche und Pagination.
+- `StaffServiceTests`: Unit-Tests der Regeln mit Mockito.
+- `ActiveStaffSessionTests`: laufende Sessions nach Deaktivieren und Rollenänderung.
+- `staff-page.spec.ts`, `staff-editor.spec.ts`: Angular-Unit-Tests.
+- `e2e/staff.spec.ts`: kompletter Ablauf im Browser inkl. AXE-Prüfung und einer zweiten, parallel angemeldeten Leitung, die nach dem Deaktivieren sofort zum Login muss.
+
+## Später (US02)
+
+Statt eines Startpassworts bekommt neues Personal eine Einladung per E-Mail mit einem ablaufenden Einmal-Link. Das eigene Konto (Name, Passwort) pflegt dann jede Person selbst.

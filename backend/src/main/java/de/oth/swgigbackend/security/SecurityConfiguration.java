@@ -1,5 +1,6 @@
 package de.oth.swgigbackend.security;
 
+import de.oth.swgigbackend.staff.persistence.StaffRepository;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpStatus;
@@ -9,6 +10,7 @@ import org.springframework.security.config.annotation.web.configuration.EnableWe
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.access.intercept.AuthorizationFilter;
 import org.springframework.security.web.authentication.HttpStatusEntryPoint;
 import org.springframework.security.web.authentication.logout.HttpStatusReturningLogoutSuccessHandler;
 import org.springframework.security.web.authentication.www.BasicAuthenticationFilter;
@@ -24,13 +26,15 @@ public class SecurityConfiguration {
     private static final String[] GUEST_PATHS = {"/order-drafts/**", "/orders/**", "/feedback/**"};
 
     @Bean
-    public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
+    public SecurityFilterChain filterChain(HttpSecurity http, StaffRepository staffRepository) throws Exception {
         http
                 // Angular reads the token from the XSRF-TOKEN cookie and sends it back as a header.
                 // The cookie path is "/" because Angular pages live outside the /api context path.
                 // Guest paths are exempt: browsers never attach the Authorization header on their own.
                 .csrf(csrf -> csrf.spa().csrfTokenRepository(csrfCookieRepository()).ignoringRequestMatchers(GUEST_PATHS))
                 .addFilterAfter(new CsrfCookieFilter(), BasicAuthenticationFilter.class)
+                // Runs before the role checks, so they already see the current roles from the database.
+                .addFilterBefore(new ActiveStaffFilter(staffRepository), AuthorizationFilter.class)
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/error").permitAll()
                         .requestMatchers(GUEST_PATHS).permitAll()
