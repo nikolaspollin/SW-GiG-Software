@@ -8,6 +8,7 @@
                 <a routerLink="/admin/products" routerLinkActive="active" ariaCurrentWhenActive="page">Produkte</a>
                 <a routerLink="/admin/preparation-stations" routerLinkActive="active" ariaCurrentWhenActive="page">Stationen</a>
                 <a routerLink="/admin/staff" routerLinkActive="active" ariaCurrentWhenActive="page">Personal</a>
+                <a routerLink="/admin/reports" routerLinkActive="active" ariaCurrentWhenActive="page">Auswertungen</a>
             }
             @if (auth.hasAnyRole(['SERVICE', 'MANAGER'])) {
                 <a routerLink="/service/tables" routerLinkActive="active" ariaCurrentWhenActive="page">Bestellaufnahme</a>

@@ -1,0 +1,64 @@
+<section class="editor" aria-labelledby="report-editor-title" [attr.aria-busy]="busy()">
+    <header>
+        <h2 id="report-editor-title" #heading tabindex="-1">
+            {{ initial() ? 'Auswertung bearbeiten' : 'Neue Auswertung' }}
+        </h2>
+    </header>
+    @if (serverError()) {
+        <p role="alert" class="error feedback">{{ serverError() }}</p>
+    }
+    <form aria-label="Auswertung" (submit)="save($event)">
+        <fieldset [disabled]="busy()">
+            <div class="field">
+                <label for="report-name">Name</label>
+                <input id="report-name" autocomplete="off" [formField]="reportForm.name" />
+                @if (reportForm.name().touched() && reportForm.name().invalid()) {
+                    <p class="error">Gib einen Namen mit höchstens 120 Zeichen ein.</p>
+                }
+            </div>
+            <div class="dates">
+                <div class="field">
+                    <label for="report-from">Von</label>
+                    <input id="report-from" type="date" [formField]="reportForm.fromDate" />
+                    @if (reportForm.fromDate().touched() && reportForm.fromDate().invalid()) {
+                        <p class="error">Wähle ein Startdatum.</p>
+                    }
+                </div>
+                <div class="field">
+                    <label for="report-until">Bis</label>
+                    <input id="report-until" type="date" [formField]="reportForm.untilDate" />
+                    @if (reportForm.untilDate().touched() && reportForm.untilDate().invalid()) {
+                        @if (!reportForm.untilDate().value()) {
+                            <p class="error">Wähle ein Enddatum.</p>
+                        } @else {
+                            <p class="error">
+                                Das Enddatum darf nicht vor dem Startdatum liegen.
+                            </p>
+                        }
+                    }
+                </div>
+            </div>
+            <div class="field">
+                <label for="report-table">Tisch (optional)</label>
+                <input id="report-table" autocomplete="off" [formField]="reportForm.tableName" />
+                @if (reportForm.tableName().touched() && reportForm.tableName().invalid()) {
+                    <p class="error">Der Tisch darf höchstens 120 Zeichen lang sein.</p>
+                }
+            </div>
+            <div class="field">
+                <label for="report-source">Quelle (optional)</label>
+                <select id="report-source" [formField]="reportForm.source">
+                    <option value="">Alle</option>
+                    <option value="QR">QR-Code</option>
+                    <option value="SERVICE">Service</option>
+                </select>
+            </div>
+            <div class="form-actions">
+                <button type="submit" class="primary" [disabled]="reportForm().invalid()">
+                    Auswertung speichern
+                </button>
+                <button type="button" (click)="cancelled.emit()">Schließen</button>
+            </div>
+        </fieldset>
+    </form>
+</section>
