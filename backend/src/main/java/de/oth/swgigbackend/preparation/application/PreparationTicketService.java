@@ -99,6 +99,15 @@ public class PreparationTicketService {
                 routing.canChangeAvailability(station, user), open.getContent(), new PagedModel<>(open).getMetadata());
     }
 
+    /** Started tickets of the station, or none if the person is not assigned to it (US22). */
+    @Transactional(readOnly = true)
+    public List<PreparationTicket> startedForAssigned(UUID stationId, StaffUserDetails user) {
+        var station = stations.findById(stationId);
+        if (station.isEmpty() || !routing.isAssigned(station.get(), user)) return List.of();
+        return tickets.search(stationId, Set.of(Status.IN_PROGRESS, Status.READY), "", null, null, Pageable.unpaged())
+                .getContent();
+    }
+
     @Transactional(readOnly = true)
     public Page<PreparationTicketResponse> search(UUID stationId, Set<Type> permittedTypes, Set<Status> statuses,
                                                    String tableName, Instant from, Instant until, Pageable page) {
@@ -183,6 +192,12 @@ public class PreparationTicketService {
                 new ResponseStatusException(HttpStatus.NOT_FOUND, "Der Auftrag wurde nicht gefunden."));
         requireAccess(ticket.getStation(), permittedTypes);
         return ticket;
+    }
+
+    public void requireAssigned(PreparationTicket ticket, StaffUserDetails user) {
+        if (!routing.isAssigned(ticket.getStation(), user)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Du bist dieser Station nicht zugeordnet.");
+        }
     }
 
     private static void requireAccess(PreparationStation station, Set<Type> permittedTypes) {

@@ -4,10 +4,15 @@ import de.oth.swgigbackend.cart.CartCatalog;
 import de.oth.swgigbackend.cart.OpenTables;
 import de.oth.swgigbackend.order.AmendmentDtos.AmendmentView;
 import de.oth.swgigbackend.order.AmendmentDtos.ChangeInput;
+import de.oth.swgigbackend.order.AmendmentDtos.StationAmendmentView;
 import de.oth.swgigbackend.order.OrderAmendment.Status;
 import de.oth.swgigbackend.preparation.application.PreparationTicketService;
+import de.oth.swgigbackend.preparation.application.ProductionNotificationService.AmendmentDecided;
+import de.oth.swgigbackend.preparation.domain.PreparationItem;
 import de.oth.swgigbackend.preparation.domain.PreparationTicket;
 import de.oth.swgigbackend.preparation.domain.PreparationTicket.ItemChange;
+import de.oth.swgigbackend.security.StaffUserDetails;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
@@ -28,7 +33,7 @@ import java.util.stream.Collectors;
 
 /**
  * Corrections of submitted orders by service staff. An amendment is applied as a whole: right away
- * while no affected station has started, otherwise it stays pending until production approves it (US22).
+ * while no affected station has started, otherwise once every started station has approved it (US22).
  */
 @Service
 public class AmendmentService {
@@ -40,15 +45,18 @@ public class AmendmentService {
     private final PreparationTicketService tickets;
     private final OpenTables openTables;
     private final CartCatalog catalog;
+    private final ApplicationEventPublisher events;
 
     public AmendmentService(AmendmentRepository amendments, OrderRepository orders, OrderService orderService,
-                            PreparationTicketService tickets, OpenTables openTables, CartCatalog catalog) {
+                            PreparationTicketService tickets, OpenTables openTables, CartCatalog catalog,
+                            ApplicationEventPublisher events) {
         this.amendments = amendments;
         this.orders = orders;
         this.orderService = orderService;
         this.tickets = tickets;
         this.openTables = openTables;
         this.catalog = catalog;
+        this.events = events;
     }
 
     @Transactional(readOnly = true)
@@ -73,7 +81,7 @@ public class AmendmentService {
 
         var changes = checkChanges(order, null, input.changes(), ticketByItem);
         var amendment = new OrderAmendment(order, author, input.reason().strip(), changes);
-        applyIfNotStarted(amendment, author, ticketByItem);
+        applyIfApproved(amendment, author, ticketByItem);
         return AmendmentView.from(amendments.saveAndFlush(amendment));
     }
 
@@ -81,14 +89,12 @@ public class AmendmentService {
     public AmendmentView edit(UUID id, String editor, AmendmentDtos.EditInput input) {
         var ticketByItem = lockTickets(requireOrderId(id));
         var amendment = requirePending(id);
-        if (!amendment.version.equals(input.version())) {
-            throw conflict("Die Korrektur wurde inzwischen geändert. Bitte aktualisieren und erneut bearbeiten.");
-        }
+        requireVersion(amendment, input.version());
         requireOpenTable(amendment.order);
 
         var changes = checkChanges(amendment.order, id, input.changes(), ticketByItem);
         amendment.edit(editor, input.reason().strip(), changes);
-        applyIfNotStarted(amendment, editor, ticketByItem);
+        applyIfApproved(amendment, editor, ticketByItem);
         return AmendmentView.from(amendments.saveAndFlush(amendment));
     }
 
@@ -101,12 +107,92 @@ public class AmendmentService {
         return AmendmentView.from(amendments.saveAndFlush(amendment));
     }
 
-    private void applyIfNotStarted(OrderAmendment amendment, String author,
-                                   Map<UUID, PreparationTicket> ticketByItem) {
-        var affected = amendment.changes.stream()
+    /** Pending amendments of started tickets that the station has not approved yet. */
+    @Transactional(readOnly = true)
+    public List<StationAmendmentView> awaitingDecision(UUID stationId, StaffUserDetails user) {
+        var started = tickets.startedForAssigned(stationId, user);
+        var pendingByOrder = amendments.findByOrderIds(started.stream().map(PreparationTicket::getOrderId).toList())
+                .stream()
+                .filter(amendment -> amendment.status == Status.PENDING)
+                .collect(Collectors.groupingBy(amendment -> amendment.order.id));
+        return started.stream()
+                .flatMap(ticket -> pendingByOrder.getOrDefault(ticket.getOrderId(), List.of()).stream()
+                        .filter(amendment -> !amendment.approvedTickets.contains(ticket.getId()))
+                        .map(amendment -> stationView(amendment, ticket)))
+                .filter(view -> !view.changes().isEmpty())
+                .toList();
+    }
+
+    @Transactional
+    public void approve(UUID ticketId, UUID id, StaffUserDetails user, long version) {
+        var ticketByItem = lockTickets(requireOrderId(id));
+        var amendment = requirePending(id);
+        var ticket = requireDecision(amendment, ticketId, user, version, ticketByItem);
+        requireOpenTable(amendment.order);
+        if (affectedTickets(amendment, ticketByItem).stream()
+                .anyMatch(affected -> !PreparationTicket.OPEN_STATUSES.contains(affected.getStatus()))) {
+            throw conflict("Ein betroffener Auftrag ist schon ausgeliefert oder storniert. "
+                    + "Die Korrektur lässt sich nur noch ablehnen.");
+        }
+        amendment.approve(ticketId, user.getName());
+        applyIfApproved(amendment, user.getName(), ticketByItem);
+        notifyService(amendment, ticket);
+    }
+
+    @Transactional
+    public void reject(UUID ticketId, UUID id, StaffUserDetails user, AmendmentDtos.RejectionInput input) {
+        var ticketByItem = lockTickets(requireOrderId(id));
+        var amendment = requirePending(id);
+        var ticket = requireDecision(amendment, ticketId, user, input.version(), ticketByItem);
+        amendment.reject(user.getName(), input.reason().strip());
+        notifyService(amendment, ticket);
+    }
+
+    private PreparationTicket requireDecision(OrderAmendment amendment, UUID ticketId, StaffUserDetails user, long version,
+                                              Map<UUID, PreparationTicket> ticketByItem) {
+        var ticket = affectedTickets(amendment, ticketByItem).stream()
+                .filter(affected -> affected.getId().equals(ticketId))
+                .findFirst().orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
+                        "Die Korrektur betrifft diesen Auftrag nicht."));
+        tickets.requireAssigned(ticket, user);
+        requireVersion(amendment, version);
+        if (ticket.getStatus() == PreparationTicket.Status.QUEUED || amendment.approvedTickets.contains(ticketId)) {
+            throw conflict("Für diesen Auftrag ist keine Freigabe nötig.");
+        }
+        return ticket;
+    }
+
+    private void notifyService(OrderAmendment amendment, PreparationTicket ticket) {
+        var outcome = switch (amendment.status) {
+            case APPLIED -> "Korrektur übernommen";
+            case REJECTED -> "Korrektur abgelehnt";
+            default -> "Korrektur freigegeben, weitere Station offen";
+        };
+        events.publishEvent(new AmendmentDecided(ticket.getId(), ticket.getOrderId(), ticket.getTableName(),
+                ticket.getStation().getName(), outcome));
+    }
+
+    private static StationAmendmentView stationView(OrderAmendment amendment, PreparationTicket ticket) {
+        var itemIds = ticket.getItems().stream().map(PreparationItem::orderItemId).collect(Collectors.toSet());
+        var changes = amendment.changes.stream()
+                .filter(change -> itemIds.contains(change.itemId()))
+                .map(AmendmentChange::describe)
+                .collect(Collectors.joining("\n"));
+        return new StationAmendmentView(amendment.id, amendment.version, ticket.getId(), amendment.author,
+                amendment.reason, changes);
+    }
+
+    private static Set<PreparationTicket> affectedTickets(OrderAmendment amendment,
+                                                          Map<UUID, PreparationTicket> ticketByItem) {
+        return amendment.changes.stream()
                 .map(change -> ticketByItem.get(change.itemId()))
                 .collect(Collectors.toSet());
-        if (affected.stream().allMatch(ticket -> ticket.getStatus() == PreparationTicket.Status.QUEUED)) {
+    }
+
+    private void applyIfApproved(OrderAmendment amendment, String author, Map<UUID, PreparationTicket> ticketByItem) {
+        var affected = affectedTickets(amendment, ticketByItem);
+        if (affected.stream().allMatch(ticket -> ticket.getStatus() == PreparationTicket.Status.QUEUED
+                || amendment.approvedTickets.contains(ticket.getId()))) {
             var changes = amendment.changes.stream().collect(Collectors.toMap(AmendmentChange::itemId,
                     change -> new ItemChange(change.quantity(), change.note())));
             affected.forEach(ticket -> ticket.amendItems(changes, amendment.reason));
@@ -192,6 +278,12 @@ public class AmendmentService {
             throw conflict("Die Korrektur ist schon abgeschlossen.");
         }
         return amendment;
+    }
+
+    private static void requireVersion(OrderAmendment amendment, long version) {
+        if (amendment.version != version) {
+            throw conflict("Die Korrektur wurde inzwischen geändert. Bitte aktualisieren und erneut prüfen.");
+        }
     }
 
     private void requireOpenTable(CustomerOrder order) {

@@ -27,6 +27,14 @@ public final class AmendmentDtos {
     public record EditInput(@NotNull Long version, @NotBlank @Size(max = 500) String reason,
                             @NotEmpty @Size(max = 100) List<@NotNull @Valid ChangeInput> changes) {}
 
+    public record ApprovalInput(@NotNull Long version) {}
+
+    public record RejectionInput(@NotNull Long version, @NotBlank @Size(max = 500) String reason) {}
+
+    // What a station has to decide. changes only describes the items of its ticket, one per line.
+    public record StationAmendmentView(UUID id, long version, UUID ticketId, String author, String reason,
+                                       String changes) {}
+
     public record AmendmentView(UUID id, long version, UUID orderId, UUID sessionId, String tableName,
                                 OrderAmendment.Status status, String reason, String author, Instant createdAt,
                                 List<AmendmentChange> changes, List<AmendmentEvent> history) {

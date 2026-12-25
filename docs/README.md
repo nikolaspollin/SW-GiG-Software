@@ -7,5 +7,6 @@
 - [Bestellung abschicken (US19)](US19-order.md)
 - [Bestellung durch den Service und Bestätigung per E-Mail (US20)](US20-service-order.md)
 - [Bestellungen korrigieren (US21)](US21-amendments.md)
+- [Korrekturen durch die Station freigeben (US22)](US22-amendment-approval.md)
 - [Bestellung sicher wiederholen (US43)](US43-retry.md)
 - [Gäste-Feedback (US35)](US35-feedback.md)

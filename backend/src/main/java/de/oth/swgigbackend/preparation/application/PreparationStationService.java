@@ -132,7 +132,11 @@ public class PreparationStationService {
 
     boolean canChangeAvailability(PreparationStation station, StaffUserDetails user) {
         if (!station.isActive() || user == null) return false;
-        if (user.getRoles().contains("MANAGER")) return true;
+        return user.getRoles().contains("MANAGER") || isAssigned(station, user);
+    }
+
+    /** Checks the current assignment, so removing someone takes effect while they are still signed in. */
+    boolean isAssigned(PreparationStation station, StaffUserDetails user) {
         var role = station.getType().name();
         return user.getRoles().contains(role)
                 && stations.hasAssignedStaff(station.getId(), user.getId(), Role.Name.valueOf(role));

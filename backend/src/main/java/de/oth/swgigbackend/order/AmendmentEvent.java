@@ -18,5 +18,5 @@ public record AmendmentEvent(
         // The changes as text, since an edit replaces them
         @Column(nullable = false, length = Length.LONG32) String details) {
 
-    public enum Action { CREATED, EDITED, APPLIED, CANCELLED }
+    public enum Action { CREATED, EDITED, APPROVED, REJECTED, APPLIED, CANCELLED }
 }

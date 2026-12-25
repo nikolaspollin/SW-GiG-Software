@@ -179,3 +179,71 @@ test('service corrects an order and finds the correction again', async ({ page, 
     await found.getByRole('link', { name: 'Tisch 1' }).click();
     await expect(page.getByRole('heading', { name: 'Tisch 1' })).toBeVisible();
 });
+
+test('the assigned kitchen approves a correction of a started order', async ({
+    page,
+    request,
+    browser,
+    baseURL,
+}) => {
+    const staff = await (await request.get('/api/preparation-stations/staff')).json();
+    const cook = staff.find((person: { email: string }) => person.email === 'kitchen@gig.local');
+    const assigned = await request.put(`/api/preparation-stations/${menu!.kitchen.id}`, {
+        data: {
+            name: menu!.kitchen.name,
+            type: 'KITCHEN',
+            active: true,
+            acceptingOrders: true,
+            capacity: 4,
+            staffIds: [cook.id],
+        },
+    });
+    expect(assigned.ok()).toBe(true);
+    await addItem(request, 'demo-table-2', {
+        productId: menu!.pasta,
+        quantity: 1,
+        note: 'Extra scharf',
+    });
+    await page.goto('/service/tables');
+    await page.getByRole('link', { name: /Tisch 2/ }).click();
+    await page.getByRole('button', { name: 'Bestellung abschicken' }).click();
+    await expect(page.getByRole('status')).toContainText('Bestellung abgeschickt');
+
+    const kitchenContext = await browser.newContext({
+        baseURL,
+        storageState: { cookies: [], origins: [] },
+        extraHTTPHeaders: {},
+    });
+    try {
+        const kitchen = await kitchenContext.newPage();
+        await kitchen.goto('/login?returnUrl=%2Fpreparation-tickets');
+        await kitchen.getByLabel('E-Mail-Adresse').fill('kitchen@gig.local');
+        await kitchen.getByLabel('Passwort').fill('gig-demo');
+        await kitchen.getByRole('button', { name: 'Anmelden' }).click();
+        const station = kitchen.getByRole('button', { name: menu!.kitchen.name });
+        const heading = kitchen.getByRole('heading', { name: menu!.kitchen.name });
+        await expect(station.or(heading).first()).toBeVisible();
+        if (await station.isVisible()) await station.click();
+        const ticket = kitchen.getByRole('article').filter({ hasText: 'Extra scharf' });
+        await ticket.getByRole('button', { name: 'Starten' }).click();
+        await expect(ticket.getByRole('button', { name: 'Fertig melden' })).toBeEnabled();
+
+        const order = page.locator('app-table-orders article').first();
+        await order.getByRole('button', { name: 'Bestellung korrigieren' }).click();
+        await order.getByRole('group', { name: 'Pasta' }).getByLabel('Menge').fill('2');
+        await order.getByLabel('Grund').fill('Eine Portion mehr');
+        await order.getByRole('button', { name: 'Korrektur speichern' }).click();
+        await expect(page.getByText('Korrektur: Wartet auf Freigabe.')).toBeVisible();
+
+        await expect(ticket).toContainText('Pasta: 1 × → 2 ×');
+        await ticket.getByRole('button', { name: 'Korrektur freigeben' }).click();
+        await expect(ticket).toContainText('2 × Pasta');
+        await expect(ticket.getByText('Korrektur freigeben')).toHaveCount(0);
+
+        await page.reload();
+        await expect(order).toContainText('Übernommen');
+        await expect(order).toContainText('25,00');
+    } finally {
+        await kitchenContext.close();
+    }
+});

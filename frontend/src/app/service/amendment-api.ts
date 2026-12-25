@@ -2,11 +2,12 @@ import { HttpClient, HttpErrorResponse, HttpParams } from '@angular/common/http'
 import { inject, Service } from '@angular/core';
 import { onDay, Page, serviceErrorMessage } from './service-draft-api';
 
-export type AmendmentStatus = 'PENDING' | 'APPLIED' | 'CANCELLED';
+export type AmendmentStatus = 'PENDING' | 'APPLIED' | 'REJECTED' | 'CANCELLED';
 
 export const AMENDMENT_STATUS: Record<AmendmentStatus, string> = {
     PENDING: 'Wartet auf Freigabe',
     APPLIED: 'Übernommen',
+    REJECTED: 'Abgelehnt',
     CANCELLED: 'Zurückgezogen',
 };
 
@@ -31,7 +32,7 @@ export interface Amendment extends AmendmentInput {
     author: string;
     createdAt: string;
     history: {
-        action: 'CREATED' | 'EDITED' | 'APPLIED' | 'CANCELLED';
+        action: 'CREATED' | 'EDITED' | 'APPROVED' | 'REJECTED' | 'APPLIED' | 'CANCELLED';
         author: string;
         at: string;
         reason: string;

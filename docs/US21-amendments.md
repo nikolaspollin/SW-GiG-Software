@@ -11,7 +11,8 @@ Nur Service und Leitung dürfen korrigieren ([Login](T01-US41-login.md)). Ihr Na
 | Status | Bedeutung |
 | --- | --- |
 | `APPLIED` | Keine betroffene Station hatte begonnen. Auftrag und Summe sind sofort geändert. Ohne verbleibende Positionen wird der Auftrag der Station storniert |
-| `PENDING` | Mindestens eine Station hat begonnen. Es ändert sich nichts, bis sie zustimmt (US22). Bis dahin kann der Service die Korrektur bearbeiten oder zurückziehen |
+| `PENDING` | Mindestens eine Station hat begonnen. Es ändert sich nichts, bis sie zustimmt ([US22](US22-amendment-approval.md)). Bis dahin kann der Service die Korrektur bearbeiten oder zurückziehen |
+| `REJECTED` | Von einer Station abgelehnt, die Bestellung bleibt unverändert |
 | `CANCELLED` | Zurückgezogen, bleibt für den Verlauf gespeichert |
 
 - Eine Korrektur gilt immer als Ganzes. Stationen beginnen ganze Aufträge, deshalb zählt der Status des Auftrags und nicht der einzelnen Position.
@@ -35,6 +36,5 @@ Fehler: 409 bei geschlossenem Tisch, veralteter `version`, schon offener oder ab
 
 ## Offen
 
-- Freigabe durch die Station folgt mit US22.
 - Extras lassen sich erst ändern, wenn Produkte welche haben (US13).
 - Offene Korrekturen geschlossener Tische kann man nur über die API zurückziehen.
