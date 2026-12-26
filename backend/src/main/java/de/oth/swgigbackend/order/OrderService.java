@@ -72,8 +72,9 @@ public class OrderService {
             return new Submission(view(existing.get()), false);
         }
 
-        var cart = cartService.checkOut(session.id(), cartVersion);
-        var order = new CustomerOrder(session, submissionKey, source, Instant.now(), cart);
+        var checkout = cartService.checkOut(session.id(), cartVersion);
+        var order = new CustomerOrder(session, submissionKey, source, Instant.now(), checkout.cart(),
+                checkout.startedAt());
         sendToStations(order);
         // persist, not save: the order has its own ID, so save would try to merge it
         entityManager.persist(order);

@@ -52,6 +52,12 @@ export const routes: Routes = [
             import('./feedback/feedback-admin-page').then((m) => m.FeedbackAdminPage),
     },
     {
+        path: 'admin/reports',
+        title: 'Auswertungen | GIG',
+        canActivate: [roleGuard('MANAGER')],
+        loadComponent: () => import('./reports/report-page').then((m) => m.ReportPage),
+    },
+    {
         path: 'preparation-tickets',
         title: 'Aufträge | GIG',
         loadComponent: () =>

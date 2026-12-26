@@ -1,0 +1,91 @@
+<section class="detail" aria-labelledby="report-detail-title">
+    <header>
+        <div>
+            <p class="eyebrow">Auswertung</p>
+            <h2 id="report-detail-title" #heading tabindex="-1">{{ detail().report.name }}</h2>
+        </div>
+        <button type="button" (click)="closed.emit()">Schließen</button>
+    </header>
+
+    <dl class="meta">
+        <dt>Zeitraum</dt>
+        <dd>{{ range() }}</dd>
+        <dt>Filter</dt>
+        <dd>{{ formatFilters(detail().report.filters) }}</dd>
+        <dt>Erstellt von</dt>
+        <dd>{{ detail().report.ownerName }}</dd>
+    </dl>
+
+    @let metrics = detail().metrics;
+    @if (!hasAnyData()) {
+        <p class="empty-hint">Keine Daten im gewählten Zeitraum.</p>
+    }
+
+    <div class="metrics">
+        <article class="metric">
+            <h3>Bestellungen</h3>
+            @if (metrics.orderCount > 0) {
+                <p class="value">{{ metrics.orderCount }}</p>
+                <p class="note">
+                    {{ metrics.qrOrders }} per QR-Code, {{ metrics.serviceOrders }} durch den Service
+                </p>
+            } @else {
+                <p class="value muted">Keine Daten</p>
+            }
+        </article>
+        <article class="metric">
+            <h3>QR-Anteil</h3>
+            <p class="value" [class.muted]="metrics.qrShare === null">
+                {{ formatShare(metrics.qrShare) }}
+            </p>
+            @if (metrics.qrShare !== null) {
+                <p class="note">{{ metrics.qrOrders }} von {{ metrics.orderCount }} Bestellungen</p>
+            }
+        </article>
+        <article class="metric">
+            <h3>Zeit bis zur Bestellung</h3>
+            <p class="value" [class.muted]="metrics.averageDraftToSubmissionSeconds === null">
+                {{ formatDuration(metrics.averageDraftToSubmissionSeconds) }}
+            </p>
+            @if (metrics.averageDraftToSubmissionSeconds !== null) {
+                <p class="note">Durchschnitt aus {{ metrics.timedOrderCount }} Bestellungen</p>
+            }
+        </article>
+        <article class="metric">
+            <h3>Häufige Extras</h3>
+            @if (metrics.commonExtras.length > 0) {
+                <ol class="extras">
+                    @for (extra of metrics.commonExtras; track extra.name) {
+                        <li>
+                            {{ extra.name }}
+                            <span class="note">
+                                {{ extra.quantity }}× in {{ extra.orders }} Bestellungen
+                            </span>
+                        </li>
+                    }
+                </ol>
+            } @else {
+                <p class="value muted">
+                    {{ metrics.orderCount > 0 ? 'Keine Extras bestellt' : 'Keine Daten' }}
+                </p>
+            }
+        </article>
+        <article class="metric">
+            <h3>Korrekturen</h3>
+            @if (hasAnyData()) {
+                <p class="value">{{ metrics.amendmentCount }}</p>
+                @if (metrics.amendmentsByStatus.length > 0) {
+                    <ul class="status-list">
+                        @for (status of metrics.amendmentsByStatus; track status.status) {
+                            <li class="status-badge">
+                                {{ statusLabels[status.status] ?? status.status }}: {{ status.count }}
+                            </li>
+                        }
+                    </ul>
+                }
+            } @else {
+                <p class="value muted">Keine Daten</p>
+            }
+        </article>
+    </div>
+</section>

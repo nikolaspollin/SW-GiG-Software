@@ -1,0 +1,120 @@
+:host {
+    display: block;
+    min-width: 0;
+}
+
+.detail {
+    padding: 1.5rem;
+    border: 2px solid #476357;
+    border-radius: 0.6rem;
+    background: white;
+}
+
+header {
+    display: flex;
+    align-items: start;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-bottom: 1rem;
+}
+
+h2,
+h3,
+p {
+    margin: 0;
+}
+
+h2 {
+    overflow-wrap: anywhere;
+}
+
+h3 {
+    color: #53635b;
+    font-size: 0.95rem;
+}
+
+.eyebrow {
+    color: #53635b;
+    font-size: 0.85rem;
+    font-weight: 700;
+    margin-bottom: 0.25rem;
+}
+
+.meta {
+    margin: 0 0 1rem;
+}
+
+dt {
+    color: #53635b;
+    font-size: 0.85rem;
+}
+
+dd {
+    margin: 0.1rem 0 0.6rem;
+    overflow-wrap: anywhere;
+}
+
+.empty-hint {
+    padding: 0.75rem 1rem;
+    margin-bottom: 1rem;
+    border: 1px dashed #9aaa9e;
+    border-radius: 0.4rem;
+}
+
+.metrics {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+    gap: 0.75rem;
+}
+
+.metric {
+    min-width: 0;
+    padding: 0.9rem;
+    border: 1px solid #c2ccc4;
+    border-radius: 0.5rem;
+    background: #f8f9f6;
+}
+
+.value {
+    margin-top: 0.25rem;
+    font-size: 1.35rem;
+    font-weight: 700;
+}
+
+.note {
+    margin-top: 0.25rem;
+    color: #53635b;
+    font-size: 0.85rem;
+}
+
+.extras {
+    margin: 0.4rem 0 0;
+    padding-left: 1.1rem;
+}
+
+.extras .note {
+    display: block;
+    margin: 0;
+}
+
+.status-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+    margin: 0.5rem 0 0;
+    padding: 0;
+    list-style: none;
+}
+
+.status-badge {
+    padding: 0.1rem 0.5rem;
+    border-radius: 1rem;
+    background: #e1e9e2;
+    font-size: 0.85rem;
+}
+
+@media (max-width: 30rem) {
+    .detail {
+        padding: 1rem;
+    }
+}

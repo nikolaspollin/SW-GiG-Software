@@ -27,6 +27,10 @@ class OrderDraft {
     @Version
     long version;
 
+    // Start of the current cart for US33. Null for empty and older carts.
+    @Column(name = "created_at")
+    Instant createdAt;
+
     // Last change to the items. Null for carts saved before this column existed.
     @Column(name = "updated_at")
     Instant updatedAt;
@@ -45,5 +49,10 @@ class OrderDraft {
 
     void touch() {
         updatedAt = Instant.now();
+        if (items.isEmpty()) {
+            createdAt = null;
+        } else if (createdAt == null) {
+            createdAt = updatedAt;
+        }
     }
 }

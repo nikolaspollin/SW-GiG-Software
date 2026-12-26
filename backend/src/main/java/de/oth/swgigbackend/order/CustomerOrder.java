@@ -53,6 +53,10 @@ class CustomerOrder {
     @Column(nullable = false)
     Instant submittedAt;
 
+    // When the table started filling the cart. Null for orders from before US33.
+    @Column(name = "cart_started_at")
+    Instant cartStartedAt;
+
     @Column(nullable = false, precision = 12, scale = 2)
     BigDecimal total;
 
@@ -67,7 +71,7 @@ class CustomerOrder {
     }
 
     CustomerOrder(GuestSession session, UUID submissionKey, OrderSource source, Instant submittedAt,
-                  CartDtos.DraftView cart) {
+                  CartDtos.DraftView cart, Instant cartStartedAt) {
         this.id = UUID.randomUUID();
         this.sessionId = session.id();
         this.submissionKey = submissionKey;
@@ -75,6 +79,7 @@ class CustomerOrder {
         this.tableName = session.tableName();
         this.source = source;
         this.submittedAt = submittedAt;
+        this.cartStartedAt = cartStartedAt;
         this.total = cart.total();
         this.currency = cart.currency();
         for (var item : cart.items()) {

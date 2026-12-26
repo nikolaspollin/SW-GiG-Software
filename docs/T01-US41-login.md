@@ -116,6 +116,7 @@ Ein lauffähiges Beispiel mit Tests steht in `SecurityIntegrationTests` (`RolePr
 | `FeedbackStaffController` | `/service/feedback/**`, `/service/follow-ups/**` | Suche, Anlegen, Bearbeiten, Stornieren und Servicekraft-Auswahl nur `MANAGER`; eigene zugewiesene Maßnahmen lesen `SERVICE` oder `MANAGER` |
 | `PreparationStationController` | `/preparation-stations/**`, `/station-routing-rules/**` | Lesen für Personal, Personalauswahl und Änderungen nur für `MANAGER`. Zugewiesene Personen dürfen auch Annahme und Kapazität ihrer Station ändern. |
 | `ServiceOrderController`, `AmendmentController` | `/service/**` | `SERVICE` oder `MANAGER` |
+| `ReportController` | `/reports/**` | `MANAGER` |
 | `StationAmendmentController` | `/preparation-tickets/**/amendments/**` | `KITCHEN` oder `BAR`, nur für die eigene Station |
 | `PreparationTicketController` | `/preparation-tickets/**` | angemeldet (weitere Rollenprüfungen per `isUserInRole` im Code) |
 
