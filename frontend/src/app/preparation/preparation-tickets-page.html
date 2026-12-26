@@ -184,6 +184,30 @@
                                 (rejected)="reject(amendment, $event)"
                             />
                         }
+                        @let priorityLabel =
+                            ticket.urgent ? 'Normale Priorität' : 'Als eilig markieren';
+                        @if (user.manager && station() && (queued || preparing)) {
+                            <details>
+                                <summary>Priorität ändern</summary>
+                                <form
+                                    (submit)="
+                                        $event.preventDefault();
+                                        togglePriority(ticket, priorityReason)
+                                    "
+                                >
+                                    <label>
+                                        Begründung
+                                        <input
+                                            #priorityReason
+                                            required
+                                            maxlength="500"
+                                            pattern=".*\S.*"
+                                        />
+                                    </label>
+                                    <button [disabled]="disabled">{{ priorityLabel }}</button>
+                                </form>
+                            </details>
+                        }
                         @if (station()?.canPrepare && (queued || preparing)) {
                             <div class="actions">
                                 <button
@@ -194,15 +218,15 @@
                                 >
                                     {{ queued ? 'Starten' : 'Fertig melden' }}
                                 </button>
-                                <button
-                                    type="button"
-                                    [disabled]="disabled"
-                                    (click)="togglePriority(ticket)"
-                                >
-                                    {{
-                                        ticket.urgent ? 'Normale Priorität' : 'Als eilig markieren'
-                                    }}
-                                </button>
+                                @if (!user.manager) {
+                                    <button
+                                        type="button"
+                                        [disabled]="disabled"
+                                        (click)="togglePriority(ticket)"
+                                    >
+                                        {{ priorityLabel }}
+                                    </button>
+                                }
                             </div>
                             @if (queued) {
                                 <details>

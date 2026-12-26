@@ -382,6 +382,38 @@ class PreparationStationIntegrationTests {
     }
 
     @Test
+    void managerPriorityNeedsAReasonAndOnlyReordersTheOpenQueue() throws Exception {
+        var station = createStation("Küche", "KITCHEN");
+        var product = createProduct(createCategory());
+        createRule(station, "PRODUCT", product);
+        for (String table : List.of("1", "2")) {
+            transaction.executeWithoutResult(tx ->
+                    ticketService.createForOrder(UUID.randomUUID(), table, List.of(item(product))));
+        }
+        var id = tickets.findAll().stream().filter(t -> t.getTableName().equals("2"))
+                .findFirst().orElseThrow().getId();
+        var path = TICKETS + "/" + id + "/priority";
+        var manager = put(path).with(staff("MANAGER")).contentType(MediaType.APPLICATION_JSON);
+        mvc.perform(manager.content("{\"urgent\":true,\"reason\":\"  \"}")).andExpect(status().isBadRequest());
+        String change = "{\"urgent\":true,\"reason\":\" Vorspeise fehlt \"}";
+        mvc.perform(put(path).with(staff("SERVICE")).contentType(MediaType.APPLICATION_JSON).content(change))
+                .andExpect(status().isForbidden());
+        mvc.perform(manager.content(change)).andExpect(status().isNoContent());
+        mvc.perform(get(TICKETS + "/open").with(staff("KITCHEN")).param("stationId", station.toString()))
+                .andExpect(jsonPath("$.content[0].tableName").value("2"))
+                .andExpect(jsonPath("$.content[0].status").value("QUEUED"));
+        mvc.perform(get(TICKETS).with(staff("MANAGER")).param("stationId", station.toString()))
+                .andExpect(jsonPath("$.content[0].tableName").value("1"));
+        var changes = transaction.execute(tx -> tickets.findById(id).orElseThrow().getPriorityChanges());
+        assertThat(changes).singleElement().satisfies(entry -> {
+            assertThat(entry.urgent()).isTrue();
+            assertThat(entry.reason()).isEqualTo("Vorspeise fehlt");
+            assertThat(entry.changedBy()).isEqualTo("employee-01");
+            assertThat(entry.changedAt()).isNotNull();
+        });
+    }
+
+    @Test
     void searchesOldestFirstAndKeepsCancelledTicketsWithTheirReason() throws Exception {
         var kitchen = createStation("Küche", "KITCHEN");
         var product = createProduct(createCategory());
