@@ -12,6 +12,7 @@ import {
     map,
     Observable,
     Subscription,
+    tap,
     timer,
 } from 'rxjs';
 import { PreparationApi, preparationErrorMessage } from './preparation-api';
@@ -235,8 +236,9 @@ export class PreparationTicketsPage {
         }
     }
 
-    togglePriority(ticket: Ticket) {
-        this.save(this.api.changePriority(ticket.id, !ticket.urgent), 'Priorität geändert.');
+    togglePriority(ticket: Ticket, reason?: HTMLInputElement) {
+        const change = this.api.changePriority(ticket.id, !ticket.urgent, reason?.value.trim());
+        this.save(change.pipe(tap(() => reason?.form?.reset())), 'Priorität geändert.');
     }
 
     cancel(id: string, reason: string) {
