@@ -1,0 +1,97 @@
+<main [attr.aria-busy]="busy()">
+    <header class="page-header">
+        <div>
+            <p class="eyebrow">Service</p>
+            <h1>Maßnahmen</h1>
+            <p class="muted">{{ intro() }}</p>
+        </div>
+        <div class="actions">
+            <button type="button" (click)="refresh()" [disabled]="busy()">Aktualisieren</button>
+        </div>
+    </header>
+
+    <p class="status-message" role="status">
+        {{ busy() ? 'Maßnahmen werden geladen …' : '' }}
+    </p>
+    @if (error()) {
+        <p class="error feedback" role="alert">{{ error() }}</p>
+    }
+
+    <form class="filters" aria-label="Maßnahmen filtern" (submit)="search($event)">
+        <label>
+            Status
+            <select [formField]="filterForm.status">
+                <option value="">Alle</option>
+                @for (status of visibleStatuses(); track status) {
+                    <option [value]="status">{{ statusLabels[status] }}</option>
+                }
+            </select>
+        </label>
+        <button type="submit" [disabled]="busy()">Suchen</button>
+    </form>
+
+    @if (results(); as result) {
+        @for (followUp of result.content; track followUp.id) {
+            <article class="station-card follow-up-card">
+                <div class="card-heading">
+                    <h2>{{ followUp.note }}</h2>
+                    <span
+                        class="badge"
+                        [class.status-open]="followUp.status === 'OPEN'"
+                        [class.status-progress]="followUp.status === 'IN_PROGRESS'"
+                        [class.status-done]="followUp.status === 'DONE'"
+                        [class.status-cancelled]="followUp.status === 'CANCELLED'"
+                    >
+                        {{ statusLabels[followUp.status] }}
+                    </span>
+                </div>
+                <dl>
+                    <dt>Fällig am</dt>
+                    <dd>{{ formatDate(followUp.dueDate) }}</dd>
+                    <dt>Zugewiesen an</dt>
+                    <dd>{{ followUp.assigneeName }}</dd>
+                    <dt>
+                        Feedback von {{ followUp.tableName ?? 'unbekanntem Tisch' }} ·
+                        {{ followUp.rating }} / 5
+                    </dt>
+                    <dd class="feedback-quote">
+                        @if (followUp.feedbackText) {
+                            „{{ followUp.feedbackText }}“
+                        } @else {
+                            Kein Kommentar.
+                        }
+                    </dd>
+                </dl>
+            </article>
+        } @empty {
+            <p class="empty-state">
+                {{
+                    isManager()
+                        ? 'Keine passenden Maßnahmen gefunden.'
+                        : 'Dir sind zurzeit keine Maßnahmen zugewiesen.'
+                }}
+            </p>
+        }
+        @if (result.page.totalPages > 1) {
+            <nav class="actions pagination" aria-label="Seiten der Maßnahmen">
+                <button
+                    type="button"
+                    (click)="load(result.page.number - 1)"
+                    [disabled]="busy() || result.page.number === 0"
+                >
+                    Zurück
+                </button>
+                <span
+                    >Seite {{ result.page.number + 1 }} von {{ result.page.totalPages }}</span
+                >
+                <button
+                    type="button"
+                    (click)="load(result.page.number + 1)"
+                    [disabled]="busy() || result.page.number + 1 >= result.page.totalPages"
+                >
+                    Weiter
+                </button>
+            </nav>
+        }
+    }
+</main>

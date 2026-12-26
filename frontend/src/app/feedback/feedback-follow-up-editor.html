@@ -1,0 +1,99 @@
+<section class="editor" aria-labelledby="follow-up-editor-title" [attr.aria-busy]="busy()">
+    <header>
+        <p class="eyebrow">Maßnahme</p>
+        <h2 id="follow-up-editor-title" #heading tabindex="-1">
+            {{ followUp() ? 'Maßnahme bearbeiten' : 'Maßnahme anlegen' }}
+        </h2>
+        <p class="muted">
+            Für Feedback von {{ feedback().tableName ?? 'unbekanntem Tisch' }} · {{ feedback().rating }} / 5
+        </p>
+    </header>
+    @if (serverError()) {
+        <p role="alert" class="error feedback">{{ serverError() }}</p>
+    }
+    <form aria-label="Maßnahme" (submit)="save($event)" novalidate>
+        <fieldset [disabled]="busy()">
+            <div class="field">
+                <label for="follow-up-assignee">Servicekraft</label>
+                <select
+                    id="follow-up-assignee"
+                    [formField]="followUpForm.assigneeId"
+                    aria-describedby="follow-up-assignee-error"
+                >
+                    <option value="">Bitte wählen</option>
+                    @for (assignee of assignees(); track assignee.id) {
+                        <option [value]="assignee.id">{{ assignee.name }}</option>
+                    }
+                </select>
+                @if (assignees().length === 0) {
+                    <p class="muted hint">
+                        Es gibt keine aktive Servicekraft. Lege zuerst unter „Personal“ eine
+                        Servicekraft an.
+                    </p>
+                }
+                @if (
+                    followUpForm.assigneeId().touched() && followUpForm.assigneeId().invalid()
+                ) {
+                    <p class="error" id="follow-up-assignee-error">
+                        Wähle eine aktive Servicekraft aus.
+                    </p>
+                } @else {
+                    <span id="follow-up-assignee-error"></span>
+                }
+            </div>
+            <div class="field">
+                <label for="follow-up-status">Status</label>
+                <select id="follow-up-status" [formField]="followUpForm.status">
+                    @for (status of statuses; track status) {
+                        <option [value]="status">{{ statusLabels[status] }}</option>
+                    }
+                </select>
+            </div>
+            <div class="field">
+                <label for="follow-up-due-date">Fällig am</label>
+                <input
+                    id="follow-up-due-date"
+                    type="date"
+                    [formField]="followUpForm.dueDate"
+                    aria-describedby="follow-up-due-date-error"
+                />
+                @if (followUpForm.dueDate().touched() && followUpForm.dueDate().invalid()) {
+                    <p class="error" id="follow-up-due-date-error">Wähle ein Fälligkeitsdatum.</p>
+                } @else {
+                    <span id="follow-up-due-date-error"></span>
+                }
+            </div>
+            <div class="field">
+                <label for="follow-up-note">Aufgabe</label>
+                <textarea
+                    id="follow-up-note"
+                    rows="3"
+                    [formField]="followUpForm.note"
+                    aria-describedby="follow-up-note-hint follow-up-note-error"
+                ></textarea>
+                <p id="follow-up-note-hint" class="muted hint">
+                    Was soll erledigt werden? Höchstens 500 Zeichen.
+                </p>
+                @if (followUpForm.note().touched() && followUpForm.note().invalid()) {
+                    <p class="error" id="follow-up-note-error">
+                        Gib eine Aufgabe mit höchstens 500 Zeichen ein.
+                    </p>
+                } @else {
+                    <span id="follow-up-note-error"></span>
+                }
+            </div>
+            <div class="form-actions">
+                <button
+                    type="submit"
+                    class="primary"
+                    [disabled]="busy() || followUpForm().invalid()"
+                >
+                    Maßnahme speichern
+                </button>
+                <button type="button" (click)="cancelled.emit()" [disabled]="busy()">
+                    Schließen
+                </button>
+            </div>
+        </fieldset>
+    </form>
+</section>

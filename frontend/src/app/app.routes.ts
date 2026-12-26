@@ -45,6 +45,13 @@ export const routes: Routes = [
         loadComponent: () => import('./staff/staff-page').then((m) => m.StaffPage),
     },
     {
+        path: 'admin/feedback',
+        title: 'Feedback | GIG',
+        canActivate: [roleGuard('MANAGER')],
+        loadComponent: () =>
+            import('./feedback/feedback-admin-page').then((m) => m.FeedbackAdminPage),
+    },
+    {
         path: 'preparation-tickets',
         title: 'Aufträge | GIG',
         loadComponent: () =>
@@ -68,6 +75,12 @@ export const routes: Routes = [
         canActivate: [roleGuard('SERVICE', 'MANAGER')],
         loadComponent: () =>
             import('./service/amendment-list-page').then((m) => m.AmendmentListPage),
+    },
+    {
+        path: 'service/follow-ups',
+        title: 'Maßnahmen | GIG',
+        canActivate: [roleGuard('SERVICE', 'MANAGER')],
+        loadComponent: () => import('./feedback/follow-ups-page').then((m) => m.FollowUpsPage),
     },
     {
         path: 'cart',

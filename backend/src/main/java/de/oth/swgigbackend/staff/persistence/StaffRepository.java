@@ -7,6 +7,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -32,4 +33,12 @@ public interface StaffRepository extends JpaRepository<Staff, UUID> {
                     select 1 from Staff x join x.roles r where x = s and r.name = :role))
             """)
     Page<Staff> search(String namePattern, Role.Name role, Boolean active, Pageable pageable);
+
+    @Query("""
+            select s from Staff s
+            where s.active = true and exists (
+                select 1 from Staff x join x.roles r where x = s and r.name = :role)
+            order by lower(s.name), s.id
+            """)
+    List<Staff> findActiveWithRole(Role.Name role);
 }
