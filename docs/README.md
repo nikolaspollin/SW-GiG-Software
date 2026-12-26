@@ -12,3 +12,4 @@
 - [Bestellung sicher wiederholen (US43)](US43-retry.md)
 - [Gäste-Feedback (US35)](US35-feedback.md)
 - [Auswertungen (US33)](US33-reports.md)
+- [Auswertung per E-Mail senden (US34)](US34-report-email.md)
