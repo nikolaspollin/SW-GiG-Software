@@ -4,6 +4,8 @@ import de.oth.swgigbackend.report.api.ReportDtos.CreateInput;
 import de.oth.swgigbackend.report.api.ReportDtos.EditInput;
 import de.oth.swgigbackend.report.api.ReportDtos.ReportDetail;
 import de.oth.swgigbackend.report.api.ReportDtos.ReportSummary;
+import de.oth.swgigbackend.report.api.ReportDtos.SendInput;
+import de.oth.swgigbackend.report.application.ReportNotificationService;
 import de.oth.swgigbackend.report.application.ReportService;
 import de.oth.swgigbackend.security.StaffUserDetails;
 import jakarta.servlet.http.HttpServletResponse;
@@ -37,9 +39,11 @@ import java.util.UUID;
 @PreAuthorize("hasRole('MANAGER')")
 public class ReportController {
     private final ReportService service;
+    private final ReportNotificationService notifications;
 
-    public ReportController(ReportService service) {
+    public ReportController(ReportService service, ReportNotificationService notifications) {
         this.service = service;
+        this.notifications = notifications;
     }
 
     @ModelAttribute
@@ -69,6 +73,12 @@ public class ReportController {
     @PutMapping("/{id}")
     public ReportSummary edit(@PathVariable UUID id, @Valid @RequestBody EditInput input) {
         return service.edit(id, input);
+    }
+
+    @PostMapping("/{id}/send")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void send(@PathVariable UUID id, @Valid @RequestBody SendInput input) {
+        notifications.send(id, input.recipient().strip());
     }
 
     @DeleteMapping("/{id}")

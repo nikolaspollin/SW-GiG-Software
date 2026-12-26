@@ -3,6 +3,7 @@ package de.oth.swgigbackend.report.api;
 import de.oth.swgigbackend.report.domain.ReportFilter;
 import de.oth.swgigbackend.report.domain.SavedReport;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
@@ -31,6 +32,9 @@ public final class ReportDtos {
                             @NotNull LocalDate fromDate,
                             @NotNull LocalDate untilDate,
                             @Size(max = 10) List<@NotNull @Valid FilterInput> filters) {}
+
+    // The address only receives this one email and is not stored with the report.
+    public record SendInput(@NotBlank @Email @Size(min = 3, max = 254) String recipient) {}
 
     public record FilterView(ReportFilter.Field field, String value) {
         static FilterView from(ReportFilter filter) {
