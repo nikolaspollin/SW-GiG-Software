@@ -20,10 +20,7 @@ test.beforeEach(async ({ request }) => {
 });
 
 function today(): string {
-    const now = new Date();
-    const month = String(now.getMonth() + 1).padStart(2, '0');
-    const day = String(now.getDate()).padStart(2, '0');
-    return `${now.getFullYear()}-${month}-${day}`;
+    return new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Berlin' });
 }
 
 async function placeGuestOrder(request: APIRequestContext, table: string, productId: string) {
