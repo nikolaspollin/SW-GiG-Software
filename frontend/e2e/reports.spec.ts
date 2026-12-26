@@ -151,6 +151,58 @@ test('manager creates, views, edits, searches and deletes reports', async ({ pag
     await expect(detail).toHaveCount(0);
 });
 
+test('manager sends a report by email and gets a clear error back', async ({ page, request }) => {
+    const name = `Mail-Bericht ${Date.now()}`;
+    const created = await request.post('/api/reports', {
+        data: { name, fromDate: today(), untilDate: today(), filters: [] },
+    });
+    expect(created.status()).toBe(201);
+    const report = await created.json();
+    try {
+        await page.goto('/admin/reports');
+        const card = page.getByRole('article').filter({ hasText: name });
+        await card.getByRole('button', { name: `${name} anzeigen` }).click();
+        const detail = page.locator('app-report-detail');
+        const sendButton = detail.getByRole('button', { name: 'Per E-Mail senden' });
+        await sendButton.click();
+
+        const dialog = page.getByRole('dialog', { name: 'Auswertung per E-Mail senden' });
+        await expect(dialog).toBeVisible();
+        await expect(dialog.getByLabel('E-Mail-Adresse')).toBeFocused();
+        await expect(dialog.getByRole('button', { name: 'Senden' })).toBeDisabled();
+
+        // An invalid address shows the hint and keeps sending blocked.
+        await dialog.getByLabel('E-Mail-Adresse').fill('kein-posten');
+        await page.keyboard.press('Tab');
+        await expect(dialog).toContainText('Bitte gib eine gültige E-Mail-Adresse ein.');
+        await expect(dialog.getByRole('button', { name: 'Senden' })).toBeDisabled();
+        await expectNoAccessibilityViolations(page);
+
+        // The test backend has no email service configured.
+        await dialog.getByLabel('E-Mail-Adresse').fill('manager@example.com');
+        await dialog.getByRole('button', { name: 'Senden' }).click();
+        await expect(dialog.getByRole('alert')).toContainText(
+            'Der E-Mail-Versand ist nicht eingerichtet.',
+        );
+        await expect(dialog).toBeVisible();
+        await expect(dialog.getByLabel('E-Mail-Adresse')).toHaveValue('manager@example.com');
+
+        // A second attempt fails the same way; the report itself stays unchanged.
+        await dialog.getByRole('button', { name: 'Senden' }).click();
+        await expect(dialog.getByRole('alert')).toContainText(
+            'Der E-Mail-Versand ist nicht eingerichtet.',
+        );
+
+        await dialog.getByRole('button', { name: 'Abbrechen' }).click();
+        await expect(dialog).toBeHidden();
+        await expect(sendButton).toBeFocused();
+        await expect(detail).toContainText(name);
+        await expectNoAccessibilityViolations(page);
+    } finally {
+        await request.delete(`/api/reports/${report.id}`);
+    }
+});
+
 test('reports list, detail and editor fit phones, tablets and desktops', async ({ page, request }) => {
     const date = today();
     const name = `Layout-Test ${Date.now()} mit sehr langem Namen`;
@@ -200,6 +252,30 @@ test('reports list, detail and editor fit phones, tablets and desktops', async (
         await expectToFitScreen(page);
         expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
         expect(await smallTargets()).toBe(0);
+
+        // The send dialog fits every screen size and keeps its controls reachable.
+        await detail.getByRole('button', { name: 'Per E-Mail senden' }).click();
+        const sendDialog = page.getByRole('dialog', { name: 'Auswertung per E-Mail senden' });
+        await expect(sendDialog).toBeVisible();
+        await expect(sendDialog.getByLabel('E-Mail-Adresse')).toBeFocused();
+        await expect(sendDialog).toContainText(name);
+        await expectToFitScreen(page);
+        expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+        expect(await smallTargets()).toBe(0);
+        for (const size of [
+            { width: 1280, height: 800 },
+            { width: 1024, height: 768 },
+            { width: 768, height: 1024 },
+            { width: 390, height: 844 },
+            { width: 360, height: 740 },
+            { width: 320, height: 640 },
+        ]) {
+            await page.setViewportSize(size);
+            await expectToFitScreen(page);
+        }
+        await sendDialog.getByRole('button', { name: 'Abbrechen' }).click();
+        await expect(sendDialog).toBeHidden();
+        await page.setViewportSize({ width: 390, height: 844 });
 
         await detail.getByRole('button', { name: 'Schließen' }).click();
         await page.getByRole('button', { name: 'Neue Auswertung' }).click();
