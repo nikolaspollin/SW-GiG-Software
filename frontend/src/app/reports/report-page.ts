@@ -27,13 +27,14 @@ import {
 } from './report-api';
 import { ReportDetailPanel } from './report-detail';
 import { ReportEditor } from './report-editor';
+import { ReportSendDialog } from './report-send-dialog';
 
 const EMPTY_SEARCH: ReportSearch = { name: '', sort: 'createdAt,desc' };
 
-/** Manager page to search, create, view, edit and delete saved operational reports. */
+/** Manager page to search, create, view, edit, delete and send saved operational reports. */
 @Component({
     selector: 'app-report-page',
-    imports: [FormField, ReportEditor, ReportDetailPanel, DeleteDialog],
+    imports: [FormField, ReportEditor, ReportDetailPanel, ReportSendDialog, DeleteDialog],
     templateUrl: './report-page.html',
     styleUrls: ['../shared/styles/management-page.css', './report-page.css'],
 })
@@ -54,9 +55,11 @@ export class ReportPage implements OnInit {
     readonly detail = signal<ReportDetail | null>(null);
     readonly editor = signal<{ report: ReportSummary | null } | null>(null);
     readonly pendingDelete = signal<ReportSummary | null>(null);
+    readonly sendTarget = signal<ReportSummary | null>(null);
     readonly busy = signal(false);
     readonly error = signal('');
     readonly deleteError = signal('');
+    readonly sendError = signal('');
     readonly message = signal('');
 
     readonly search = signal<ReportSearch>(EMPTY_SEARCH);
@@ -142,6 +145,33 @@ export class ReportPage implements OnInit {
         if (this.busy()) return;
         this.deleteError.set('');
         this.pendingDelete.set(report);
+    }
+
+    openSend() {
+        const report = this.detail()?.report;
+        if (!report || this.busy()) return;
+        this.sendError.set('');
+        this.sendTarget.set(report);
+    }
+
+    cancelSend() {
+        if (this.busy()) return;
+        this.sendTarget.set(null);
+        this.sendError.set('');
+    }
+
+    async sendReport(recipient: string) {
+        const report = this.sendTarget();
+        if (!report) return;
+        const done = await this.run(
+            this.api.send(report.id, recipient),
+            () => this.sendTarget.set(null),
+            'Die E-Mail konnte nicht gesendet werden.',
+            this.sendError,
+        );
+        if (done && !this.destroyRef.destroyed) {
+            this.message.set(`Auswertung an ${recipient} gesendet.`);
+        }
     }
 
     cancelDelete() {

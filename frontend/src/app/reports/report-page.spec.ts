@@ -71,11 +71,12 @@ describe('ReportPage', () => {
         fixture.detectChanges();
 
         // jsdom has no native modal behavior; focus and modality remain covered by browser tests.
-        const dialog = root.querySelector('dialog')!;
-        Object.defineProperties(dialog, {
-            showModal: { value: () => dialog.setAttribute('open', ''), configurable: true },
-            close: { value: () => dialog.removeAttribute('open'), configurable: true },
-        });
+        for (const dialog of root.querySelectorAll('dialog')) {
+            Object.defineProperties(dialog, {
+                showModal: { value: () => dialog.setAttribute('open', ''), configurable: true },
+                close: { value: () => dialog.removeAttribute('open'), configurable: true },
+            });
+        }
     });
 
     afterEach(() => http.verify());
@@ -277,12 +278,72 @@ describe('ReportPage', () => {
         );
     });
 
+    it('sends the shown report by email and confirms it', async () => {
+        await answerList(page([report]));
+        button('Anzeigen').click();
+        http.expectOne({ method: 'GET', url: '/api/reports/report-1' }).flush({ report, metrics });
+        await settle();
+
+        button('Per E-Mail senden', root.querySelector('app-report-detail')!).click();
+        fixture.detectChanges();
+        const dialog = root.querySelector('app-report-send-dialog dialog')!;
+        expect(dialog.hasAttribute('open')).toBe(true);
+        expect(dialog.textContent).toContain('Abendvergleich');
+
+        setValue('app-report-send-dialog input', 'manager@example.com');
+        dialog.querySelector('form')!.dispatchEvent(new Event('submit', { cancelable: true }));
+
+        const request = http.expectOne({ method: 'POST', url: '/api/reports/report-1/send' });
+        expect(request.request.body).toEqual({ recipient: 'manager@example.com' });
+        request.flush(null);
+        await settle();
+
+        expect(dialog.hasAttribute('open')).toBe(false);
+        expect(root.querySelector('[role="status"]')?.textContent).toContain(
+            'Auswertung an manager@example.com gesendet.',
+        );
+    });
+
+    it('keeps the send dialog open on a failed mail and allows a retry', async () => {
+        await answerList(page([report]));
+        button('Anzeigen').click();
+        http.expectOne({ method: 'GET', url: '/api/reports/report-1' }).flush({ report, metrics });
+        await settle();
+
+        button('Per E-Mail senden', root.querySelector('app-report-detail')!).click();
+        fixture.detectChanges();
+        const dialog = root.querySelector('app-report-send-dialog dialog')!;
+        setValue('app-report-send-dialog input', 'manager@example.com');
+        dialog.querySelector('form')!.dispatchEvent(new Event('submit', { cancelable: true }));
+
+        http.expectOne({ method: 'POST', url: '/api/reports/report-1/send' }).flush(
+            { detail: 'Der E-Mail-Versand ist nicht eingerichtet.' },
+            { status: 503, statusText: 'Service Unavailable' },
+        );
+        await settle();
+
+        expect(dialog.hasAttribute('open')).toBe(true);
+        expect(dialog.querySelector('[role="alert"]')?.textContent).toContain('nicht eingerichtet');
+        expect(root.querySelector<HTMLInputElement>('app-report-send-dialog input')!.value).toBe(
+            'manager@example.com',
+        );
+
+        dialog.querySelector('form')!.dispatchEvent(new Event('submit', { cancelable: true }));
+        http.expectOne({ method: 'POST', url: '/api/reports/report-1/send' }).flush(null);
+        await settle();
+
+        expect(dialog.hasAttribute('open')).toBe(false);
+        expect(root.querySelector('[role="status"]')?.textContent).toContain(
+            'Auswertung an manager@example.com gesendet.',
+        );
+    });
+
     it('deletes after confirmation and reloads the list', async () => {
         await answerList(page([report]));
 
         button('Löschen').click();
         fixture.detectChanges();
-        const dialog = root.querySelector('dialog')!;
+        const dialog = root.querySelector('app-delete-dialog dialog')!;
         expect(dialog.hasAttribute('open')).toBe(true);
 
         button('Löschen', dialog).click();
