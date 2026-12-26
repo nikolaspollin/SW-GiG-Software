@@ -1,0 +1,19 @@
+.badge.status-open {
+    background: #f6edcf;
+    color: #624b10;
+}
+
+.badge.status-progress {
+    background: #dbe8f5;
+    color: #1d4468;
+}
+
+.badge.status-done {
+    background: #e1efe5;
+    color: #1e5737;
+}
+
+.badge.status-cancelled {
+    background: #e9ece9;
+    color: #48544d;
+}
