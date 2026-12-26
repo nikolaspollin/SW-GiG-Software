@@ -35,6 +35,7 @@ import java.util.stream.Collectors;
 @Service
 public class FeedbackStaffService {
     private static final Set<String> SORTABLE = Set.of("createdAt", "rating");
+    private static final int MAX_PAGE_SIZE = 50;
 
     private final FeedbackRepository feedbacks;
     private final FeedbackFollowUpRepository followUps;
@@ -50,6 +51,9 @@ public class FeedbackStaffService {
     @Transactional(readOnly = true)
     public Page<ManagedFeedbackView> searchFeedback(Integer rating, String tableName, Instant from, Instant until,
                                                     Pageable pageable) {
+        if (pageable.getPageSize() > MAX_PAGE_SIZE) {
+            throw badRequest("Pro Seite sind höchstens 50 Feedback-Einträge erlaubt.");
+        }
         if (rating != null && (rating < 1 || rating > 5)) {
             throw badRequest("Die Bewertung muss zwischen 1 und 5 liegen.");
         }

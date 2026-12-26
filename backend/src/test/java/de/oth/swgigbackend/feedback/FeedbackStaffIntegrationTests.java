@@ -135,6 +135,8 @@ class FeedbackStaffIntegrationTests {
                 .andExpect(jsonPath("$.page.totalPages").value(2))
                 .andExpect(jsonPath("$.page.totalElements").value(2));
 
+        mvc.perform(get("/service/feedback").with(staff(MANAGER)).param("size", "51"))
+                .andExpect(status().isBadRequest());
         mvc.perform(get("/service/feedback").with(staff(MANAGER)).param("sort", "text"))
                 .andExpect(status().isBadRequest());
         mvc.perform(get("/service/feedback").with(staff(MANAGER)).param("rating", "0"))
