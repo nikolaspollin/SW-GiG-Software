@@ -2,7 +2,7 @@
 
 Gäste können für ihren Besuch Feedback anlegen, bearbeiten, löschen und ansehen. Ein Eintrag besteht aus einer Bewertung von 1 bis 5 und einem optionalen Text. Der Zugriff ist an die Tisch-Session gebunden: Gäste sehen und ändern nur die Einträge ihrer eigenen Session, andere Tische bekommen 404.
 
-Follow-ups, Managersuche und Zuweisungen an Service-Mitarbeiter gehören zu US36 und sind hier noch nicht enthalten.
+Managersuche, Follow-ups und Zuweisungen an Service-Mitarbeiter stehen in [US36](US36-feedback-follow-ups.md).
 
 ## Domänenmodell
 
@@ -10,6 +10,7 @@ Ein Feedback gehört zu genau einer Session (`sessionId`). Die Session-Entity au
 
 - `id`: UUID
 - `sessionId`: UUID der Session, kommt immer aus dem Gast-Token
+- `tableName`: Tischname als Schnappschuss für die Managersuche (US36); bei älteren Einträgen kann er leer sein
 - `rating`: 1–5
 - `text`: optional, maximal 1000 Zeichen, wird getrimmt; leerer Text wird `null`
 - `createdAt`, `updatedAt`: Serverzeit
@@ -72,4 +73,3 @@ Die Backend-Tests decken Validierung, Grenzwerte, fremde Tische, geschlossene Se
 ## Offen
 
 - Gast-Login (F03): `GuestSessionAccess` wird später durch echte Sessions ersetzt.
-- Managersuche und Follow-ups: US36.
