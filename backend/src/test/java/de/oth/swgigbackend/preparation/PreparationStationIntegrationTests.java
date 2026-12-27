@@ -1,6 +1,7 @@
 package de.oth.swgigbackend.preparation;
 
 import com.jayway.jsonpath.JsonPath;
+import de.oth.swgigbackend.preparation.application.PreparationBatchService;
 import de.oth.swgigbackend.preparation.application.PreparationStationService;
 import de.oth.swgigbackend.preparation.application.PreparationTicketService;
 import de.oth.swgigbackend.preparation.application.PreparationTicketService.TicketReady;
@@ -61,6 +62,7 @@ class PreparationStationIntegrationTests {
     @Autowired private PreparationTicketRepository tickets;
     @Autowired private TicketReassignmentRepository reassignments;
     @Autowired private PreparationTicketService ticketService;
+    @Autowired private PreparationBatchService batches;
     @Autowired private TransactionTemplate transaction;
 
     @BeforeEach
@@ -505,6 +507,37 @@ class PreparationStationIntegrationTests {
         mvc.perform(get(STATIONS + "/" + source)).andExpect(jsonPath("$.station.openTickets").value(0));
         mvc.perform(get(STATIONS + "/" + destination)).andExpect(jsonPath("$.station.openTickets").value(1));
         mvc.perform(delete(STATIONS + "/" + source)).andExpect(status().isNoContent());
+    }
+
+    @Test
+    void plansCannotReuseItemsOrRemoveStartedWork() throws Exception {
+        var cook = new StaffUserDetails(accounts.findByEmail("kitchen@gig.local").orElseThrow());
+        var manager = new StaffUserDetails(accounts.findByEmail("manager@gig.local").orElseThrow());
+        var product = createProduct(createCategory());
+        var station = createStation("Küche", "KITCHEN");
+        createRule(station, "PRODUCT", product);
+        mvc.perform(put(STATIONS + "/" + station).contentType(MediaType.APPLICATION_JSON)
+                .content(stationRequest("Küche", "KITCHEN", true, 2))).andExpect(status().isOk());
+        for (String table : List.of("A", "B")) {
+            var item = new PreparationItem(UUID.randomUUID(), product, "Pasta", 1, null, null);
+            transaction.executeWithoutResult(tx -> ticketService.createForOrder(UUID.randomUUID(), table, List.of(item)));
+        }
+
+        var path = STATIONS + "/" + station + "/batches";
+        mvc.perform(get(path).with(staff("SERVICE"))).andExpect(status().isForbidden());
+        var items = batches.options(station, cook).candidates();
+        var first = batches.create(station, cook, items);
+        var second = batches.create(station, cook, items);
+        mvc.perform(post(path + "/" + first.id() + "/approve?version=0").with(user(cook)))
+                .andExpect(status().isNoContent());
+        mvc.perform(post(path + "/" + second.id() + "/approve?version=0").with(user(manager)))
+                .andExpect(status().isConflict());
+        var item = first.items().getFirst();
+        var remove = path + "/" + first.id() + "/items/" + item.itemId() + "?version=1";
+        mvc.perform(delete(remove).with(user(cook))).andExpect(status().isForbidden());
+        mvc.perform(changeStatus(TICKETS + "/" + item.ticketId(), "KITCHEN", "IN_PROGRESS"))
+                .andExpect(status().isNoContent());
+        mvc.perform(delete(remove).with(user(manager))).andExpect(status().isConflict());
     }
 
     @Test

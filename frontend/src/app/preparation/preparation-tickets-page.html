@@ -96,7 +96,9 @@
                     }
                 }
                 <span class="count">{{ result.page.totalElements }}</span>
-                <span class="muted">Älteste zuerst</span>
+                <span class="muted">{{
+                    result.station ? 'Eilig zuerst, dann nach Eingang' : 'Älteste zuerst'
+                }}</span>
             </div>
             @if (workload(); as load) {
                 <dl class="workload" aria-label="Auslastung">
@@ -134,6 +136,16 @@
                         </button>
                     </fieldset>
                 </form>
+            }
+            @if (result.station; as current) {
+                @if (current.active && (user.manager || station()?.canPrepare)) {
+                    <app-preparation-batches
+                        [station]="current"
+                        [tickets]="result.content"
+                        [manager]="user.manager"
+                        [disabled]="busy() || !!loadError()"
+                    />
+                }
             }
             <div class="tickets">
                 @for (ticket of result.content; track ticket.id) {
