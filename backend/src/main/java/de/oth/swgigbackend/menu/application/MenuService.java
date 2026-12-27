@@ -1,7 +1,11 @@
 package de.oth.swgigbackend.menu.application;
 
-import de.oth.swgigbackend.menu.api.MenuRequest;
-import de.oth.swgigbackend.menu.api.MenuResponse;
+import de.oth.swgigbackend.menu.api.dto.MenuRequest;
+import de.oth.swgigbackend.menu.api.dto.MenuResponse;
+import de.oth.swgigbackend.menu.application.exception.ArchivedMenuException;
+import de.oth.swgigbackend.menu.application.exception.InvalidServingDaysException;
+import de.oth.swgigbackend.menu.application.exception.MenuNotFoundException;
+import de.oth.swgigbackend.menu.application.exception.ServingWindowOverlapException;
 import de.oth.swgigbackend.menu.domain.*;
 import de.oth.swgigbackend.menu.persistence.MenuRepository;
 import org.springframework.stereotype.Service;
@@ -14,6 +18,7 @@ import java.time.LocalDateTime;
 import java.util.EnumSet;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
@@ -42,6 +47,37 @@ public class MenuService {
                 .map(MenuResponse::from)
                 .orElseThrow(MenuNotFoundException::new);
     }
+
+    // Overlap validation allows at most one active menu per serving-day type at a given time.
+    // When both types match, the fixed-date menu takes precedence.
+    @Transactional(readOnly = true)
+    Optional<ServingMenu> findActiveMenu(LocalDateTime time) {
+        var today = time.toLocalDate();
+        var yesterday = today.minusDays(1);
+        // A window that crosses midnight can still be serving on the following day.
+        var startDates = List.of(today, yesterday);
+        var candidates = menuRepository.findAllByLifecycleStatus(LifecycleStatus.ACTIVE);
+
+        ServingMenu regularMenu = null;
+        for (var menu : candidates) {
+            for (var startDate : startDates) {
+                // Generic ServingDays include for both types
+                if (!menu.getServingDays().includes(startDate) || !menu.getServingTimeWindow().contains(startDate, time))
+                    continue;
+
+                var servingMenu = new ServingMenu(menu, startDate);
+                if (menu.getServingDays() instanceof FixedDateServingDays) return Optional.of(servingMenu);
+
+                regularMenu = servingMenu;
+                break;
+            }
+        }
+
+        return Optional.ofNullable(regularMenu);
+    }
+
+    // Keep the actual start date so category windows can follow the menu over midnight.
+    record ServingMenu(Menu menu, LocalDate startDate) {}
 
     @Transactional
     public MenuResponse createMenu(MenuRequest request) {

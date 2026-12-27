@@ -1,4 +1,4 @@
-package de.oth.swgigbackend.menu.api;
+package de.oth.swgigbackend.menu.api.dto;
 
 import de.oth.swgigbackend.menu.domain.LifecycleStatus;
 import de.oth.swgigbackend.menu.domain.Menu;

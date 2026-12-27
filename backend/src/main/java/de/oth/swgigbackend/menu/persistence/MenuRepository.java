@@ -1,5 +1,6 @@
 package de.oth.swgigbackend.menu.persistence;
 
+import de.oth.swgigbackend.menu.domain.LifecycleStatus;
 import de.oth.swgigbackend.menu.domain.Menu;
 import jakarta.persistence.LockModeType;
 
@@ -15,6 +16,8 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 public interface MenuRepository extends JpaRepository<Menu, UUID> {
+
+    List<Menu> findAllByLifecycleStatus(LifecycleStatus lifecycleStatus);
 
     // Required to prevent concurrent updates
     @Lock(LockModeType.PESSIMISTIC_WRITE)
