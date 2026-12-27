@@ -35,7 +35,8 @@ Ohne Adresse oder Modell wird nichts verschickt. Übertragen werden nur der Name
 | `POST /api/service/orders/{orderId}/clarifications` | Entwurf anlegen: `{ "itemId": "<uuid>", "question": "…" }` |
 | `PUT /api/service/clarifications/{id}` | Entwurf ändern: `{ "version": 0, "question": "…" }` |
 | `POST /api/service/clarifications/{id}/send` | Freigeben und senden: `{ "version": 0 }` |
-| `DELETE /api/service/clarifications/{id}` | Entwurf löschen |
+| `POST /api/service/clarifications/{id}/suggestion` | Vorschlag zur gespeicherten Notiz des Entwurfs, auch nach einer Korrektur der Bestellung |
+| `DELETE /api/service/clarifications/{id}?version=0` | Nur die angezeigte Version des Entwurfs löschen |
 | `GET /api/service/clarifications` | Suche mit `tableName`, `status`, `from` (einschließlich), `until` (ausschließlich), `page`, `size` und `sort` (`createdAt`) |
 
 `GET /api/service/tables/{sessionId}/orders` liefert die Rückfragen jeder Bestellung in `clarifications`.

@@ -12,7 +12,15 @@ import {
     viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { form, FormField, maxLength, pattern, readonly, required } from '@angular/forms/signals';
+import {
+    disabled,
+    form,
+    FormField,
+    maxLength,
+    pattern,
+    readonly,
+    required,
+} from '@angular/forms/signals';
 import { finalize } from 'rxjs';
 import type { Order } from '../order/order-api';
 import { Clarification, ClarificationApi, ClarificationInput } from './clarification-api';
@@ -31,7 +39,7 @@ import { Clarification, ClarificationApi, ClarificationInput } from './clarifica
             } @else {
                 <label>
                     Position
-                    <select [formField]="fields.itemId">
+                    <select [formField]="fields.itemId" (change)="resetQuestion()">
                         @for (item of itemsWithNote(); track item.id) {
                             <option [value]="item.id">{{ item.name }}: {{ item.note }}</option>
                         }
@@ -119,8 +127,8 @@ export class ClarificationEditor {
         required(path.question);
         pattern(path.question, /\S/);
         maxLength(path.question, 500);
-        // The suggestion must belong to the chosen item and replace no text typed meanwhile.
-        readonly(path, () => this.suggesting());
+        disabled(path.itemId, () => this.locked());
+        readonly(path.question, () => this.locked());
     });
     readonly canSave = computed(() => !this.locked() && this.fields().valid());
     readonly showError = computed(
@@ -132,18 +140,27 @@ export class ClarificationEditor {
         afterNextRender(() => this.heading().nativeElement.focus());
     }
 
+    resetQuestion() {
+        this.fields.question().reset('');
+        this.suggestionMessage.set('');
+    }
+
     suggest() {
         const { itemId } = this.values();
+        const draft = this.clarification();
         this.suggesting.set(true);
         this.suggestionMessage.set('Vorschlag wird geladen …');
-        this.api
-            .suggest(this.order().id, itemId)
+        const request = draft
+            ? this.api.suggestForDraft(draft.id)
+            : this.api.suggest(this.order().id, itemId);
+        request
             .pipe(
                 takeUntilDestroyed(this.destroyRef),
                 finalize(() => this.suggesting.set(false)),
             )
             .subscribe({
                 next: ({ question }) => {
+                    if (this.values().itemId !== itemId) return;
                     this.values.set({ itemId, question });
                     this.suggestionMessage.set('Vorschlag der KI. Bitte vor dem Speichern prüfen.');
                 },

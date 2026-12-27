@@ -66,6 +66,11 @@ public class ClarificationController {
         return new SuggestionView(service.suggest(orderId, input.itemId()));
     }
 
+    @PostMapping("/clarifications/{id}/suggestion")
+    public SuggestionView suggestForDraft(@PathVariable UUID id) {
+        return new SuggestionView(service.suggestForDraft(id));
+    }
+
     @PostMapping("/orders/{orderId}/clarifications")
     @ResponseStatus(HttpStatus.CREATED)
     public ClarificationView create(@PathVariable UUID orderId,
@@ -87,7 +92,7 @@ public class ClarificationController {
 
     @DeleteMapping("/clarifications/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void delete(@PathVariable UUID id) {
-        service.delete(id);
+    public void delete(@PathVariable UUID id, @RequestParam long version) {
+        service.delete(id, version);
     }
 }

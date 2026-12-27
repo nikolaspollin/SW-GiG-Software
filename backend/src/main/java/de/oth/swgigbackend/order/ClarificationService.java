@@ -63,8 +63,17 @@ public class ClarificationService {
     // Only the item name and the note are sent, nothing about the table or the order.
     public String suggest(UUID orderId, UUID itemId) {
         var item = requireItemWithNote(orderService.getOrder(orderId), itemId);
+        return suggest(orderId, item.name(), item.note());
+    }
+
+    public String suggestForDraft(UUID id) {
+        var draft = requireDraft(id);
+        return suggest(draft.order.id, draft.productName, draft.note);
+    }
+
+    private String suggest(UUID orderId, String name, String note) {
         try {
-            var question = aiClient.complete(INSTRUCTIONS, "Item: " + item.name() + "\nNote: " + item.note());
+            var question = aiClient.complete(INSTRUCTIONS, "Item: " + name + "\nNote: " + note);
             if (question.length() <= MAX_QUESTION) {
                 return question;
             }
@@ -103,8 +112,10 @@ public class ClarificationService {
     }
 
     @Transactional
-    public void delete(UUID id) {
-        clarifications.delete(requireDraft(id));
+    public void delete(UUID id, long version) {
+        var draft = requireDraft(id);
+        requireVersion(draft, version);
+        clarifications.delete(draft);
     }
 
     private ClarificationView save(OrderClarification clarification) {

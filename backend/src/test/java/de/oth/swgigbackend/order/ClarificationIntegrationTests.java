@@ -190,7 +190,7 @@ class ClarificationIntegrationTests {
 
         send(id, 2).andExpect(status().isConflict());
         edit(id, 2, "Zu spät").andExpect(status().isConflict());
-        mvc.perform(delete("/service/clarifications/" + id)).andExpect(status().isConflict());
+        mvc.perform(delete("/service/clarifications/" + id).param("version", "2")).andExpect(status().isConflict());
         mvc.perform(get(TABLE + "/orders"))
                 .andExpect(jsonPath("$[0].order.items[0].note").value("Nicht so scharf"))
                 .andExpect(jsonPath("$[0].order.total").value(12.50))
@@ -199,11 +199,28 @@ class ClarificationIntegrationTests {
     }
 
     @Test
-    void draftsCanBeDeleted() throws Exception {
+    void onlyTheDisplayedDraftVersionCanBeDeleted() throws Exception {
         String id = id(create(order(TABLE, "Nicht so scharf"), QUESTION));
-        mvc.perform(delete("/service/clarifications/" + id)).andExpect(status().isNoContent());
-        mvc.perform(delete("/service/clarifications/" + id)).andExpect(status().isNotFound());
+        edit(id, 0, "Ganz ohne Chili?").andExpect(status().isOk());
+        String path = "/service/clarifications/" + id;
+        mvc.perform(delete(path).param("version", "0")).andExpect(status().isConflict());
+        mvc.perform(delete(path).param("version", "1")).andExpect(status().isNoContent());
+        mvc.perform(delete(path).param("version", "1")).andExpect(status().isNotFound());
         assertThat(clarifications.count()).isZero();
+    }
+
+    @Test
+    void suggestionsForADraftKeepItsNoteAfterACorrection() throws Exception {
+        String order = order(TABLE, "Nicht so scharf");
+        String draft = id(create(order, QUESTION));
+        perform(post("/service/orders/" + order + "/amendments"), """
+                {"reason":"Gastwunsch","changes":[{"itemId":"%s","quantity":1,"note":"Ohne Chili"}]}
+                """.formatted(itemId(order)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.status").value("APPLIED"));
+
+        mvc.perform(post("/service/clarifications/" + draft + "/suggestion")).andExpect(status().isOk());
+        assertThat(prompts.getFirst()).contains("Nicht so scharf").doesNotContain("Ohne Chili");
     }
 
     @Test

@@ -56,6 +56,13 @@ export class ClarificationApi {
         );
     }
 
+    suggestForDraft(id: string) {
+        return this.http.post<{ question: string }>(
+            `${this.root}/clarifications/${id}/suggestion`,
+            null,
+        );
+    }
+
     create(orderId: string, input: ClarificationInput) {
         return this.http.post<Clarification>(
             `${this.root}/orders/${orderId}/clarifications`,
@@ -74,7 +81,7 @@ export class ClarificationApi {
         return this.http.post<Clarification>(`${this.root}/clarifications/${id}/send`, { version });
     }
 
-    delete({ id }: Clarification) {
-        return this.http.delete<void>(`${this.root}/clarifications/${id}`);
+    delete({ id, version }: Clarification) {
+        return this.http.delete<void>(`${this.root}/clarifications/${id}`, { params: { version } });
     }
 }

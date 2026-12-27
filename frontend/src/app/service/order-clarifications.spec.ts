@@ -82,13 +82,19 @@ describe('OrderClarifications', () => {
         const select = page.element.querySelector('select')!;
         expect([...select.options].map((option) => option.value)).toEqual(['pasta', 'pizza']);
         expect(select.value).toBe('pasta');
+        page.click('Frage von KI vorschlagen');
+        http.expectOne(`${URL}/suggestion`).flush({ question: 'Wenig Chili?' });
+        page.fixture.detectChanges();
         select.value = 'pizza';
         select.dispatchEvent(new Event('input'));
         select.dispatchEvent(new Event('change'));
         page.fixture.detectChanges();
+        expect(page.element.querySelector('textarea')!.value).toBe('');
+        expect(page.button('Entwurf speichern').disabled).toBe(true);
 
         page.click('Frage von KI vorschlagen');
         expect(page.element.querySelector('textarea')!.readOnly).toBe(true);
+        expect(select.disabled).toBe(true);
         expect(page.button('Entwurf speichern').disabled).toBe(true);
         const suggestion = http.expectOne(`${URL}/suggestion`);
         expect(suggestion.request.body).toEqual({ itemId: 'pizza' });
@@ -131,6 +137,9 @@ describe('OrderClarifications', () => {
     it('edits, sends and deletes a draft in the version that is shown', () => {
         const page = open({ ...order, clarifications: [draft] });
         page.click('Rückfrage bearbeiten');
+        page.click('Frage von KI vorschlagen');
+        http.expectOne('/api/service/clarifications/c1/suggestion').flush({ question: 'Chili?' });
+        page.fixture.detectChanges();
         page.type('Ohne Chili?');
         page.click('Entwurf speichern');
         const edit = http.expectOne('/api/service/clarifications/c1');
@@ -149,7 +158,7 @@ describe('OrderClarifications', () => {
         );
 
         page.click('Rückfrage löschen');
-        const remove = http.expectOne('/api/service/clarifications/c1');
+        const remove = http.expectOne('/api/service/clarifications/c1?version=3');
         expect(remove.request.method).toBe('DELETE');
         remove.flush(null);
         expect(page.changed).toHaveBeenCalledTimes(2);
