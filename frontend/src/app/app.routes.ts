@@ -89,6 +89,13 @@ export const routes: Routes = [
         loadComponent: () => import('./feedback/follow-ups-page').then((m) => m.FollowUpsPage),
     },
     {
+        path: 'service/clarifications',
+        title: 'Rückfragen | GIG',
+        canActivate: [roleGuard('SERVICE', 'MANAGER')],
+        loadComponent: () =>
+            import('./service/clarification-list-page').then((m) => m.ClarificationListPage),
+    },
+    {
         path: 'cart',
         title: 'Warenkorb | GIG',
         loadComponent: () => import('./cart/cart-page').then((m) => m.CartPage),

@@ -286,7 +286,7 @@ public class AmendmentService {
         }
     }
 
-    private void requireOpenTable(CustomerOrder order) {
+    void requireOpenTable(CustomerOrder order) {
         if (openTables.findAll().stream().noneMatch(table -> table.sessionId().equals(order.sessionId))) {
             throw conflict("Der Tisch ist nicht mehr geöffnet.");
         }

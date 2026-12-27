@@ -9,6 +9,7 @@
 - [Bestellung durch den Service und Bestätigung per E-Mail (US20)](US20-service-order.md)
 - [Bestellungen korrigieren (US21)](US21-amendments.md)
 - [Korrekturen durch die Station freigeben (US22)](US22-amendment-approval.md)
+- [Rückfragen zu unklaren Notizen (US23)](US23-clarifications.md)
 - [Bestellung sicher wiederholen (US43)](US43-retry.md)
 - [Gäste-Feedback (US35)](US35-feedback.md)
 - [Feedback-Suche und Maßnahmen (US36)](US36-feedback-follow-ups.md)
