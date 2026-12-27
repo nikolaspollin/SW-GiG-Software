@@ -33,7 +33,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.UUID;
 
-/** Lets managers manage saved operational reports and read their KPIs (US33). */
+/** Lets managers manage saved operational reports, read their KPIs and send them by email (US33, US34). */
 @RestController
 @RequestMapping("/reports")
 @PreAuthorize("hasRole('MANAGER')")
