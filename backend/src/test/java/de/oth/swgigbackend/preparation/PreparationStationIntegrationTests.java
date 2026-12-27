@@ -516,14 +516,18 @@ class PreparationStationIntegrationTests {
         var product = createProduct(createCategory());
         var station = createStation("Küche", "KITCHEN");
         createRule(station, "PRODUCT", product);
-        mvc.perform(put(STATIONS + "/" + station).contentType(MediaType.APPLICATION_JSON)
-                .content(stationRequest("Küche", "KITCHEN", true, 2))).andExpect(status().isOk());
+        var path = STATIONS + "/" + station + "/batches";
+        mvc.perform(get(path).with(user(cook))).andExpect(status().isForbidden());
+        var assignment = """
+                {"name":"Küche","type":"KITCHEN","active":true,"acceptingOrders":true,"capacity":2,"staffIds":["%s"]}
+                """.formatted(cook.getId());
+        mvc.perform(put(STATIONS + "/" + station).contentType(MediaType.APPLICATION_JSON).content(assignment))
+                .andExpect(status().isOk());
         for (String table : List.of("A", "B")) {
             var item = new PreparationItem(UUID.randomUUID(), product, "Pasta", 1, null, null);
             transaction.executeWithoutResult(tx -> ticketService.createForOrder(UUID.randomUUID(), table, List.of(item)));
         }
 
-        var path = STATIONS + "/" + station + "/batches";
         mvc.perform(get(path).with(staff("SERVICE"))).andExpect(status().isForbidden());
         var items = batches.options(station, cook).candidates();
         var first = batches.create(station, cook, items);

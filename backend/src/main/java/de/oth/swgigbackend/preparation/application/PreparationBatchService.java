@@ -9,7 +9,6 @@ import de.oth.swgigbackend.preparation.domain.PreparationBatch.Status;
 import de.oth.swgigbackend.preparation.domain.PreparationStation;
 import de.oth.swgigbackend.preparation.domain.PreparationTicket;
 import de.oth.swgigbackend.preparation.persistence.PreparationBatchRepository;
-import de.oth.swgigbackend.preparation.persistence.PreparationStationRepository;
 import de.oth.swgigbackend.preparation.persistence.PreparationTicketRepository;
 import de.oth.swgigbackend.security.StaffUserDetails;
 import org.springframework.data.domain.Page;
@@ -38,11 +37,11 @@ public class PreparationBatchService {
         }
     }
 
-    private final PreparationStationRepository stations;
+    private final PreparationStationService stations;
     private final PreparationTicketRepository tickets;
     private final PreparationBatchRepository batches;
 
-    public PreparationBatchService(PreparationStationRepository stations, PreparationTicketRepository tickets,
+    public PreparationBatchService(PreparationStationService stations, PreparationTicketRepository tickets,
                                    PreparationBatchRepository batches) {
         this.stations = stations;
         this.tickets = tickets;
@@ -51,13 +50,13 @@ public class PreparationBatchService {
 
     @Transactional(readOnly = true)
     public Page<View> search(UUID stationId, StaffUserDetails user, Status status, String product, Pageable page) {
-        station(stationId, user);
+        stations.requireForPlanning(stationId, user);
         return batches.search(stationId, status, product.strip(), page).map(View::from);
     }
 
     @Transactional(readOnly = true)
     public Options options(UUID stationId, StaffUserDetails user) {
-        var station = station(stationId, user);
+        var station = stations.requireForPlanning(stationId, user);
         var available = available(stationId);
         var counts = available.stream().collect(Collectors.groupingBy(Candidate::productId, Collectors.counting()));
         return new Options(station.getCapacity(), available.stream().filter(c -> counts.get(c.productId()) > 1).toList());
@@ -65,7 +64,7 @@ public class PreparationBatchService {
 
     @Transactional(readOnly = true)
     public List<Item> choices(UUID stationId, StaffUserDetails user, UUID id, long version) {
-        station(stationId, user);
+        stations.requireForPlanning(stationId, user);
         return choices(require(stationId, id, version, Status.DRAFT));
     }
 
@@ -76,7 +75,7 @@ public class PreparationBatchService {
 
     @Transactional
     public View create(UUID stationId, StaffUserDetails user, List<Candidate> selection) {
-        var station = station(stationId, user);
+        var station = stations.requireForPlanning(stationId, user);
         var product = selection.getFirst();
         var items = selection.stream().map(Candidate::item).toList();
         checkSelection(station, product.productId(), items);
@@ -87,7 +86,7 @@ public class PreparationBatchService {
 
     @Transactional
     public void edit(UUID stationId, StaffUserDetails user, UUID id, long version, Set<UUID> itemIds) {
-        var station = station(stationId, user);
+        var station = stations.requireForPlanning(stationId, user);
         var draft = require(stationId, id, version, Status.DRAFT);
         var items = choices(draft).stream().filter(i -> itemIds.contains(i.itemId())).toList();
         if (items.size() != itemIds.size() || items.size() < 2 || items.size() > station.getCapacity()) throw conflict();
@@ -96,13 +95,13 @@ public class PreparationBatchService {
 
     @Transactional
     public void discard(UUID stationId, StaffUserDetails user, UUID id, long version) {
-        station(stationId, user);
+        stations.requireForPlanning(stationId, user);
         require(stationId, id, version, Status.DRAFT).discard(change(user, "Verworfen"));
     }
 
     @Transactional
     public void approve(UUID stationId, StaffUserDetails user, UUID id, long version) {
-        var station = station(stationId, user);
+        var station = stations.requireForPlanning(stationId, user);
         var draft = require(stationId, id, version, Status.DRAFT);
         checkSelection(station, draft.getProductId(), draft.getItems());
         draft.approve(change(user, "Freigegeben"));
@@ -110,7 +109,7 @@ public class PreparationBatchService {
 
     @Transactional
     public void remove(UUID stationId, StaffUserDetails user, UUID id, long version, UUID itemId) {
-        station(stationId, user);
+        stations.requireForPlanning(stationId, user);
         var plan = require(stationId, id, version, Status.APPROVED);
         var item = plan.getItems().stream().filter(i -> i.itemId().equals(itemId)).findFirst()
                 .orElseThrow(PreparationBatchService::conflict);
@@ -156,15 +155,6 @@ public class PreparationBatchService {
 
     private boolean waitingAt(PreparationTicket ticket, UUID stationId) {
         return ticket.getStation().getId().equals(stationId) && ticket.getStatus() == PreparationTicket.Status.QUEUED;
-    }
-
-    private PreparationStation station(UUID id, StaffUserDetails user) {
-        var station = stations.findById(id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
-        if (!station.isActive() || user == null || !(user.getRoles().contains("MANAGER")
-                || user.getRoles().contains(station.getType().name()))) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Keine Berechtigung für diese Station.");
-        }
-        return station;
     }
 
     private PreparationBatch require(UUID stationId, UUID id, long version, Status status) {

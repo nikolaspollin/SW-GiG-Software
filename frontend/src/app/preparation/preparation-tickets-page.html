@@ -136,9 +136,7 @@
                         </button>
                     </fieldset>
                 </form>
-            }
-            @if (result.station; as current) {
-                @if (current.active && (user.manager || station()?.canPrepare)) {
+                @if (result.station; as current) {
                     <app-preparation-batches
                         [station]="current"
                         [tickets]="result.content"

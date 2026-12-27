@@ -1,6 +1,6 @@
 # US31 und US32 – Gruppenplanung
 
-Unter „Aufträge“ öffnet „Gruppen planen“ die Vorschläge der gewählten Station in der ungefilterten Liste. Küche und Schänke sehen ihre jeweilige Stationsart, die Leitung beide.
+Unter „Aufträge“ öffnet „Gruppen planen“ die Vorschläge der gewählten Station in der ungefilterten Liste. Küche und Schänke planen für die ihnen zugewiesenen Stationen, die Leitung für alle aktiven Stationen.
 
 - „KI-Vorschlag erstellen“ nimmt mindestens zwei wartende Positionen desselben Produkts ohne Extras oder Hinweise. Die Kapazität begrenzt die Gruppengröße.
 - Über Produkt und Status lassen sich Vorschläge und Pläne suchen. Entwürfe können bearbeitet, verworfen oder freigegeben werden. Vor der Freigabe prüft der Server Mengen, Station, Status und bestehende Pläne erneut.
