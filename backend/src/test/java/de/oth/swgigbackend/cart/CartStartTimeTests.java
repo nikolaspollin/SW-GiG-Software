@@ -16,6 +16,7 @@ import java.time.Instant;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -37,7 +38,7 @@ class CartStartTimeTests {
     }
 
     @Test
-    void resetsTheCartStartWhenTheOrderIsSubmitted() throws Exception {
+    void resetsTheCartStartAfterCheckoutOrRemovingTheLastItem() throws Exception {
         var pasta = products.findAll().stream().filter(product -> product.getName().equals("Pasta"))
                 .findFirst().orElseThrow();
 
@@ -58,12 +59,19 @@ class CartStartTimeTests {
         assertThat(startOfCurrentCart()).isNull();
         assertThat(cartItems()).isZero();
 
-        mvc.perform(post("/order-drafts/current/items")
+        String nextCart = mvc.perform(post("/order-drafts/current/items")
                         .header("Authorization", "Bearer demo-table-1")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(itemBody(pasta.getId())))
-                .andExpect(status().isCreated());
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
         assertThat(startOfCurrentCart()).isNotNull();
+
+        String itemId = JsonPath.read(nextCart, "$.items[0].id");
+        mvc.perform(delete("/order-drafts/current/items/{id}", itemId)
+                        .header("Authorization", "Bearer demo-table-1"))
+                .andExpect(status().isOk());
+        assertThat(startOfCurrentCart()).isNull();
     }
 
     private Instant startOfCurrentCart() {

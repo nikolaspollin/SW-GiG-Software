@@ -8,7 +8,7 @@ Unter `/preparation-tickets` bearbeiten Küche und Schänke ihre Aufträge getre
 
 Die ungefilterte Liste zeigt pro Station, wie viele Aufträge warten, in Arbeit oder servierbereit sind. Ein Auftrag zählt einmal, auch wenn er mehrere Positionen enthält. Die Kapazität gibt an, wie viele Aufträge das Team gleichzeitig bearbeiten kann. Bei einer Suche entfällt die Übersicht, weil die Treffer nur einen Teil der Arbeit zeigen.
 
-Die Leitung weist einer Station unter „Personal für Pause und Kapazität“ aktive Personen aus Küche bzw. Schänke zu. Eine Person kann mehrere Stationen betreuen. In der ungefilterten Auftragsliste können die zugewiesenen Personen und die Leitung die Kapazität ändern und neue Bestellungen pausieren oder wieder zulassen. Ohne Zuordnung kann das nur die Leitung. Die Bearbeitung bestehender Aufträge richtet sich weiterhin nach der Rolle.
+Die Leitung weist einer Station unter „Personal für Pause, Kapazität und Gruppenplanung“ aktive Personen aus Küche bzw. Schänke zu. Eine Person kann mehrere Stationen betreuen. In der ungefilterten Auftragsliste können die zugewiesenen Personen und die Leitung [Gruppen planen](US31-US32-batches.md), die Kapazität ändern und neue Bestellungen pausieren oder wieder zulassen. Ohne Zuordnung kann das nur die Leitung. Die Bearbeitung bestehender Aufträge richtet sich weiterhin nach der Rolle.
 
 ## Geschäftsmodell
 
@@ -69,6 +69,7 @@ classDiagram
 - `GET /api/preparation-tickets/stations` liefert die Arbeitsbereiche der angemeldeten Person. `GET /api/preparation-tickets/open?stationId=…` liefert alle offenen Aufträge in `content`, die Seitenangaben in `page` und die aktuelle Station mit Kapazität und Annahmestatus in `station`.
 - Die Suche über `GET /api/preparation-tickets?stationId=…&status=QUEUED,IN_PROGRESS&tableName=5&page=0&size=20` zeigt die ältesten Aufträge zuerst. Ohne Status sind alle Zustände enthalten. Der Zeitraum reicht von `from` inklusive bis `until` exklusive (ISO 8601 mit Zeitzone).
 - `PUT /api/preparation-tickets/{id}/priority` mit `{"urgent":true}` und `PUT /api/preparation-tickets/{id}/status` mit `{"status":"IN_PROGRESS"}`. Küche und Schänke wechseln von `QUEUED` über `IN_PROGRESS` zu `READY`. `DELETE /api/preparation-tickets/{id}` mit `{"reason":"Zutat fehlt"}` setzt einen wartenden Auftrag auf `CANCELLED`.
+- Die Leitung kann die Priorität für `QUEUED` und `IN_PROGRESS` an jeder Station ändern (US32). Sie muss einen Grund angeben, etwa `{"urgent":true,"reason":"Vorspeise fehlt"}`. Jede Änderung speichert Priorität, Benutzer, Zeitpunkt und gegebenenfalls den Grund. In der offenen Liste stehen eilige Aufträge vorne. Innerhalb jeder Priorität gilt die Eingangszeit.
 - `GET /api/preparation-tickets/ready?tableName=5` zeigt dem Service die abholbereiten Aufträge. Nur der Service setzt sie über den Status-Endpunkt auf `DELIVERED`.
 - `GET /api/preparation-tickets/orders/{orderId}/status` liefert dem Service den Gesamtstatus. Solange mindestens ein Auftrag offen ist, bleibt die Bestellung `IN_PROGRESS`. Sind alle übrigen Aufträge ausgeliefert, ist sie `DELIVERED`. Sind alle storniert, ist sie `CANCELLED`.
 - `PUT /api/preparation-tickets/{id}/station` mit `stationId` verschiebt einen offenen Auftrag zu einer aktiven Station derselben Art. Der Server prüft `MANAGER` und protokolliert die angemeldete Person, Zeit und beide Stationen.

@@ -30,6 +30,7 @@ export interface Ticket {
     cancellationReason: string | null;
     items: {
         orderItemId: string;
+        productId: string;
         productName: string;
         quantity: number;
         extras: string | null;
@@ -127,8 +128,8 @@ export class TicketApi {
         );
     }
 
-    changePriority(id: string, urgent: boolean) {
-        return this.http.put<void>(`${this.root}/${id}/priority`, { urgent });
+    changePriority(id: string, urgent: boolean, reason?: string) {
+        return this.http.put<void>(`${this.root}/${id}/priority`, { urgent, reason });
     }
 
     cancel(id: string, reason: string) {

@@ -12,9 +12,11 @@ import {
     map,
     Observable,
     Subscription,
+    tap,
     timer,
 } from 'rxjs';
 import { PreparationApi, preparationErrorMessage } from './preparation-api';
+import { PreparationBatches } from './preparation-batches';
 import { TicketAmendment } from './ticket-amendment';
 import {
     QueueAccess,
@@ -32,7 +34,7 @@ const EMPTY_FILTERS: TicketFilters = { tableName: '', status: 'OPEN', from: '', 
 /** Kitchen and bar work on their own queues. Service sees the ready tickets together. */
 @Component({
     selector: 'app-preparation-tickets-page',
-    imports: [DatePipe, FormField, TicketAmendment],
+    imports: [DatePipe, FormField, PreparationBatches, TicketAmendment],
     templateUrl: './preparation-tickets-page.html',
     styleUrls: ['../shared/styles/management-page.css', './preparation-tickets-page.css'],
 })
@@ -235,8 +237,9 @@ export class PreparationTicketsPage {
         }
     }
 
-    togglePriority(ticket: Ticket) {
-        this.save(this.api.changePriority(ticket.id, !ticket.urgent), 'Priorität geändert.');
+    togglePriority(ticket: Ticket, reason?: HTMLInputElement) {
+        const change = this.api.changePriority(ticket.id, !ticket.urgent, reason?.value.trim());
+        this.save(change.pipe(tap(() => reason?.form?.reset())), 'Priorität geändert.');
     }
 
     cancel(id: string, reason: string) {

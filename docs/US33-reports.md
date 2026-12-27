@@ -30,7 +30,7 @@ Eine Auswertung (`SavedReport`) speichert ihre Kriterien, keine Ergebnisse:
 
 Für die Zeit bis zur Bestellung merkt sich der Warenkorb seit US33, wann er begonnen wurde, und die Bestellung kopiert diesen Wert beim Bestellen:
 
-- `OrderDraft.createdAt`: Beginn des aktuellen Warenkorbs (erste Änderung). Beim Bestellen wird der Wert für den nächsten Warenkorb zurückgesetzt. Bei älteren Warenkörben kann er noch `null` sein und wird bei der nächsten Änderung gesetzt.
+- `OrderDraft.createdAt` wird beim ersten Artikel gesetzt und beim Bestellen oder Entfernen des letzten Artikels zurückgesetzt. Bei älteren Warenkörben kann der Wert bis zur nächsten Änderung `null` sein.
 - `CustomerOrder.cartStartedAt`: Schnappschuss beim Checkout. Bestellungen von vor US33 haben `null` und bleiben aus dem Durchschnitt heraus.
 
 Alle anderen Kennzahlen kommen ohne neue Felder aus: `CustomerOrder` ist unveränderlich, `OrderItem.extras` speichert Extras als Schnappschuss, und `OrderAmendment` hält Status und Anlagezeit fest.

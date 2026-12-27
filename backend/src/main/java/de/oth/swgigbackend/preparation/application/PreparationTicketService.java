@@ -25,6 +25,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.List;
@@ -95,8 +96,9 @@ public class PreparationTicketService {
         var station = requireStation(stationId, permittedTypes);
         var open = tickets.search(stationId, PreparationTicket.OPEN_STATUSES, "", null, null, Pageable.unpaged())
                 .map(PreparationTicketResponse::from);
+        var queue = open.stream().sorted(Comparator.comparing(PreparationTicketResponse::urgent).reversed()).toList();
         return new PreparationTicketResponse.OpenQueue(PreparationStationResponse.from(station, open.getTotalElements()),
-                routing.canChangeAvailability(station, user), open.getContent(), new PagedModel<>(open).getMetadata());
+                routing.canManageWorkload(station, user), queue, new PagedModel<>(open).getMetadata());
     }
 
     /** Started tickets of the station, or none if the person is not assigned to it (US22). */
@@ -149,8 +151,8 @@ public class PreparationTicketService {
     }
 
     @Transactional
-    public void changePriority(UUID id, Set<Type> permittedTypes, boolean urgent) {
-        requireTicket(id, permittedTypes).setUrgent(urgent);
+    public void changePriority(UUID id, Set<Type> permittedTypes, boolean urgent, String reason, String actor) {
+        requireTicket(id, permittedTypes).changePriority(urgent, reason, actor);
     }
 
     @Transactional

@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { createServer } from 'node:http';
 import {
     addItem,
     createGuestMenu,
@@ -178,6 +179,65 @@ test('service corrects an order and finds the correction again', async ({ page, 
     await expectToFitScreen(page);
     await found.getByRole('link', { name: 'Tisch 1' }).click();
     await expect(page.getByRole('heading', { name: 'Tisch 1' })).toBeVisible();
+});
+
+test('service clarifies a note without the AI and with its suggestion', async ({
+    page,
+    request,
+}) => {
+    await addItem(request, 'demo-table-1', {
+        productId: menu!.pasta,
+        quantity: 1,
+        note: 'Nicht so scharf',
+    });
+    await page.setViewportSize({ width: 320, height: 844 });
+    await page.goto('/service/tables');
+    await page.getByRole('link', { name: /Tisch 1/ }).click();
+    await page.getByRole('button', { name: 'Bestellung abschicken' }).click();
+    await expect(page.getByRole('status')).toContainText('Bestellung abgeschickt');
+
+    const order = page.locator('app-table-orders article').first();
+    await order.getByRole('button', { name: 'Rückfrage stellen' }).click();
+    const question = order.getByLabel('Frage an den Gast');
+    // Nothing listens on the AI port of playwright.config.ts yet.
+    await order.getByRole('button', { name: 'Frage von KI vorschlagen' }).click();
+    await expect(order.getByText('kein KI-Vorschlag möglich')).toBeVisible();
+    await question.fill('Wie scharf?');
+    await expectNoAccessibilityViolations(page);
+    await expectToFitScreen(page);
+    await order.getByRole('button', { name: 'Entwurf speichern' }).click();
+    await expect(order.getByText('Rückfrage als Entwurf gespeichert.')).toBeVisible();
+    await expect(order).toContainText('Frage: Wie scharf?');
+
+    const ai = createServer((_, response) => {
+        response.setHeader('Content-Type', 'application/json');
+        response.end('{"choices":[{"message":{"content":"Meinen Sie ganz ohne Chili?"}}]}');
+    });
+    await new Promise<void>((resolve) => ai.listen(18081, '127.0.0.1', resolve));
+    try {
+        await order.getByRole('button', { name: 'Rückfrage bearbeiten' }).click();
+        await order.getByRole('button', { name: 'Frage von KI vorschlagen' }).click();
+        await expect(question).toHaveValue('Meinen Sie ganz ohne Chili?');
+    } finally {
+        ai.closeAllConnections();
+        ai.close();
+    }
+    await order.getByRole('button', { name: 'Entwurf speichern' }).click();
+    await expect(order).toContainText('Frage: Meinen Sie ganz ohne Chili?');
+    await expectNoAccessibilityViolations(page);
+    await expectToFitScreen(page);
+    await order.getByRole('button', { name: 'Freigeben und senden' }).click();
+    await expect(order.getByText('Rückfrage gesendet.')).toBeVisible();
+    await expect(order).toContainText('Freigegeben von');
+    await expect(order.getByRole('button', { name: 'Rückfrage bearbeiten' })).toHaveCount(0);
+
+    await page.getByRole('link', { name: 'Rückfragen' }).click();
+    await page.getByLabel('Status').selectOption('SENT');
+    await page.getByRole('button', { name: 'Suchen' }).click();
+    const found = page.getByRole('main').getByRole('article').first();
+    await expect(found).toContainText('Meinen Sie ganz ohne Chili?');
+    await expectNoAccessibilityViolations(page);
+    await expectToFitScreen(page);
 });
 
 test('the assigned kitchen approves a correction of a started order', async ({

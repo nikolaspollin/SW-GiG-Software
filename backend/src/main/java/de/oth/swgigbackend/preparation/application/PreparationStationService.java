@@ -130,9 +130,17 @@ public class PreparationStationService {
         return member.isActive() && member.getRoles().stream().anyMatch(role -> role.getName() == requiredRole);
     }
 
-    boolean canChangeAvailability(PreparationStation station, StaffUserDetails user) {
+    boolean canManageWorkload(PreparationStation station, StaffUserDetails user) {
         if (!station.isActive() || user == null) return false;
         return user.getRoles().contains("MANAGER") || isAssigned(station, user);
+    }
+
+    PreparationStation requireForPlanning(UUID id, StaffUserDetails user) {
+        var station = requireStation(id);
+        if (!canManageWorkload(station, user)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Keine Berechtigung für diese Station.");
+        }
+        return station;
     }
 
     /** Checks the current assignment, so removing someone takes effect while they are still signed in. */
@@ -145,7 +153,7 @@ public class PreparationStationService {
     @Transactional
     public void changeAvailability(UUID id, PreparationStationRequest.Availability request, StaffUserDetails user) {
         var station = requireStationForUpdate(id);
-        if (!canChangeAvailability(station, user)) {
+        if (!canManageWorkload(station, user)) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN,
                     "Du darfst die Annahme und Kapazität dieser Station nicht ändern.");
         }

@@ -3,6 +3,7 @@ package de.oth.swgigbackend.preparation.domain;
 import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
 import jakarta.persistence.ElementCollection;
+import jakarta.persistence.Embeddable;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
@@ -56,6 +57,15 @@ public class PreparationTicket {
     private Instant submittedAt;
     private boolean urgent;
 
+    @Embeddable
+    public record PriorityChange(boolean urgent, @Column(length = 500) String reason, String changedBy,
+                                 Instant changedAt) {}
+
+    @ElementCollection
+    @CollectionTable(name = "ticket_priority_changes", joinColumns = @JoinColumn(name = "ticket_id"))
+    @OrderColumn(name = "change_index")
+    private List<PriorityChange> priorityChanges = new ArrayList<>();
+
     @Column(length = 500)
     private String cancellationReason;
 
@@ -96,11 +106,13 @@ public class PreparationTicket {
         throw new InvalidChange("Dieser Statuswechsel ist nicht möglich.");
     }
 
-    public void setUrgent(boolean urgent) {
+    public void changePriority(boolean urgent, String reason, String actor) {
         if (status != Status.QUEUED && status != Status.IN_PROGRESS) {
             throw new InvalidChange("Die Priorität kann nicht mehr geändert werden.");
         }
+        if (this.urgent == urgent) return;
         this.urgent = urgent;
+        priorityChanges.add(new PriorityChange(urgent, reason == null ? null : reason.strip(), actor, Instant.now()));
     }
 
     public void cancel(String reason) {
@@ -155,6 +167,7 @@ public class PreparationTicket {
     public String getTableName() { return tableName; }
     public Instant getSubmittedAt() { return submittedAt; }
     public boolean isUrgent() { return urgent; }
+    public List<PriorityChange> getPriorityChanges() { return List.copyOf(priorityChanges); }
     public String getCancellationReason() { return cancellationReason; }
     public List<PreparationItem> getItems() { return List.copyOf(items); }
     public Status getStatus() { return status; }

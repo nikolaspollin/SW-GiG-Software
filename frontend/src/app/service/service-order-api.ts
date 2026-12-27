@@ -3,6 +3,7 @@ import { inject, Service } from '@angular/core';
 import type { Cart } from '../cart/cart-api';
 import type { Order } from '../order/order-api';
 import type { Amendment } from './amendment-api';
+import type { Clarification } from './clarification-api';
 import { serviceErrorMessage } from './service-draft-api';
 
 export interface ServiceOrder {
@@ -10,6 +11,7 @@ export interface ServiceOrder {
     // null if the guest did not ask for a confirmation by email
     receipt: { email: string; status: 'PENDING' | 'SENT' | 'FAILED' } | null;
     amendments: Amendment[];
+    clarifications: Clarification[];
 }
 
 @Service()

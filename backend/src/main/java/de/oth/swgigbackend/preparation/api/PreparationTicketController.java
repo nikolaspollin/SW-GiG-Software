@@ -46,7 +46,7 @@ public class PreparationTicketController {
     public record QueueAccess(List<QueueStation> stations, boolean manager, boolean service) {}
     public record StatusRequest(@NotNull Status status) {}
     public record OrderProgress(PreparationTicketService.OrderStatus status) {}
-    public record PriorityRequest(@NotNull Boolean urgent) {}
+    public record PriorityRequest(@NotNull Boolean urgent, @Size(max = 500) String reason) {}
     public record CancellationRequest(@NotBlank @Size(max = 500) String reason) {}
     public record ReassignmentRequest(@NotNull UUID stationId) {}
 
@@ -117,8 +117,13 @@ public class PreparationTicketController {
 
     @PutMapping("/{id}/priority")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void changePriority(@PathVariable UUID id, @Valid @RequestBody PriorityRequest request, HttpServletRequest user) {
-        tickets.changePriority(id, stationTypes(user), request.urgent());
+    public void changePriority(@PathVariable UUID id, @Valid @RequestBody PriorityRequest request,
+                               HttpServletRequest user) {
+        var types = readableTypes(user);
+        if (user.isUserInRole("MANAGER") && (request.reason() == null || request.reason().isBlank())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Bitte die Prioritätsänderung begründen.");
+        }
+        tickets.changePriority(id, types, request.urgent(), request.reason(), user.getUserPrincipal().getName());
     }
 
     @DeleteMapping("/{id}")
