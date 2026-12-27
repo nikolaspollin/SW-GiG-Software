@@ -1,8 +1,8 @@
 import { TestBed } from '@angular/core/testing';
-import { Product } from './cart-api';
-import { ItemEditor } from './item-editor';
+import { OrderItemEditor } from './order-item-editor';
+import type { Product } from './order-item-models';
 
-describe('ItemEditor', () => {
+describe('OrderItemEditor', () => {
     const pasta: Product = {
         id: 'pasta',
         name: 'Pasta',
@@ -13,7 +13,7 @@ describe('ItemEditor', () => {
     };
 
     function createEditor() {
-        const fixture = TestBed.createComponent(ItemEditor);
+        const fixture = TestBed.createComponent(OrderItemEditor);
         fixture.componentRef.setInput('product', pasta);
         fixture.detectChanges();
         return fixture;

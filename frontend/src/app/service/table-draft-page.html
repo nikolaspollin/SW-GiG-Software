@@ -21,7 +21,7 @@
         @let locked = busy() || !!editor();
 
         @if (editor(); as open) {
-            <app-item-editor
+            <app-order-item-editor
                 [product]="open.product"
                 [initial]="open.item"
                 [busy]="busy()"

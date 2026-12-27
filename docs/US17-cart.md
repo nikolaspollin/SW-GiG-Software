@@ -2,7 +2,7 @@
 
 Alle Gäste an einem Tisch teilen sich einen Warenkorb. Sie können bei einer Position Portionen, Extras und Notiz ändern oder die Position entfernen. Preise kommen immer vom Server und werden bei jeder Anfrage mit dem aktuellen Menü neu berechnet. Ist ein Produkt oder Extra nicht mehr verfügbar, zeigt die Position einen Fehler und der Warenkorb hat keine Summe, bis sie angepasst oder entfernt wird.
 
-Positionen werden über die Menüseite (US10) hinzugefügt. Der Editor (`frontend/src/app/cart/item-editor.ts`) funktioniert auch ohne bestehende Position und kann dort zum Hinzufügen eingebunden werden.
+Positionen werden über die Menüseite (US10) hinzugefügt. Der Editor (`frontend/src/app/shared/order-item-editor/order-item-editor.ts`) funktioniert auch ohne bestehende Position und kann dort zum Hinzufügen eingebunden werden.
 
 Domänenmodell: [cart_domain.mmd](cart_domain.mmd)
 
@@ -54,7 +54,6 @@ Fehler kommen als Problem Details: 400 ungültige Eingabe, 401 ungültiger Zugan
 
 - Gast-Login (F03/T01): `guestSessionAccess` in `CartDependencies` ersetzen.
 - Extras (F07/US13): `ProductCartCatalog` liefert noch keine Extras. Die Browsertests geben dem Editor deshalb ein Extra vor.
-- Menüseite (US10): Positionen über den Editor hinzufügen.
 
 ## Tests
 

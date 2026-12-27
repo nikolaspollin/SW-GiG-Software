@@ -1,4 +1,4 @@
-import type { Extra } from './cart-api';
+import type { Extra } from './order-item-models';
 
 export interface ItemEditorTexts {
     title: (product: string, editing: boolean) => string;
@@ -15,7 +15,7 @@ export interface ItemEditorTexts {
 const english = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'EUR' });
 const german = new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' });
 
-export const GUEST_EDITOR_TEXTS: ItemEditorTexts = {
+export const ENGLISH_EDITOR_TEXTS: ItemEditorTexts = {
     title: (product, editing) => `${editing ? 'Edit' : 'Add'} ${product}`,
     price: (price) =>
         `Base price: ${english.format(price)}. Extra quantities apply to each serving.`,
@@ -29,7 +29,7 @@ export const GUEST_EDITOR_TEXTS: ItemEditorTexts = {
     cancel: 'Cancel',
 };
 
-export const STAFF_EDITOR_TEXTS: ItemEditorTexts = {
+export const GERMAN_EDITOR_TEXTS: ItemEditorTexts = {
     title: (product, editing) => `${product} ${editing ? 'bearbeiten' : 'hinzufügen'}`,
     price: (price) => `Grundpreis: ${german.format(price)}. Extras gelten pro Portion.`,
     legend: 'Angaben zur Position',

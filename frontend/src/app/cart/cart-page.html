@@ -13,7 +13,7 @@
         <p><a routerLink="/orders">Orders of your table</a></p>
 
         @if (editor(); as open) {
-            <app-item-editor
+            <app-order-item-editor
                 [product]="open.product"
                 [initial]="open.item"
                 [busy]="busy()"
