@@ -1,0 +1,151 @@
+<button type="button" [attr.aria-expanded]="open()" (click)="toggle()" [disabled]="busy()">
+    Gruppen planen
+</button>
+@if (open()) {
+    <section aria-label="Gruppenplanung">
+        <p>
+            Nur wartende Positionen desselben Produkts ohne Extras oder Hinweise sind geeignet. Die
+            Freigabe lässt alle Aufträge unverändert.
+        </p>
+        <p role="status">{{ busy() ? 'Bitte warten …' : message() }}</p>
+        @if (error()) {
+            <p class="error" role="alert">{{ error() }}</p>
+        }
+        <fieldset [disabled]="busy() || disabled()">
+            <legend>Vorschläge und Pläne</legend>
+            <form class="filters" (submit)="$event.preventDefault(); search()">
+                <label>Produkt <input type="search" [formField]="searchForm.product" /></label>
+                <label
+                    >Gruppenstatus
+                    <select [formField]="searchForm.status">
+                        <option value="">Alle</option>
+                        <option value="DRAFT">Entwürfe</option>
+                        <option value="APPROVED">Freigegeben</option>
+                        <option value="DISCARDED">Verworfen</option>
+                    </select>
+                </label>
+                <button [disabled]="searchForm().invalid()">Gruppen suchen</button>
+                <button type="button" (click)="suggest()" [disabled]="!!editing()">
+                    KI-Vorschlag erstellen
+                </button>
+            </form>
+            @if (results(); as result) {
+                @for (batch of result.content; track batch.id) {
+                    <div class="station-card">
+                        <h3>{{ batch.productName }} · {{ labels[batch.status] }}</h3>
+                        <p class="muted">
+                            {{ batch.lastChange.action }} · {{ batch.lastChange.staffName }} ·
+                            {{ batch.lastChange.changedAt | date: 'dd.MM.yyyy HH:mm' }}
+                        </p>
+                        @if (editing() === batch.id) {
+                            @if (choices().length < 2 || station().capacity < 2) {
+                                <p>Zu wenige passende Positionen oder zu wenig Kapazität.</p>
+                            } @else {
+                                <p>2 bis {{ station().capacity }} Positionen wählen</p>
+                            }
+                            @for (item of choices(); track item.itemId) {
+                                <label class="choice">
+                                    <input
+                                        #choice
+                                        type="checkbox"
+                                        [checked]="selected().includes(item.itemId)"
+                                        (change)="select(item.itemId, choice.checked)"
+                                    />
+                                    {{ item.tableName }} · {{ item.quantity }} ×
+                                    {{ batch.productName }}
+                                </label>
+                            }
+                            <div class="actions">
+                                <button
+                                    [disabled]="
+                                        selected().length < 2 ||
+                                        selected().length > station().capacity
+                                    "
+                                    (click)="save(batch)"
+                                >
+                                    Gruppe speichern
+                                </button>
+                                <button (click)="editing.set(null)">Abbrechen</button>
+                            </div>
+                        } @else {
+                            <ul>
+                                @for (item of batch.items; track item.itemId) {
+                                    @let ticket = queue().get(item.ticketId);
+                                    <li>
+                                        {{ item.tableName }} · {{ item.quantity }} ×
+                                        {{ batch.productName }}
+                                        @if (batch.status !== 'DISCARDED') {
+                                            · {{ itemStatus(batch, item) }}
+                                            @if (manager() && ticket?.openMinutes != null) {
+                                                · {{ ticket?.openMinutes || 'unter 1' }} Min. offen
+                                            }
+                                            @if (
+                                                manager() &&
+                                                batch.status === 'APPROVED' &&
+                                                ticket?.status === 'QUEUED'
+                                            ) {
+                                                <button
+                                                    [disabled]="!!editing()"
+                                                    (click)="remove(batch, item)"
+                                                >
+                                                    Aus Plan nehmen
+                                                </button>
+                                            }
+                                        }
+                                    </li>
+                                }
+                            </ul>
+                            @if (batch.status === 'DRAFT') {
+                                @let valid = canApprove(batch);
+                                @if (!valid) {
+                                    <p>
+                                        Aufträge oder Kapazität haben sich geändert. Bitte Gruppe
+                                        anpassen.
+                                    </p>
+                                }
+                                <div class="actions">
+                                    <button [disabled]="!!editing()" (click)="edit(batch)">
+                                        Bearbeiten
+                                    </button>
+                                    <button
+                                        class="primary"
+                                        [disabled]="!!editing() || !valid"
+                                        (click)="approve(batch)"
+                                    >
+                                        Freigeben
+                                    </button>
+                                    <button
+                                        class="danger"
+                                        [disabled]="!!editing()"
+                                        (click)="discard(batch)"
+                                    >
+                                        Verwerfen
+                                    </button>
+                                </div>
+                            }
+                        }
+                    </div>
+                } @empty {
+                    <p>Keine passenden Gruppen.</p>
+                }
+                @if (result.page.totalPages > 1) {
+                    <nav class="actions pagination" aria-label="Gruppenseiten">
+                        <button
+                            (click)="search(result.page.number - 1)"
+                            [disabled]="!result.page.number"
+                        >
+                            Zurück
+                        </button>
+                        Seite {{ result.page.number + 1 }} von {{ result.page.totalPages }}
+                        <button
+                            (click)="search(result.page.number + 1)"
+                            [disabled]="result.page.number + 1 >= result.page.totalPages"
+                        >
+                            Weiter
+                        </button>
+                    </nav>
+                }
+            }
+        </fieldset>
+    </section>
+}

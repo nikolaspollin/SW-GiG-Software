@@ -98,7 +98,7 @@ public class PreparationTicketService {
                 .map(PreparationTicketResponse::from);
         var queue = open.stream().sorted(Comparator.comparing(PreparationTicketResponse::urgent).reversed()).toList();
         return new PreparationTicketResponse.OpenQueue(PreparationStationResponse.from(station, open.getTotalElements()),
-                routing.canChangeAvailability(station, user), queue, new PagedModel<>(open).getMetadata());
+                routing.canManageWorkload(station, user), queue, new PagedModel<>(open).getMetadata());
     }
 
     /** Started tickets of the station, or none if the person is not assigned to it (US22). */
