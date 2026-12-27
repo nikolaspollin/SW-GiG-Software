@@ -1,0 +1,20 @@
+.product-details {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) max-content;
+    align-items: start;
+    gap: 1rem;
+}
+
+.product-price {
+    grid-column: 2;
+    padding: 0.3rem 0.65rem;
+    border-radius: 0.25rem;
+    background: #e1efe5;
+    color: #1e5737;
+}
+
+.product-price dd {
+    font-weight: 700;
+    text-align: right;
+    white-space: nowrap;
+}

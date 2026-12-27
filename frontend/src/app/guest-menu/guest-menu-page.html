@@ -1,0 +1,93 @@
+<main>
+    <header class="page-header">
+        <div>
+            <h1 tabindex="-1" #heading>{{ response()?.menu?.name ?? 'Speisekarte' }}</h1>
+        </div>
+        <div class="actions">
+            <button type="button" (click)="loadPage()" [disabled]="loading()">Aktualisieren</button>
+        </div>
+    </header>
+
+    <p class="status-message" role="status">
+        {{ loading() ? 'Speisekarte wird geladen …' : '' }}
+    </p>
+
+    @if (error()) {
+        <p class="error feedback" role="alert">{{ error() }}</p>
+    } @else if (response(); as current) {
+        @if (current.menu) {
+            <div class="workspace" [attr.aria-busy]="loading()">
+                @for (category of current.categories; track category.id) {
+                    <section
+                        class="product-list"
+                        [attr.aria-labelledby]="'category-' + category.id"
+                    >
+                        <div class="list-heading">
+                            <h2 [id]="'category-' + category.id">{{ category.name }}</h2>
+                        </div>
+
+                        @for (product of category.products; track product.id) {
+                            <article class="product-card">
+                                <div class="card-heading">
+                                    <h3>{{ product.name }}</h3>
+                                    @if (!product.available) {
+                                        <span class="badge">Ausverkauft</span>
+                                    }
+                                </div>
+                                <dl class="product-details">
+                                    @if (product.description) {
+                                        <div>
+                                            <dt>Beschreibung</dt>
+                                            <dd>{{ product.description }}</dd>
+                                        </div>
+                                    }
+                                    <div class="product-price">
+                                        <dt>Preis</dt>
+                                        <dd>{{ formatPrice(product.price) }}</dd>
+                                    </div>
+                                </dl>
+                            </article>
+                        } @empty {
+                            <p class="muted feedback">Keine Produkte in dieser Kategorie.</p>
+                        }
+                    </section>
+                } @empty {
+                    <div class="empty-state">
+                        <p class="muted">
+                            Dieses Menü enthält derzeit keine Kategorien im Angebot.
+                        </p>
+                    </div>
+                }
+
+                @if (current.page.totalPages > 1) {
+                    <nav class="actions pagination" aria-label="Seiten der Speisekarte">
+                        <button
+                            type="button"
+                            (click)="loadPage(current.page.number - 1)"
+                            [disabled]="loading() || current.page.number === 0"
+                        >
+                            Zurück
+                        </button>
+                        <span
+                            >Seite {{ current.page.number + 1 }} von
+                            {{ current.page.totalPages }}</span
+                        >
+                        <button
+                            type="button"
+                            (click)="loadPage(current.page.number + 1)"
+                            [disabled]="
+                                loading() || current.page.number + 1 >= current.page.totalPages
+                            "
+                        >
+                            Weiter
+                        </button>
+                    </nav>
+                }
+            </div>
+        } @else {
+            <div class="empty-state">
+                <p class="muted">Zurzeit wird kein Menü serviert.</p>
+            </div>
+        }
+    }
+</main>
