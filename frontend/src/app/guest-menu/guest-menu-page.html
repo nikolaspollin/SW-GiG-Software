@@ -13,6 +13,10 @@
         </div>
     </header>
 
+    @if (!hasAccess()) {
+        <p class="muted feedback">Scanne den QR-Code an deinem Tisch, um zu bestellen.</p>
+    }
+
     <p class="status-message" role="status">
         {{ loading() ? 'Speisekarte wird geladen …' : cartBusy() ? 'Bitte warten …' : '' }}
     </p>
@@ -55,7 +59,7 @@
                                     <button
                                         type="button"
                                         (click)="openEditor(product.id, $event)"
-                                        [disabled]="locked"
+                                        [disabled]="locked || !hasAccess()"
                                         [attr.aria-label]="product.name + ' hinzufügen'"
                                     >
                                         Hinzufügen

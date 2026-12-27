@@ -13,9 +13,8 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { form, FormField, max, maxLength, min, required, validate } from '@angular/forms/signals';
 import { ActivatedRoute, Router } from '@angular/router';
 import { firstValueFrom, Observable } from 'rxjs';
+import { observeGuestAccess } from '../shared/guest-access';
 import { Feedback, FeedbackApi, FeedbackInput } from './feedback-api';
-
-const ACCESS_TOKEN_KEY = 'gig.guest-access';
 
 interface FeedbackValues {
     rating: number;
@@ -60,9 +59,9 @@ export class FeedbackPage implements OnInit {
     });
 
     ngOnInit() {
-        this.route.fragment
+        observeGuestAccess(this.route, this.router)
             .pipe(takeUntilDestroyed(this.destroyRef))
-            .subscribe((fragment) => this.useAccessFrom(fragment));
+            .subscribe((token) => this.useGuestAccess(token));
         this.destroyRef.onDestroy(() => this.sessionRevision++);
     }
 
@@ -157,18 +156,7 @@ export class FeedbackPage implements OnInit {
         this.values.set({ rating: 5, text: '' });
     }
 
-    private useAccessFrom(fragment: string | null) {
-        const incoming = new URLSearchParams(fragment ?? '').get('access');
-        if (incoming) {
-            sessionStorage.setItem(ACCESS_TOKEN_KEY, incoming);
-            void this.router.navigate([], {
-                relativeTo: this.route,
-                fragment: undefined,
-                replaceUrl: true,
-            });
-        }
-
-        const token = sessionStorage.getItem(ACCESS_TOKEN_KEY) ?? '';
+    private useGuestAccess(token: string) {
         if (token === this.token) return;
 
         this.token = token;

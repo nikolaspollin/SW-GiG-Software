@@ -2,6 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import {
     afterNextRender,
     Component,
+    computed,
     DestroyRef,
     ElementRef,
     inject,
@@ -11,10 +12,10 @@ import {
     viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { firstValueFrom, type Observable } from 'rxjs';
 import { CartApi } from '../cart/cart-api';
-import { readGuestAccess } from '../cart/guest-access';
+import { observeGuestAccess } from '../shared/guest-access';
 import { OrderItemEditor } from '../shared/order-item-editor/order-item-editor';
 import { GERMAN_EDITOR_TEXTS } from '../shared/order-item-editor/order-item-editor-texts';
 import type { ItemInput, Product } from '../shared/order-item-editor/order-item-models';
@@ -32,14 +33,19 @@ const euro = new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR'
 export class GuestMenuPage implements OnInit {
     private readonly api = inject(GuestMenuApi);
     private readonly cartApi = inject(CartApi);
+    private readonly route = inject(ActivatedRoute);
+    private readonly router = inject(Router);
     private readonly destroyRef = inject(DestroyRef);
     private readonly injector = inject(Injector);
     private readonly heading = viewChild.required<ElementRef<HTMLElement>>('heading');
+    private readonly guestToken = signal('');
+    private sessionRevision = 0;
     private returnFocus: HTMLElement | null = null;
 
     protected readonly response = signal<GuestMenuResponse | null>(null);
     protected readonly loading = signal(false);
     protected readonly error = signal('');
+    protected readonly hasAccess = computed(() => !!this.guestToken());
 
     // The selected product tells the template which card should display the editor.
     protected readonly editor = signal<Product | null>(null);
@@ -53,6 +59,9 @@ export class GuestMenuPage implements OnInit {
     protected readonly editorTexts = GERMAN_EDITOR_TEXTS;
 
     ngOnInit() {
+        observeGuestAccess(this.route, this.router)
+            .pipe(takeUntilDestroyed(this.destroyRef))
+            .subscribe((token) => this.useGuestAccess(token));
         void this.loadPage();
     }
 
@@ -97,7 +106,7 @@ export class GuestMenuPage implements OnInit {
     // The order-draft endpoint accepts the guest's table token and returns the product data
     // the editor needs, including current price, availability and extras.
     protected async openEditor(productId: string, event: Event) {
-        if (this.loading() || this.cartBusy() || this.editor()) return;
+        if (!this.hasAccess() || this.loading() || this.cartBusy() || this.editor()) return;
 
         this.returnFocus = event.currentTarget as HTMLElement;
 
@@ -118,7 +127,7 @@ export class GuestMenuPage implements OnInit {
             'Das Produkt konnte nicht geladen werden.',
         );
 
-        if (!this.destroyRef.destroyed && !this.editor()) this.restoreFocus();
+        if (!this.destroyRef.destroyed && !this.cartBusy() && !this.editor()) this.restoreFocus();
     }
 
     // Forward the editor's selection and close it only after the cart accepts the item.
@@ -147,11 +156,23 @@ export class GuestMenuPage implements OnInit {
         this.restoreFocus();
     }
 
+    private useGuestAccess(token: string) {
+        if (token === this.guestToken()) return;
+
+        // A new table closes the old editor and invalidates pending cart responses.
+        this.guestToken.set(token);
+        this.sessionRevision++;
+        this.cartBusy.set(false);
+        this.closeEditor();
+    }
+
     private restoreFocus() {
         const trigger = this.returnFocus;
         this.returnFocus = null;
+        if (!trigger) return;
+
         // Wait until Angular has re-enabled the button that opened the editor.
-        afterNextRender(() => trigger?.focus(), { injector: this.injector });
+        afterNextRender(() => trigger.focus(), { injector: this.injector });
     }
 
     // The request callback uses the stored table token. The apply callback handles success.
@@ -163,17 +184,11 @@ export class GuestMenuPage implements OnInit {
         apply: (result: T) => void,
         fallback: string,
     ) {
-        if (this.cartBusy()) return;
+        const token = this.guestToken();
+        if (!token || this.cartBusy()) return;
 
-        const token = readGuestAccess();
-        if (!token) {
-            this.cartFeedback.set({
-                productId,
-                message: 'Zum Bestellen brauchst du einen Tischzugang.',
-                error: true,
-            });
-            return;
-        }
+        const revision = this.sessionRevision;
+        const isCurrent = () => revision === this.sessionRevision && !this.destroyRef.destroyed;
 
         this.cartBusy.set(true);
         this.cartFeedback.set(null);
@@ -182,9 +197,9 @@ export class GuestMenuPage implements OnInit {
             const result = await firstValueFrom(
                 request(token).pipe(takeUntilDestroyed(this.destroyRef)),
             );
-            if (!this.destroyRef.destroyed) apply(result);
+            if (isCurrent()) apply(result);
         } catch (error: unknown) {
-            if (this.destroyRef.destroyed) return;
+            if (!isCurrent()) return;
 
             const detail: unknown = error instanceof HttpErrorResponse ? error.error?.detail : null;
             this.cartFeedback.set({
@@ -193,7 +208,7 @@ export class GuestMenuPage implements OnInit {
                 error: true,
             });
         } finally {
-            if (!this.destroyRef.destroyed) this.cartBusy.set(false);
+            if (isCurrent()) this.cartBusy.set(false);
         }
     }
 }

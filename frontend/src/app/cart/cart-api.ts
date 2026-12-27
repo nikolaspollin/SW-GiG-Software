@@ -1,7 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Service } from '@angular/core';
+import { withGuestToken } from '../shared/guest-access';
 import type { CartItem, ItemInput, Product } from '../shared/order-item-editor/order-item-models';
-import { withGuestToken } from './guest-access';
 
 export interface Cart {
     id: string | null;
