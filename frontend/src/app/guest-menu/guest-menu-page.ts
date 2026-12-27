@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import {
     afterNextRender,
     Component,
@@ -10,7 +11,13 @@ import {
     viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { firstValueFrom } from 'rxjs';
+import { RouterLink } from '@angular/router';
+import { firstValueFrom, type Observable } from 'rxjs';
+import { CartApi } from '../cart/cart-api';
+import { readGuestAccess } from '../cart/guest-access';
+import { OrderItemEditor } from '../shared/order-item-editor/order-item-editor';
+import { GERMAN_EDITOR_TEXTS } from '../shared/order-item-editor/order-item-editor-texts';
+import type { ItemInput, Product } from '../shared/order-item-editor/order-item-models';
 import { GuestMenuApi } from './api/guest-menu-api';
 import type { GuestMenuResponse } from './api/guest-menu-models';
 
@@ -18,30 +25,44 @@ const euro = new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR'
 
 @Component({
     selector: 'app-guest-menu-page',
+    imports: [OrderItemEditor, RouterLink],
     templateUrl: './guest-menu-page.html',
     styleUrls: ['../shared/styles/management-page.css', './guest-menu-page.css'],
 })
 export class GuestMenuPage implements OnInit {
     private readonly api = inject(GuestMenuApi);
+    private readonly cartApi = inject(CartApi);
     private readonly destroyRef = inject(DestroyRef);
     private readonly injector = inject(Injector);
     private readonly heading = viewChild.required<ElementRef<HTMLElement>>('heading');
+    private returnFocus: HTMLElement | null = null;
 
     protected readonly response = signal<GuestMenuResponse | null>(null);
     protected readonly loading = signal(false);
     protected readonly error = signal('');
+
+    // The selected product tells the template which card should display the editor.
+    protected readonly editor = signal<Product | null>(null);
+    protected readonly cartBusy = signal(false);
+    protected readonly cartFeedback = signal<{
+        productId: string;
+        message: string;
+        error: boolean;
+    } | null>(null);
     protected readonly formatPrice = euro.format;
+    protected readonly editorTexts = GERMAN_EDITOR_TEXTS;
 
     ngOnInit() {
         void this.loadPage();
     }
 
     protected async loadPage(page = this.response()?.page.number ?? 0) {
-        if (this.loading()) return;
+        if (this.loading() || this.cartBusy() || this.editor()) return;
 
         const previous = this.response();
         this.loading.set(true);
         this.error.set('');
+        this.cartFeedback.set(null);
 
         try {
             const response = await firstValueFrom(
@@ -70,6 +91,109 @@ export class GuestMenuPage implements OnInit {
                     });
                 }
             }
+        }
+    }
+
+    // The order-draft endpoint accepts the guest's table token and returns the product data
+    // the editor needs, including current price, availability and extras.
+    protected async openEditor(productId: string, event: Event) {
+        if (this.loading() || this.cartBusy() || this.editor()) return;
+
+        this.returnFocus = event.currentTarget as HTMLElement;
+
+        await this.runCartRequest(
+            productId,
+            (token) => this.cartApi.getProduct(token, productId),
+            (product) => {
+                if (product.available) {
+                    this.editor.set(product);
+                } else {
+                    this.cartFeedback.set({
+                        productId,
+                        message: 'Dieses Produkt ist inzwischen ausverkauft.',
+                        error: true,
+                    });
+                }
+            },
+            'Das Produkt konnte nicht geladen werden.',
+        );
+
+        if (!this.destroyRef.destroyed && !this.editor()) this.restoreFocus();
+    }
+
+    // Forward the editor's selection and close it only after the cart accepts the item.
+    protected async addItem(input: ItemInput) {
+        const product = this.editor();
+        if (!product) return;
+
+        await this.runCartRequest(
+            product.id,
+            (token) => this.cartApi.addItem(token, input),
+            () => {
+                this.closeEditor();
+                this.cartFeedback.set({
+                    productId: product.id,
+                    message: `${product.name} wurde zum Warenkorb hinzugefügt.`,
+                    error: false,
+                });
+            },
+            'Das Produkt konnte nicht zum Warenkorb hinzugefügt werden.',
+        );
+    }
+
+    protected closeEditor() {
+        this.editor.set(null);
+        this.cartFeedback.set(null);
+        this.restoreFocus();
+    }
+
+    private restoreFocus() {
+        const trigger = this.returnFocus;
+        this.returnFocus = null;
+        // Wait until Angular has re-enabled the button that opened the editor.
+        afterNextRender(() => trigger?.focus(), { injector: this.injector });
+    }
+
+    // The request callback uses the stored table token. The apply callback handles success.
+    // Both calls share the busy state and errors displayed on the product card.
+    // Leaving the page ends the request subscription.
+    private async runCartRequest<T>(
+        productId: string,
+        request: (token: string) => Observable<T>,
+        apply: (result: T) => void,
+        fallback: string,
+    ) {
+        if (this.cartBusy()) return;
+
+        const token = readGuestAccess();
+        if (!token) {
+            this.cartFeedback.set({
+                productId,
+                message: 'Zum Bestellen brauchst du einen Tischzugang.',
+                error: true,
+            });
+            return;
+        }
+
+        this.cartBusy.set(true);
+        this.cartFeedback.set(null);
+
+        try {
+            const result = await firstValueFrom(
+                request(token).pipe(takeUntilDestroyed(this.destroyRef)),
+            );
+            if (!this.destroyRef.destroyed) apply(result);
+        } catch (error: unknown) {
+            if (this.destroyRef.destroyed) return;
+
+            const detail: unknown = error instanceof HttpErrorResponse ? error.error?.detail : null;
+            this.cartFeedback.set({
+                productId,
+                message: typeof detail === 'string' ? detail : fallback,
+                error: true,
+            });
+        } finally {
+            if (!this.destroyRef.destroyed) this.cartBusy.set(false);
         }
     }
 }

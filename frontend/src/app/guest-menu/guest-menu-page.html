@@ -1,15 +1,20 @@
 <main>
+    @let open = editor();
+    @let feedback = cartFeedback();
+    @let locked = loading() || cartBusy() || !!open;
+
     <header class="page-header">
         <div>
             <h1 tabindex="-1" #heading>{{ response()?.menu?.name ?? 'Speisekarte' }}</h1>
         </div>
         <div class="actions">
-            <button type="button" (click)="loadPage()" [disabled]="loading()">Aktualisieren</button>
+            <button type="button" (click)="loadPage()" [disabled]="locked">Aktualisieren</button>
+            <a class="button-link" routerLink="/cart">Zum Warenkorb</a>
         </div>
     </header>
 
     <p class="status-message" role="status">
-        {{ loading() ? 'Speisekarte wird geladen …' : '' }}
+        {{ loading() ? 'Speisekarte wird geladen …' : cartBusy() ? 'Bitte warten …' : '' }}
     </p>
 
     @if (error()) {
@@ -46,6 +51,34 @@
                                         <dd>{{ formatPrice(product.price) }}</dd>
                                     </div>
                                 </dl>
+                                @if (product.available) {
+                                    <button
+                                        type="button"
+                                        (click)="openEditor(product.id, $event)"
+                                        [disabled]="locked"
+                                        [attr.aria-label]="product.name + ' hinzufügen'"
+                                    >
+                                        Hinzufügen
+                                    </button>
+                                }
+                                @if (open && open.id === product.id) {
+                                    <app-order-item-editor
+                                        [product]="open"
+                                        [busy]="cartBusy()"
+                                        [texts]="editorTexts"
+                                        (saved)="addItem($event)"
+                                        (cancelled)="closeEditor()"
+                                    />
+                                }
+                                @if (feedback && feedback.productId === product.id) {
+                                    <p
+                                        class="cart-feedback"
+                                        [class.error]="feedback.error"
+                                        [attr.role]="feedback.error ? 'alert' : 'status'"
+                                    >
+                                        {{ feedback.message }}
+                                    </p>
+                                }
                             </article>
                         } @empty {
                             <p class="muted feedback">Keine Produkte in dieser Kategorie.</p>
@@ -64,7 +97,7 @@
                         <button
                             type="button"
                             (click)="loadPage(current.page.number - 1)"
-                            [disabled]="loading() || current.page.number === 0"
+                            [disabled]="locked || current.page.number === 0"
                         >
                             Zurück
                         </button>
@@ -76,7 +109,7 @@
                             type="button"
                             (click)="loadPage(current.page.number + 1)"
                             [disabled]="
-                                loading() || current.page.number + 1 >= current.page.totalPages
+                                locked || current.page.number + 1 >= current.page.totalPages
                             "
                         >
                             Weiter

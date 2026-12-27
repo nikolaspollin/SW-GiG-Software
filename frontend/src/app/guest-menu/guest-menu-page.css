@@ -18,3 +18,12 @@
     text-align: right;
     white-space: nowrap;
 }
+
+app-order-item-editor {
+    display: block;
+    margin-top: 0.75rem;
+}
+
+.cart-feedback {
+    margin-top: 0.75rem;
+}
