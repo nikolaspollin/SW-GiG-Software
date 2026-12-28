@@ -22,6 +22,7 @@ import java.util.UUID;
 
 import static java.util.stream.Collectors.groupingBy;
 
+/** Applies the same serving windows to the menu and guest cart. */
 @Service
 public class GuestMenuService {
     private static final ZoneId RESTAURANT_ZONE = ZoneId.of("Europe/Berlin");

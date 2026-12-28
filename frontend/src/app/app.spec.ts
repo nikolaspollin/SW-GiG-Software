@@ -71,6 +71,10 @@ describe('App', () => {
     expect(header.querySelector('a.brand')?.getAttribute('href')).toBe('/menu');
     expect(header.querySelector('a[href="/admin/menus"]')).toBeNull();
 
+    currentUser.set({ id: 'kitchen', name: 'Küche', email: 'k@example.com', roles: ['KITCHEN'] });
+    fixture.detectChanges();
+    expect(header.querySelector('a.admin-link')?.getAttribute('href')).toBe('/preparation-tickets');
+
     currentUser.set({
       id: 'manager',
       name: 'Manager',

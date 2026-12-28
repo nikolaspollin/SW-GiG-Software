@@ -115,6 +115,14 @@ class CartIntegrationTests {
     }
 
     @Test
+    void guestsCannotAddProductsOutsideTheCurrentMenu() throws Exception {
+        when(guestMenuService.isOnCurrentMenu(PASTA)).thenReturn(false);
+
+        addPasta(1, 1).andExpect(status().isUnprocessableEntity());
+        assertThat(drafts.count()).isZero();
+    }
+
+    @Test
     void guestsCannotReadOrChangeAnotherTablesCart() throws Exception {
         String body = addPasta(1, 1).andReturn().getResponse().getContentAsString();
         String itemId = JsonPath.read(body, "$.items[0].id");

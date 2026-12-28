@@ -13,6 +13,14 @@ export class App {
     readonly auth = inject(AuthService);
     private readonly router = inject(Router);
 
+    protected readonly staffHome = computed(() => {
+        const roles = this.auth.currentUser()?.roles;
+        if (!roles) return '/';
+        if (roles.includes('MANAGER')) return '/admin/menus';
+        if (roles.includes('SERVICE')) return '/service/tables';
+        return '/preparation-tickets';
+    });
+
     protected readonly guestHeaderTitle = computed(() => {
         // Read the active route again after each successful navigation.
         this.router.lastSuccessfulNavigation();

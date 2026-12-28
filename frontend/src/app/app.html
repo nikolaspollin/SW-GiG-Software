@@ -2,17 +2,15 @@
     @let guestTitle = guestHeaderTitle();
     @let authUser = auth.currentUser();
 
-    <!-- TODO: Link to the administration landing page once it is available. -->
     <a
         class="brand"
-        [routerLink]="guestTitle ? '/menu' : '/'"
+        [routerLink]="guestTitle ? '/menu' : staffHome()"
         [attr.aria-label]="guestTitle ? 'GIG Speisekarte' : 'GIG Startseite'"
         >GIG</a
     >
     <span>{{ guestTitle ?? 'Verwaltung' }}</span>
     @if (guestTitle && authUser) {
-        <!-- TODO: Link to the administration landing page once it is available. -->
-        <a class="button-link admin-link" routerLink="/admin/menus">Verwaltung</a>
+        <a class="button-link admin-link" [routerLink]="staffHome()">Verwaltung</a>
     } @else if (!guestTitle && authUser) {
         <nav aria-label="Verwaltung">
             @if (auth.hasAnyRole(['MANAGER'])) {

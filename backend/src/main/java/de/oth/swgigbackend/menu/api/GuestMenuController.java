@@ -12,6 +12,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.UUID;
 
+/** Exposes the current menu to guests without a staff login. */
 @RestController
 @RequestMapping("/guest/menu")
 public class GuestMenuController {

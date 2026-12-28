@@ -24,6 +24,7 @@ import type { GuestMenuResponse } from './api/guest-menu-models';
 
 const euro = new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' });
 
+/** Shows the current menu and lets guests add items to their table's cart. */
 @Component({
     selector: 'app-guest-menu-page',
     imports: [OrderItemEditor, RouterLink],
