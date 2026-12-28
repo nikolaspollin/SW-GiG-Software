@@ -17,7 +17,7 @@ import org.springframework.security.web.authentication.logout.HttpStatusReturnin
 import org.springframework.security.web.authentication.www.BasicAuthenticationFilter;
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 
-/** Requires a signed-in staff member for every API call except guest paths and defines how staff sign in and out with a server session. */
+/** Requires a signed-in staff member for every API call except guest and invitation paths and defines how staff sign in and out with a server session. */
 @Configuration
 @EnableWebSecurity
 // Role rules live next to the endpoints as @PreAuthorize, so each feature maintains its own.
@@ -25,6 +25,8 @@ import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 public class SecurityConfiguration {
     // Guests are not signed in. Their endpoints check the table access token from the Authorization header themselves.
     private static final String[] GUEST_PATHS = {"/order-drafts/**", "/orders/**", "/feedback/**"};
+    // Invited staff have no password yet; the endpoint checks the invitation token from the request body itself.
+    private static final String INVITATION_PATHS = "/invitations/**";
 
     @Bean
     public SecurityFilterChain filterChain(HttpSecurity http, StaffRepository staffRepository) throws Exception {
@@ -40,6 +42,7 @@ public class SecurityConfiguration {
                         .requestMatchers("/error").permitAll()
                         .requestMatchers(HttpMethod.GET, "/guest/menu").permitAll()
                         .requestMatchers(GUEST_PATHS).permitAll()
+                        .requestMatchers(INVITATION_PATHS).permitAll()
                         // Safe default: an endpoint without @PreAuthorize is still closed to anonymous calls.
                         .anyRequest().authenticated())
                 .formLogin(form -> form

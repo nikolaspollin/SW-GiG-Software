@@ -1,8 +1,9 @@
 package de.oth.swgigbackend.staff.api;
 
 import de.oth.swgigbackend.staff.application.DuplicateStaffEmailException;
+import de.oth.swgigbackend.staff.application.InactiveStaffException;
+import de.oth.swgigbackend.staff.application.InvitationAlreadyAcceptedException;
 import de.oth.swgigbackend.staff.application.LastManagerException;
-import de.oth.swgigbackend.staff.application.PasswordTooLongException;
 import de.oth.swgigbackend.staff.application.StaffNotFoundException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
@@ -18,12 +19,8 @@ public class StaffErrorHandler {
         return ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, exception.getMessage());
     }
 
-    @ExceptionHandler(PasswordTooLongException.class)
-    public ProblemDetail handleBadRequest(PasswordTooLongException exception) {
-        return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, exception.getMessage());
-    }
-
-    @ExceptionHandler({DuplicateStaffEmailException.class, LastManagerException.class})
+    @ExceptionHandler({DuplicateStaffEmailException.class, LastManagerException.class,
+            InvitationAlreadyAcceptedException.class, InactiveStaffException.class})
     public ProblemDetail handleConflict(RuntimeException exception) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, exception.getMessage());
     }

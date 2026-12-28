@@ -57,7 +57,7 @@ class ProductSoldOutTests {
     }
 
     private void createAccount(String email, boolean active, boolean procurementContact) {
-        staff.createStaff(new StaffCreateRequest("Service", email, "secret-pass", active, Set.of(Role.Name.SERVICE),
+        staff.createStaff(new StaffCreateRequest("Service", email, active, Set.of(Role.Name.SERVICE),
                 procurementContact));
     }
 }

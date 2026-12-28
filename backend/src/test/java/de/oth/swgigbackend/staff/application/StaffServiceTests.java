@@ -5,9 +5,9 @@ import de.oth.swgigbackend.staff.api.StaffUpdateRequest;
 import de.oth.swgigbackend.staff.domain.Role;
 import de.oth.swgigbackend.staff.domain.Staff;
 import de.oth.swgigbackend.staff.persistence.RoleRepository;
+import de.oth.swgigbackend.staff.persistence.StaffInvitationRepository;
 import de.oth.swgigbackend.staff.persistence.StaffRepository;
 import org.junit.jupiter.api.Test;
-import org.springframework.security.crypto.password.PasswordEncoder;
 
 import java.util.Optional;
 import java.util.Set;
@@ -16,6 +16,7 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -29,14 +30,15 @@ class StaffServiceTests {
     private final StaffRepository staffRepository = mock(StaffRepository.class);
     private final RoleRepository roleRepository = mock(RoleRepository.class);
     private final StaffService staffService =
-            new StaffService(staffRepository, roleRepository, mock(PasswordEncoder.class));
+            new StaffService(staffRepository, roleRepository, mock(StaffInvitationRepository.class),
+                    mock(StaffInvitationService.class), mock(StaffPasswords.class));
 
     @Test
     void rejectsDuplicateEmailBeforeSaving() {
         when(staffRepository.existsByEmail("anna@test.local")).thenReturn(true);
 
         assertThatThrownBy(() -> staffService.createStaff(new StaffCreateRequest(
-                "Anna", "Anna@Test.Local", "secret-pass", true, Set.of(Role.Name.SERVICE), null)))
+                "Anna", "Anna@Test.Local", true, Set.of(Role.Name.SERVICE), null)))
                 .isInstanceOf(DuplicateStaffEmailException.class);
 
         verify(staffRepository, never()).save(any());
@@ -47,7 +49,7 @@ class StaffServiceTests {
         var member = staffWith(manager);
         when(staffRepository.findById(staffId)).thenReturn(Optional.of(member));
         when(roleRepository.findByNameForUpdate(Role.Name.MANAGER)).thenReturn(Optional.of(manager));
-        when(staffRepository.countActiveWithRole(Role.Name.MANAGER)).thenReturn(1L);
+        when(staffRepository.countOthersAbleToSignInWithRole(eq(Role.Name.MANAGER), any())).thenReturn(0L);
 
         assertThatThrownBy(() -> staffService.deactivateStaff(staffId)).isInstanceOf(LastManagerException.class);
         assertThat(member.isActive()).isTrue();
@@ -58,7 +60,7 @@ class StaffServiceTests {
         var member = staffWith(manager);
         when(staffRepository.findById(staffId)).thenReturn(Optional.of(member));
         when(roleRepository.findByNameForUpdate(Role.Name.MANAGER)).thenReturn(Optional.of(manager));
-        when(staffRepository.countActiveWithRole(Role.Name.MANAGER)).thenReturn(1L);
+        when(staffRepository.countOthersAbleToSignInWithRole(eq(Role.Name.MANAGER), any())).thenReturn(0L);
 
         assertThatThrownBy(() -> staffService.updateStaff(staffId, new StaffUpdateRequest(
                 "Boss", "boss@test.local", true, Set.of(Role.Name.SERVICE), null)))

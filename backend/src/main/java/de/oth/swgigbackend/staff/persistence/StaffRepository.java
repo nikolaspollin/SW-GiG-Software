@@ -22,11 +22,13 @@ public interface StaffRepository extends JpaRepository<Staff, UUID> {
     @Query("select s.email from Staff s where s.active = true and s.procurementContact = true")
     List<String> findActiveProcurementEmails();
 
+    // Invited people without a password do not count, because they cannot sign in yet.
     @Query("""
             select count(s) from Staff s join s.roles r
-            where s.active = true and r.name = :role
+            where s.active = true and r.name = :role and s.id <> :staffId
+                and not exists (select 1 from StaffInvitation i where i.staff = s and i.acceptedAt is null)
             """)
-    long countActiveWithRole(Role.Name role);
+    long countOthersAbleToSignInWithRole(Role.Name role, UUID staffId);
 
     @Query("""
             select s from Staff s

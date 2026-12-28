@@ -2,6 +2,7 @@ package de.oth.swgigbackend.staff.api;
 
 import de.oth.swgigbackend.security.WithManagerSession;
 import de.oth.swgigbackend.staff.domain.Role;
+import de.oth.swgigbackend.staff.persistence.StaffInvitationRepository;
 import de.oth.swgigbackend.staff.persistence.StaffRepository;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -9,12 +10,12 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
-import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import tools.jackson.databind.json.JsonMapper;
 
+import java.time.Instant;
 import java.util.Set;
 import java.util.UUID;
 
@@ -39,10 +40,11 @@ class StaffControllerTests {
     @Autowired MockMvc mvc;
     @Autowired JsonMapper json;
     @Autowired StaffRepository staff;
-    @Autowired PasswordEncoder passwordEncoder;
+    @Autowired StaffInvitationRepository invitations;
 
     @AfterEach
     void cleanUp() {
+        invitations.deleteAll();
         staff.findAll().stream()
                 .filter(member -> member.getEmail().endsWith("@test.local"))
                 .forEach(staff::delete);
@@ -55,8 +57,8 @@ class StaffControllerTests {
     }
 
     @Test
-    void createsStaffWithHashedPasswordAndNormalizedEmail() throws Exception {
-        create(new StaffCreateRequest("Anna Service", "Anna@Test.Local", "secret-pass", true,
+    void createsStaffWithNormalizedEmailAndOpenInvitation() throws Exception {
+        create(new StaffCreateRequest("Anna Service", "Anna@Test.Local", true,
                 Set.of(Role.Name.SERVICE, Role.Name.BAR), null))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.id").isNotEmpty())
@@ -64,11 +66,11 @@ class StaffControllerTests {
                 .andExpect(jsonPath("$.procurementContact").value(false))
                 .andExpect(jsonPath("$.roles[0]").value("SERVICE"))
                 .andExpect(jsonPath("$.roles[1]").value("BAR"))
-                .andExpect(jsonPath("$.password").doesNotExist())
+                // The tests have no email account, so the invitation exists but was not sent.
+                .andExpect(jsonPath("$.invitation").value("NOT_SENT"))
                 .andExpect(jsonPath("$.passwordHash").doesNotExist());
 
-        var saved = staff.findByEmail("anna@test.local").orElseThrow();
-        assertThat(passwordEncoder.matches("secret-pass", saved.getPasswordHash())).isTrue();
+        assertThat(staff.findByEmail("anna@test.local")).isPresent();
     }
 
     @Test
@@ -83,32 +85,18 @@ class StaffControllerTests {
     @Test
     void rejectsUnknownRoleAndMissingRoles() throws Exception {
         mvc.perform(post("/staff").contentType(MediaType.APPLICATION_JSON).content("""
-                        {"name":"X","email":"x@test.local","initialPassword":"secret-pass",
+                        {"name":"X","email":"x@test.local",
                          "active":true,"roles":["CHEF"]}"""))
                 .andExpect(status().isBadRequest());
 
-        create(new StaffCreateRequest("X", "x@test.local", "secret-pass", true, Set.of(), null))
+        create(new StaffCreateRequest("X", "x@test.local", true, Set.of(), null))
                 .andExpect(status().isBadRequest());
     }
 
     @Test
-    void rejectsInvalidEmailAndShortPassword() throws Exception {
-        create(new StaffCreateRequest("X", "not-an-email", "secret-pass", true, Set.of(Role.Name.BAR), null))
+    void rejectsInvalidEmail() throws Exception {
+        create(new StaffCreateRequest("X", "not-an-email", true, Set.of(Role.Name.BAR), null))
                 .andExpect(status().isBadRequest());
-        create(new StaffCreateRequest("X", "x@test.local", "short", true, Set.of(Role.Name.BAR), null))
-                .andExpect(status().isBadRequest());
-    }
-
-    @Test
-    void rejectsPasswordLongerThan72BytesWithReadableMessage() throws Exception {
-        // 40 characters, but 80 bytes: each umlaut takes two bytes in UTF-8.
-        create(new StaffCreateRequest("X", "x@test.local", "ä".repeat(40), true, Set.of(Role.Name.BAR), null))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.detail").value("Das Passwort ist zu lang."));
-        assertThat(staff.findByEmail("x@test.local")).isEmpty();
-
-        create(new StaffCreateRequest("X", "x@test.local", "a".repeat(72), true, Set.of(Role.Name.BAR), null))
-                .andExpect(status().isCreated());
     }
 
     @Test
@@ -166,8 +154,14 @@ class StaffControllerTests {
                         .content(json.writeValueAsString(withoutManagerRole)))
                 .andExpect(status().isConflict());
 
-        // With a second active manager the first one may step down.
+        // An invited manager without a password cannot sign in yet and therefore does not count.
         createdId(request("Second Boss", "boss@test.local", Role.Name.MANAGER));
+        mvc.perform(delete("/staff/{id}", demoManager)).andExpect(status().isConflict());
+
+        // Once the second manager accepted the invitation, the first one may step down.
+        var invitation = invitations.findAll().getFirst();
+        invitation.accept(Instant.now());
+        invitations.save(invitation);
         mvc.perform(delete("/staff/{id}", demoManager)).andExpect(status().isNoContent());
         reactivate(demoManager);
     }
@@ -211,7 +205,7 @@ class StaffControllerTests {
     }
 
     private static StaffCreateRequest request(String name, String email, Role.Name... roles) {
-        return new StaffCreateRequest(name, email, "secret-pass", true, Set.of(roles), null);
+        return new StaffCreateRequest(name, email, true, Set.of(roles), null);
     }
 
     private ResultActions create(StaffCreateRequest request) throws Exception {

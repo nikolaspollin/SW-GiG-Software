@@ -9,11 +9,9 @@ import jakarta.validation.constraints.Size;
 
 import java.util.Set;
 
-/** Data a manager enters to create a staff account with an initial password. */
+/** Data a manager enters to create a staff account; the person chooses the password with the invitation. */
 public record StaffCreateRequest(@NotBlank @Size(max = 120) String name,
                                  @NotBlank @Email @Size(max = 255) String email,
-                                 // The upper limit is checked in bytes by StaffService, because BCrypt counts bytes.
-                                 @NotBlank @Size(min = 8) String initialPassword,
                                  @NotNull Boolean active,
                                  @NotEmpty Set<@NotNull Name> roles,
                                  Boolean procurementContact) {}

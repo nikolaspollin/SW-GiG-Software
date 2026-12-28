@@ -1,5 +1,6 @@
 package de.oth.swgigbackend.staff.api;
 
+import de.oth.swgigbackend.staff.application.StaffOnboardingService;
 import de.oth.swgigbackend.staff.application.StaffService;
 import de.oth.swgigbackend.staff.domain.Role;
 import jakarta.validation.Valid;
@@ -30,9 +31,11 @@ import java.util.UUID;
 @PreAuthorize("hasRole('MANAGER')")
 public class StaffController {
     private final StaffService staffService;
+    private final StaffOnboardingService onboardingService;
 
-    public StaffController(StaffService staffService) {
+    public StaffController(StaffService staffService, StaffOnboardingService onboardingService) {
         this.staffService = staffService;
+        this.onboardingService = onboardingService;
     }
 
     @GetMapping
@@ -55,7 +58,13 @@ public class StaffController {
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public StaffResponse createStaff(@Valid @RequestBody StaffCreateRequest request) {
-        return staffService.createStaff(request);
+        return onboardingService.createAndInvite(request);
+    }
+
+    // Replaces the previous link, for example when the email got lost or the link has expired.
+    @PostMapping("/{staffId}/invitation")
+    public StaffResponse inviteAgain(@PathVariable UUID staffId) {
+        return onboardingService.inviteAgain(staffId);
     }
 
     @PutMapping("/{staffId}")
