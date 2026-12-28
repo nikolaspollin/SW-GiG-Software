@@ -23,6 +23,9 @@ public interface ProductRepository extends JpaRepository<Product, UUID> {
             """)
     Page<Product> search(String namePattern, LifecycleStatus lifecycleStatus, Boolean available, Pageable pageable);
 
+    @Query("select p from Product p join fetch p.category")
+    List<Product> findAllWithCategory();
+
     List<Product> findAllByCategoryId(UUID categoryId);
 
     List<Product> findAllByCategoryIdInAndLifecycleStatusOrderByNameAscIdAsc(
