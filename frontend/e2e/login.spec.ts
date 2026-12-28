@@ -42,7 +42,7 @@ test('staff without manager role cannot open management pages', async ({ page })
     expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
 
     // Kitchen staff can reach product availability from their own navigation.
-    await page.getByRole('link', { name: 'Verfügbarkeit', exact: true }).click();
+    await page.getByRole('link', { name: 'Produkt-Verfügbarkeit', exact: true }).click();
     await expect(page).toHaveURL(/\/service\/products$/);
     await expect(page.getByRole('heading', { name: 'Produktverfügbarkeit', exact: true })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Neues Produkt', exact: true })).toHaveCount(0);
