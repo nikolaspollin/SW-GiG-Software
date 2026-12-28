@@ -1,5 +1,10 @@
 package de.oth.swgigbackend.menu.api;
 
+import de.oth.swgigbackend.menu.api.dto.MenuCategoryRequest;
+import de.oth.swgigbackend.menu.api.dto.MenuCategoryResponse;
+import de.oth.swgigbackend.menu.api.dto.MenuCategoryUpdateRequest;
+import de.oth.swgigbackend.menu.api.dto.MenuRequest;
+import de.oth.swgigbackend.menu.api.dto.MenuResponse;
 import de.oth.swgigbackend.menu.application.MenuCategoryService;
 import de.oth.swgigbackend.menu.application.MenuService;
 import jakarta.validation.Valid;

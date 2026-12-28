@@ -2,6 +2,8 @@ package de.oth.swgigbackend.menu.api;
 
 import de.oth.swgigbackend.category.domain.Category;
 import de.oth.swgigbackend.category.persistence.CategoryRepository;
+import de.oth.swgigbackend.menu.api.dto.MenuCategoryRequest;
+import de.oth.swgigbackend.menu.api.dto.MenuCategoryUpdateRequest;
 import de.oth.swgigbackend.menu.domain.FixedDateServingDays;
 import de.oth.swgigbackend.menu.domain.LifecycleStatus;
 import de.oth.swgigbackend.menu.domain.Menu;

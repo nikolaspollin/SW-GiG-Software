@@ -1,0 +1,159 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ActivatedRoute, provideRouter, Router } from '@angular/router';
+import { BehaviorSubject } from 'rxjs';
+import { GUEST_ACCESS_KEY } from '../shared/guest-access';
+import type { Product } from '../shared/order-item-editor/order-item-models';
+import type { GuestMenuResponse } from './api/guest-menu-models';
+import { GuestMenuPage } from './guest-menu-page';
+
+const CART_ITEMS_URL = '/api/order-drafts/current/items';
+const CART_PRODUCT_URL = '/api/order-drafts/products/pasta';
+const QR_HINT = 'Scanne den QR-Code an deinem Tisch, um zu bestellen.';
+const TOKEN = 'guest-token';
+const pasta: Product = {
+    id: 'pasta',
+    name: 'Pasta',
+    price: 12.5,
+    active: true,
+    available: true,
+    extras: { parmesan: { id: 'parmesan', name: 'Parmesan', surcharge: 1.5, maximumQuantity: 2 } },
+};
+const menu: GuestMenuResponse = {
+    menu: { id: 'menu-1', name: 'Mittagskarte' },
+    categories: [
+        {
+            id: 'mains',
+            name: 'Hauptgerichte',
+            products: [
+                { id: pasta.id, name: pasta.name, description: null, price: 12, available: true },
+                { id: 'pizza', name: 'Pizza', description: null, price: 10, available: false },
+            ],
+        },
+    ],
+    page: { number: 0, size: 4, totalElements: 1, totalPages: 1 },
+};
+
+describe('GuestMenuPage', () => {
+    let fixture: ComponentFixture<GuestMenuPage>;
+    let http: HttpTestingController;
+    let root: HTMLElement;
+    let fragments: BehaviorSubject<string | null>;
+
+    beforeEach(() => {
+        sessionStorage.setItem(GUEST_ACCESS_KEY, TOKEN);
+        fragments = new BehaviorSubject<string | null>(null);
+        TestBed.configureTestingModule({
+            providers: [
+                provideRouter([]),
+                provideHttpClient(),
+                provideHttpClientTesting(),
+                { provide: ActivatedRoute, useValue: { fragment: fragments } },
+            ],
+        });
+        vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+        fixture = TestBed.createComponent(GuestMenuPage);
+        http = TestBed.inject(HttpTestingController);
+        root = fixture.nativeElement;
+    });
+
+    afterEach(() => {
+        sessionStorage.removeItem(GUEST_ACCESS_KEY);
+        http.verify();
+    });
+
+    async function refreshView() {
+        await fixture.whenStable();
+        fixture.detectChanges();
+    }
+
+    async function loadMenu() {
+        fixture.detectChanges();
+        http.expectOne({ method: 'GET', url: '/api/guest/menu?page=0' }).flush(menu);
+        await refreshView();
+    }
+
+    function addPastaButton() {
+        return root.querySelector<HTMLButtonElement>('button[aria-label="Pasta hinzufügen"]')!;
+    }
+
+    async function openEditor(token = TOKEN) {
+        addPastaButton().click();
+
+        const request = http.expectOne({ method: 'GET', url: CART_PRODUCT_URL });
+        expect(request.request.headers.get('Authorization')).toBe(`Bearer ${token}`);
+        request.flush(pasta);
+        await refreshView();
+
+        return root.querySelector<HTMLElement>('app-order-item-editor')!;
+    }
+
+    function setValue(field: HTMLInputElement | HTMLTextAreaElement, value: string) {
+        field.value = value;
+        field.dispatchEvent(new Event('input'));
+        fixture.detectChanges();
+    }
+
+    // Load the current product details and save the selection through the existing cart API.
+    it('adds an available menu product to the guest cart', async () => {
+        await loadMenu();
+        expect(root.querySelector('button[aria-label="Pizza hinzufügen"]')).toBeNull();
+        expect(root.querySelector('a[href="/cart"]')?.textContent).toContain('Zum Warenkorb');
+
+        const editor = await openEditor();
+        expect(editor.querySelector('h2')?.textContent).toContain('Pasta');
+        setValue(editor.querySelector<HTMLInputElement>('#item-quantity')!, '2');
+        setValue(editor.querySelector<HTMLInputElement>('#extra-parmesan')!, '1');
+        setValue(editor.querySelector<HTMLTextAreaElement>('#item-note')!, 'Ohne Salz');
+        editor.querySelector<HTMLButtonElement>('button[type=submit]')!.click();
+
+        // The API receives the selections from the editor, including the extra from the lookup.
+        const request = http.expectOne({ method: 'POST', url: CART_ITEMS_URL });
+        expect(request.request.headers.get('Authorization')).toBe(`Bearer ${TOKEN}`);
+        expect(request.request.body).toEqual({
+            productId: 'pasta',
+            quantity: 2,
+            note: 'Ohne Salz',
+            extras: [{ extraId: 'parmesan', quantity: 1 }],
+        });
+        request.flush({ id: 'cart-1' });
+        await refreshView();
+
+        expect(root.querySelector('app-order-item-editor')).toBeNull();
+        expect(root.textContent).toContain('Pasta wurde zum Warenkorb hinzugefügt.');
+    });
+
+    // The public menu stays usable without a table session.
+    it('shows the QR hint and disables adding products without table access', async () => {
+        sessionStorage.removeItem(GUEST_ACCESS_KEY);
+        await loadMenu();
+
+        expect(root.querySelector('h1')?.textContent).toContain('Mittagskarte');
+        expect(root.textContent).toContain(QR_HINT);
+        expect(addPastaButton().disabled).toBe(true);
+        http.expectNone(CART_PRODUCT_URL);
+    });
+
+    // The stored token still authorizes cart requests after the router removes it from the URL.
+    it('uses the scanned table token after clearing the fragment', async () => {
+        const scannedToken = 'scanned-table';
+        sessionStorage.removeItem(GUEST_ACCESS_KEY);
+        fragments.next(`access=${scannedToken}`);
+        await loadMenu();
+
+        expect(sessionStorage.getItem(GUEST_ACCESS_KEY)).toBe(scannedToken);
+        expect(TestBed.inject(Router).navigate).toHaveBeenCalledWith([], {
+            relativeTo: TestBed.inject(ActivatedRoute),
+            fragment: undefined,
+            queryParamsHandling: 'preserve',
+            replaceUrl: true,
+        });
+
+        fragments.next(null);
+        await refreshView();
+
+        expect(root.textContent).not.toContain(QR_HINT);
+        expect(await openEditor(scannedToken)).not.toBeNull();
+    });
+});

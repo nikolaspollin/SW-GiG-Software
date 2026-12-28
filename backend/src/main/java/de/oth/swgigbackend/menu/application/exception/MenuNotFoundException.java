@@ -1,4 +1,4 @@
-package de.oth.swgigbackend.menu.application;
+package de.oth.swgigbackend.menu.application.exception;
 
 public class MenuNotFoundException extends RuntimeException {
     public MenuNotFoundException() {

@@ -14,6 +14,7 @@ import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 
 import java.time.DayOfWeek;
+import java.time.LocalDate;
 import java.util.HashSet;
 import java.util.Set;
 
@@ -43,5 +44,10 @@ public class RegularServingDays extends ServingDays {
 
     public void setRegularDays(Set<DayOfWeek> regularDays) {
         this.regularDays = regularDays == null ? null : new HashSet<>(regularDays);
+    }
+
+    @Override
+    public boolean includes(LocalDate date) {
+        return regularDays.contains(date.getDayOfWeek());
     }
 }

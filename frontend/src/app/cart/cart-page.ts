@@ -13,9 +13,10 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { firstValueFrom, Observable } from 'rxjs';
 import { newSubmissionKey, OrderApi } from '../order/order-api';
-import { Cart, CartApi, CartItem, ItemInput, Product } from './cart-api';
-import { GUEST_ACCESS_KEY, readGuestAccess } from './guest-access';
-import { ItemEditor } from './item-editor';
+import { observeGuestAccess } from '../shared/guest-access';
+import { OrderItemEditor } from '../shared/order-item-editor/order-item-editor';
+import type { CartItem, ItemInput, Product } from '../shared/order-item-editor/order-item-models';
+import { Cart, CartApi } from './cart-api';
 
 interface OpenEditor {
     item: CartItem;
@@ -24,7 +25,7 @@ interface OpenEditor {
 
 @Component({
     selector: 'app-cart-page',
-    imports: [CurrencyPipe, ItemEditor, RouterLink],
+    imports: [CurrencyPipe, OrderItemEditor, RouterLink],
     templateUrl: './cart-page.html',
     styleUrl: './cart-page.css',
 })
@@ -52,9 +53,9 @@ export class CartPage implements OnInit {
     readonly message = signal('');
 
     ngOnInit() {
-        this.route.fragment
+        observeGuestAccess(this.route, this.router)
             .pipe(takeUntilDestroyed(this.destroyRef))
-            .subscribe((fragment) => this.useAccessFrom(fragment));
+            .subscribe((token) => this.useGuestAccess(token));
         this.destroyRef.onDestroy(() => this.sessionRevision++);
     }
 
@@ -134,20 +135,7 @@ export class CartPage implements OnInit {
         );
     }
 
-    // The table's QR code opens the page with #access=<token>. The token is kept in
-    // sessionStorage and removed from the address bar so it is not shared by accident.
-    private useAccessFrom(fragment: string | null) {
-        const incoming = new URLSearchParams(fragment ?? '').get('access');
-        if (incoming) {
-            sessionStorage.setItem(GUEST_ACCESS_KEY, incoming);
-            void this.router.navigate([], {
-                relativeTo: this.route,
-                fragment: undefined,
-                replaceUrl: true,
-            });
-        }
-
-        const token = readGuestAccess();
+    private useGuestAccess(token: string) {
         if (token === this.token) return;
 
         this.token = token;

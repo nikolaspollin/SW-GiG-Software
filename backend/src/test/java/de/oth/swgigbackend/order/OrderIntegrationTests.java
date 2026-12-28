@@ -3,6 +3,12 @@ package de.oth.swgigbackend.order;
 import com.jayway.jsonpath.JsonPath;
 import de.oth.swgigbackend.category.domain.Category;
 import de.oth.swgigbackend.category.persistence.CategoryRepository;
+import de.oth.swgigbackend.menu.domain.Menu;
+import de.oth.swgigbackend.menu.domain.MenuCategory;
+import de.oth.swgigbackend.menu.domain.RegularServingDays;
+import de.oth.swgigbackend.menu.domain.ServingTimeWindow;
+import de.oth.swgigbackend.menu.persistence.MenuCategoryRepository;
+import de.oth.swgigbackend.menu.persistence.MenuRepository;
 import de.oth.swgigbackend.preparation.domain.PreparationStation;
 import de.oth.swgigbackend.preparation.domain.PreparationTicket;
 import de.oth.swgigbackend.preparation.domain.RoutingRule;
@@ -24,7 +30,10 @@ import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.math.BigDecimal;
+import java.time.DayOfWeek;
+import java.time.LocalTime;
 import java.util.ArrayList;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
@@ -64,6 +73,8 @@ class OrderIntegrationTests {
     @Autowired private PreparationStationRepository stations;
     @Autowired private ProductRepository products;
     @Autowired private CategoryRepository categories;
+    @Autowired private MenuRepository menus;
+    @Autowired private MenuCategoryRepository assignments;
 
     private Product pasta;
     private Product water;
@@ -78,6 +89,8 @@ class OrderIntegrationTests {
         tickets.deleteAll();
         rules.deleteAllInBatch();
         stations.deleteAllInBatch();
+        assignments.deleteAllInBatch();
+        menus.deleteAllInBatch();
         products.deleteAllInBatch();
         categories.deleteAllInBatch();
 
@@ -85,6 +98,11 @@ class OrderIntegrationTests {
         var drinks = categories.save(new Category("Getränke", "drinks", ACTIVE));
         pasta = products.save(new Product("Pasta", null, new BigDecimal("12.50"), ACTIVE, true, mains));
         water = products.save(new Product("Mineralwasser", null, new BigDecimal("3.20"), ACTIVE, true, drinks));
+        var menu = menus.save(new Menu("Tageskarte", ACTIVE,
+                new RegularServingDays(EnumSet.allOf(DayOfWeek.class)),
+                new ServingTimeWindow(LocalTime.MIDNIGHT, LocalTime.MIDNIGHT)));
+        assignments.saveAll(List.of(new MenuCategory(menu, mains, 1, null),
+                new MenuCategory(menu, drinks, 2, null)));
         kitchen = stations.save(new PreparationStation("Küche", PreparationStation.Type.KITCHEN, true, true, 4));
         bar = stations.save(new PreparationStation("Schänke", PreparationStation.Type.BAR, true, true, 2));
         rules.save(new RoutingRule(kitchen, RoutingRule.TargetType.CATEGORY, mains.getId(), true));

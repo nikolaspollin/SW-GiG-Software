@@ -2,6 +2,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { APIRequestContext, expect, test } from '@playwright/test';
 import {
     addItem,
+    archiveGuestMenu,
     createGuestMenu,
     emptyCart,
     expectNoAccessibilityViolations,
@@ -17,6 +18,10 @@ test.beforeEach(async ({ request }) => {
     menu ??= await createGuestMenu(request);
     await emptyCart(request, 'demo-table-1');
     await emptyCart(request, 'demo-table-2');
+});
+
+test.afterAll(async ({ request }) => {
+    await archiveGuestMenu(request, menu);
 });
 
 function today(): string {

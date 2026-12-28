@@ -4,7 +4,8 @@ import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, provideRouter, Router } from '@angular/router';
 import { BehaviorSubject } from 'rxjs';
 import { Order } from '../order/order-api';
-import { Cart, CartApi, Product } from './cart-api';
+import type { Product } from '../shared/order-item-editor/order-item-models';
+import { Cart, CartApi } from './cart-api';
 import { CartPage } from './cart-page';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
@@ -120,7 +121,9 @@ describe('CartPage', () => {
         const fixture = TestBed.createComponent(CartPage);
         await fixture.whenStable();
 
-        expect((fixture.nativeElement as HTMLElement).textContent).toContain('Scan the QR code');
+        const element = fixture.nativeElement as HTMLElement;
+        expect(element.textContent).toContain('Scan the QR code');
+        expect(element.querySelector('a[href="/menu"]')?.textContent?.trim()).toBe('Back to menu');
         http.expectNone((request) => request.url.startsWith('/api/'));
     });
 

@@ -9,22 +9,22 @@ import {
     viewChild,
 } from '@angular/core';
 import { form, FormField, max, maxLength, min, required, validate } from '@angular/forms/signals';
-import { CartItem, ItemInput, Product } from './cart-api';
-import { GUEST_EDITOR_TEXTS } from './item-editor-texts';
+import { ENGLISH_EDITOR_TEXTS } from './order-item-editor-texts';
+import type { CartItem, ItemInput, Product } from './order-item-models';
 
 // Without an initial item the editor adds a new item, otherwise it edits the given one.
 @Component({
-    selector: 'app-item-editor',
+    selector: 'app-order-item-editor',
     imports: [FormField],
-    templateUrl: './item-editor.html',
-    styleUrl: './item-editor.css',
+    templateUrl: './order-item-editor.html',
+    styleUrl: './order-item-editor.css',
 })
-export class ItemEditor {
+export class OrderItemEditor {
     readonly product = input.required<Product>();
     readonly initial = input<CartItem | null>(null);
     readonly busy = input(false);
-    // Guests and service staff use the same editor in different languages.
-    readonly texts = input(GUEST_EDITOR_TEXTS);
+    // Callers choose the editor language to match their page.
+    readonly texts = input(ENGLISH_EDITOR_TEXTS);
     readonly saved = output<ItemInput>();
     readonly cancelled = output<void>();
 

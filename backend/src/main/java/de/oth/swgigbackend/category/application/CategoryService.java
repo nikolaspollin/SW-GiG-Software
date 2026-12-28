@@ -4,7 +4,7 @@ import de.oth.swgigbackend.category.api.CategoryRequest;
 import de.oth.swgigbackend.category.api.CategoryResponse;
 import de.oth.swgigbackend.category.domain.Category;
 import de.oth.swgigbackend.category.persistence.CategoryRepository;
-import de.oth.swgigbackend.menu.api.MenuResponse;
+import de.oth.swgigbackend.menu.api.dto.MenuResponse;
 import de.oth.swgigbackend.menu.domain.LifecycleStatus;
 import de.oth.swgigbackend.menu.persistence.MenuCategoryRepository;
 import org.springframework.stereotype.Service;

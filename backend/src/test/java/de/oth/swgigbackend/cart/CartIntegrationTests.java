@@ -1,6 +1,7 @@
 package de.oth.swgigbackend.cart;
 
 import com.jayway.jsonpath.JsonPath;
+import de.oth.swgigbackend.menu.application.GuestMenuService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -24,6 +25,7 @@ import java.util.concurrent.Executors;
 import java.util.stream.IntStream;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -53,6 +55,9 @@ class CartIntegrationTests {
     @MockitoBean
     CartCatalog catalog;
 
+    @MockitoBean
+    GuestMenuService guestMenuService;
+
     private CartCatalog.Product pasta;
 
     @BeforeEach
@@ -63,6 +68,7 @@ class CartIntegrationTests {
         pasta = new CartCatalog.Product(PASTA, "Pasta", new BigDecimal("12.50"), true, true, Map.of(CHEESE, cheese));
         var water = new CartCatalog.Product(WATER, "Water", new BigDecimal("3.20"), true, true, Map.of());
         when(catalog.products()).thenReturn(List.of(pasta, water));
+        when(guestMenuService.isOnCurrentMenu(any())).thenReturn(true);
     }
 
     @Test
@@ -106,6 +112,14 @@ class CartIntegrationTests {
                 .andExpect(jsonPath("$.total").value(0))
                 .andExpect(jsonPath("$.canSubmit").value(false));
         validateCart().andExpect(status().isUnprocessableEntity());
+    }
+
+    @Test
+    void guestsCannotAddProductsOutsideTheCurrentMenu() throws Exception {
+        when(guestMenuService.isOnCurrentMenu(PASTA)).thenReturn(false);
+
+        addPasta(1, 1).andExpect(status().isUnprocessableEntity());
+        assertThat(drafts.count()).isZero();
     }
 
     @Test

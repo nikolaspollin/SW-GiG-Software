@@ -2,7 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
-import { Product } from '../cart/cart-api';
+import type { Product } from '../shared/order-item-editor/order-item-models';
 import { TableDraft } from './service-draft-api';
 import { ServiceOrder } from './service-order-api';
 import { TableDraftPage } from './table-draft-page';
@@ -109,7 +109,7 @@ describe('TableDraftPage', () => {
         expect(element.textContent).toContain('Noch keine Positionen');
 
         click('Pasta hinzufügen');
-        expect(element.querySelector('app-item-editor h2')?.textContent).toContain(
+        expect(element.querySelector('app-order-item-editor h2')?.textContent).toContain(
             'Pasta hinzufügen',
         );
         const item = { productId: 'pasta', quantity: 2, note: 'Ohne Salz', extras: [] };

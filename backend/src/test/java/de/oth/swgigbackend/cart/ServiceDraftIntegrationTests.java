@@ -1,6 +1,7 @@
 package de.oth.swgigbackend.cart;
 
 import com.jayway.jsonpath.JsonPath;
+import de.oth.swgigbackend.menu.application.GuestMenuService;
 import de.oth.swgigbackend.security.WithManagerSession;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -56,6 +57,9 @@ class ServiceDraftIntegrationTests {
     CartCatalog catalog;
 
     @MockitoBean
+    GuestMenuService guestMenuService;
+
+    @MockitoBean
     OpenTables openTables;
 
     @BeforeEach
@@ -66,6 +70,7 @@ class ServiceDraftIntegrationTests {
                 new CartCatalog.Product(PASTA, "Pasta", new BigDecimal("12.50"), true, true, Map.of(CHEESE, cheese)),
                 new CartCatalog.Product(SOLD_OUT, "Pasta Trüffel", new BigDecimal("19.00"), true, false, Map.of()),
                 new CartCatalog.Product(INACTIVE, "Pasta Alt", new BigDecimal("9.00"), false, true, Map.of())));
+        when(guestMenuService.isOnCurrentMenu(PASTA)).thenReturn(true);
         // Session 1 is the one the guest token demo-table-1 belongs to.
         when(openTables.findAll()).thenReturn(IntStream.of(10, 2, 1)
                 .mapToObj(number -> new OpenTables.OpenTable(session(number), "Tisch " + number))
