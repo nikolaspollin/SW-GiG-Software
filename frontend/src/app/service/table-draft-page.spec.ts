@@ -62,6 +62,7 @@ const placedOrder: ServiceOrder = {
     },
     receipt: null,
     amendments: [],
+    clarifications: [],
 };
 
 describe('TableDraftPage', () => {

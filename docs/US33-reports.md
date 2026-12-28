@@ -46,6 +46,7 @@ Alle Routen liegen unter `/api/reports` und brauchen eine Anmeldung als `MANAGER
 | `POST /api/reports` | Auswertung anlegen: `{ "name": "Abendvergleich", "fromDate": "2026-12-01", "untilDate": "2026-12-07", "filters": [{ "field": "TABLE", "value": "Tisch 1" }] }`. Die Leitung wird als Owner gespeichert |
 | `PUT /api/reports/{id}` | Kriterien bearbeiten; zusätzlich die zuletzt gesehene `version` im Body |
 | `DELETE /api/reports/{id}` | Auswertung löschen (`204`); die Bestellungen bleiben erhalten |
+| `POST /api/reports/{id}/send` | Auswertung per E-Mail senden, siehe [US34](US34-report-email.md) |
 
 Fehlercodes:
 
@@ -53,6 +54,7 @@ Fehlercodes:
 - `401` nicht angemeldet, `403` falsche Rolle
 - `404` unbekannte Auswertung
 - `409` veraltete `version` oder gleichzeitige Änderung
+- `502`/`503` beim E-Mail-Versand, siehe [US34](US34-report-email.md)
 
 ## Berechtigungen
 
@@ -61,7 +63,7 @@ Fehlercodes:
 
 ## Frontend
 
-Die Seite `/admin/reports` zeigt die gespeicherten Auswertungen als Karten mit Name, Zeitraum, Filtern und Owner. Gesucht wird nach Name, sortiert nach Erstellt-Datum, Name oder Zeitraum; die Liste ist seitenweise. „Anzeigen“ öffnet rechts (auf kleinen Bildschirmen oberhalb) die Kennzahlen: Bestellungen mit QR-/Service-Aufteilung, QR-Anteil, Zeit bis zur Bestellung, häufige Extras und Korrekturen mit Status. „Neue Auswertung“ und „Bearbeiten“ öffnen ein Formular mit Name, Von/Bis-Datum, optionalem Tisch und optionaler Quelle; „Löschen“ fragt in einem Dialog nach. Das Formular zeigt Feldfehler direkt am Feld und Serverfehler wie eine veraltete Version im Formular.
+Die Seite `/admin/reports` zeigt die gespeicherten Auswertungen als Karten mit Name, Zeitraum, Filtern und Owner. Gesucht wird nach Name, sortiert nach Erstellt-Datum, Name oder Zeitraum; die Liste ist seitenweise. „Anzeigen“ öffnet rechts (auf kleinen Bildschirmen oberhalb) die Kennzahlen: Bestellungen mit QR-/Service-Aufteilung, QR-Anteil, Zeit bis zur Bestellung, häufige Extras und Korrekturen mit Status. „Neue Auswertung“ und „Bearbeiten“ öffnen ein Formular mit Name, Von/Bis-Datum, optionalem Tisch und optionaler Quelle; „Löschen“ fragt in einem Dialog nach. „Per E-Mail senden“ öffnet den Versand-Dialog aus [US34](US34-report-email.md). Das Formular zeigt Feldfehler direkt am Feld und Serverfehler wie eine veraltete Version im Formular.
 
 ## Lokal testen
 
@@ -99,4 +101,4 @@ curl -X POST http://localhost:8080/api/reports \
 
 - Extras lassen sich noch nicht über den Warenkorb bestellen (US13). Die Kennzahl ist auf die gespeicherten `OrderItem.extras` vorbereitet und zeigt sonst „Keine Extras bestellt“.
 - Bestellungen von vor US33 haben keinen `cartStartedAt`-Schnappschuss und zählen nicht zur Zeit bis zur Bestellung.
-- Versand per E-Mail: US34. KI-Zusammenfassungen und Maßnahmen: US39/US40.
+- Versand per E-Mail: [US34](US34-report-email.md). KI-Zusammenfassungen und Maßnahmen: US39/US40.

@@ -1,0 +1,40 @@
+<dialog
+    #dialog
+    [attr.aria-labelledby]="titleId"
+    [attr.aria-describedby]="descriptionId"
+    (cancel)="cancel($event)"
+>
+    <h2 [id]="titleId">Auswertung per E-Mail senden</h2>
+    <p [id]="descriptionId">
+        „{{ reportName() }}“ wird mit Zeitraum, Filtern und Kennzahlen an diese Adresse geschickt.
+    </p>
+    <form (submit)="send($event)" novalidate>
+        <fieldset [disabled]="busy()">
+            <div class="field">
+                <label [for]="recipientId">E-Mail-Adresse</label>
+                <input
+                    [id]="recipientId"
+                    type="email"
+                    autocomplete="off"
+                    autofocus
+                    [formField]="fields.recipient"
+                    [attr.aria-invalid]="showError()"
+                    [attr.aria-describedby]="recipientErrorId"
+                />
+                <p [id]="recipientErrorId" class="error" aria-live="polite">
+                    {{ showError() ? 'Bitte gib eine gültige E-Mail-Adresse ein.' : '' }}
+                </p>
+            </div>
+            @if (error()) {
+                <p class="error" role="alert">{{ error() }}</p>
+            }
+            <p role="status">{{ busy() ? 'Wird gesendet …' : '' }}</p>
+            <div class="actions">
+                <button type="button" (click)="cancel()" [disabled]="busy()">Abbrechen</button>
+                <button type="submit" class="primary" [disabled]="busy() || fields().invalid()">
+                    Senden
+                </button>
+            </div>
+        </fieldset>
+    </form>
+</dialog>

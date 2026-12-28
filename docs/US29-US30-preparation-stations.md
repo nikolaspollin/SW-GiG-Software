@@ -8,7 +8,7 @@ Unter `/preparation-tickets` bearbeiten Küche und Schänke ihre Aufträge getre
 
 Die ungefilterte Liste zeigt pro Station, wie viele Aufträge warten, in Arbeit oder servierbereit sind. Ein Auftrag zählt einmal, auch wenn er mehrere Positionen enthält. Die Kapazität gibt an, wie viele Aufträge das Team gleichzeitig bearbeiten kann. Bei einer Suche entfällt die Übersicht, weil die Treffer nur einen Teil der Arbeit zeigen.
 
-Die Leitung weist einer Station unter „Personal für Pause und Kapazität“ aktive Personen aus Küche bzw. Schänke zu. Eine Person kann mehrere Stationen betreuen. In der ungefilterten Auftragsliste können die zugewiesenen Personen und die Leitung die Kapazität ändern und neue Bestellungen pausieren oder wieder zulassen. Ohne Zuordnung kann das nur die Leitung. Die Bearbeitung bestehender Aufträge richtet sich weiterhin nach der Rolle.
+Die Leitung weist einer Station unter „Personal für Pause, Kapazität und Gruppenplanung“ aktive Personen aus Küche bzw. Schänke zu. Eine Person kann mehrere Stationen betreuen. In der ungefilterten Auftragsliste können die zugewiesenen Personen und die Leitung [Gruppen planen](US31-US32-batches.md), die Kapazität ändern und neue Bestellungen pausieren oder wieder zulassen. Ohne Zuordnung kann das nur die Leitung. Die Bearbeitung bestehender Aufträge richtet sich weiterhin nach der Rolle.
 
 ## Geschäftsmodell
 

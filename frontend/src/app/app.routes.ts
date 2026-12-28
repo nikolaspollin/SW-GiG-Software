@@ -95,6 +95,13 @@ export const routes: AppRoute[] = [
         loadComponent: () => import('./feedback/follow-ups-page').then((m) => m.FollowUpsPage),
     },
     {
+        path: 'service/clarifications',
+        title: 'Rückfragen | GIG',
+        canActivate: [roleGuard('SERVICE', 'MANAGER')],
+        loadComponent: () =>
+            import('./service/clarification-list-page').then((m) => m.ClarificationListPage),
+    },
+    {
         path: 'menu',
         title: 'Speisekarte | GIG',
         data: { guestHeaderTitle: 'Speisekarte' },

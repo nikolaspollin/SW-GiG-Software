@@ -23,6 +23,7 @@ const order: ServiceOrder = {
     },
     receipt: null,
     amendments: [],
+    clarifications: [],
 };
 const pending: Amendment = {
     id: 'amendment-1',

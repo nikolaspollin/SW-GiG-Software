@@ -21,6 +21,7 @@ import {
 } from './amendment-api';
 import { AmendmentEditor } from './amendment-editor';
 import { AmendmentSummary } from './amendment-summary';
+import { OrderClarifications } from './order-clarifications';
 import { serviceErrorMessage } from './service-draft-api';
 import { ServiceOrder, ServiceOrderApi } from './service-order-api';
 
@@ -34,10 +35,10 @@ interface OpenEditor {
     amendment: Amendment | null;
 }
 
-/** What the table has ordered so far, with its confirmations and corrections. */
+/** What the table has ordered so far, with its confirmations, corrections and clarifications. */
 @Component({
     selector: 'app-table-orders',
-    imports: [AmendmentEditor, AmendmentSummary, DatePipe],
+    imports: [AmendmentEditor, AmendmentSummary, DatePipe, OrderClarifications],
     template: `
         <section aria-labelledby="orders-title">
             <h2 id="orders-title" tabindex="-1" #heading>Bestellungen des Tisches</h2>
@@ -97,6 +98,7 @@ interface OpenEditor {
                             }
                         </div>
                     }
+                    <app-order-clarifications [entry]="entry" (changed)="reload()" />
                     @if (editor(); as open) {
                         @if (open.order.id === entry.order.id) {
                             <app-amendment-editor
@@ -172,12 +174,12 @@ export class TableOrders {
     // Keeps the order as it was opened, so loading the orders again does not reset the form.
     readonly editor = signal<OpenEditor | null>(null);
     readonly locked = computed(() => this.busy() || !!this.editor());
-    private readonly amended = signal(0);
+    private readonly changes = signal(0);
     readonly formatPrice = euro.format;
     private readonly request = computed(() => ({
         sessionId: this.sessionId(),
         revision: this.revision(),
-        amended: this.amended(),
+        changes: this.changes(),
     }));
 
     constructor() {
@@ -193,6 +195,10 @@ export class TableOrders {
         this.message.set('');
         this.error.set('');
         this.editor.set({ order, amendment });
+    }
+
+    reload() {
+        this.changes.update((count) => count + 1);
     }
 
     closeEditor() {
@@ -224,7 +230,7 @@ export class TableOrders {
             .subscribe({
                 next: ({ status }) => {
                     this.message.set(`Korrektur: ${AMENDMENT_STATUS[status]}.`);
-                    this.amended.update((count) => count + 1);
+                    this.reload();
                     this.closeEditor();
                 },
                 error: (error: unknown) =>
