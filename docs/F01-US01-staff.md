@@ -10,7 +10,8 @@ Zugriff: `@PreAuthorize("hasRole('MANAGER')")` über `StaffController`, andere R
 |---------|------|----------|
 | `GET` | `/api/staff?name=&role=&active=&page=&size=` | Seite (`PagedModel`), sortiert nach Name (ohne Groß-/Kleinschreibung) |
 | `GET` | `/api/staff/{id}` | eine Person |
-| `POST` | `/api/staff` | anlegen → `201` |
+| `POST` | `/api/staff` | anlegen und einladen → `201` |
+| `POST` | `/api/staff/{id}/invitation` | Einladung erneut senden (siehe [F01 / US02](F01-US02-invitation-account.md)) |
 | `PUT` | `/api/staff/{id}` | bearbeiten |
 | `DELETE` | `/api/staff/{id}` | deaktivieren → `204` (es wird nichts gelöscht) |
 
@@ -20,13 +21,12 @@ Beispiel `POST /api/staff`:
 {
   "name": "Lena Leitung",
   "email": "lena@gig.local",
-  "initialPassword": "lena-start-1",
   "active": true,
   "roles": ["MANAGER", "SERVICE"]
 }
 ```
 
-`PUT` hat dieselben Felder ohne `initialPassword`. Die Antwort enthält `id`, `name`, `email`, `active` und `roles`, nie das Passwort oder den Hash.
+`PUT` hat dieselben Felder. Die Antwort enthält zusätzlich `id` und `invitation` (Stand der Einladung, `null` sobald die Person ein Passwort hat), nie das Passwort oder den Hash.
 
 Suchparameter: `name` (Teiltext), `role` (eine Rolle), `active` (`true`/`false`), `page` (ab 0), `size` (1 bis 50, Standard 20). Alle sind optional.
 
@@ -35,9 +35,9 @@ Suchparameter: `name` (Teiltext), `role` (eine Rolle), `active` (`true`/`false`)
 | Fall | Antwort |
 |------|---------|
 | E-Mail schon vergeben (Groß-/Kleinschreibung egal) | `409` |
-| unbekannte Rolle, keine Rolle, ungültige E-Mail, Passwort kürzer als 8 Zeichen oder länger als 72 Bytes (BCrypt-Grenze, Umlaute zählen doppelt; Meldung „Das Passwort ist zu lang.“) | `400` |
+| unbekannte Rolle, keine Rolle, ungültige E-Mail | `400` |
 | Person nicht gefunden | `404` |
-| letzte aktive Leitung deaktivieren oder ihr die Rolle `MANAGER` nehmen | `409` |
+| letzte aktive Leitung deaktivieren oder ihr die Rolle `MANAGER` nehmen (eingeladene Personen ohne Passwort zählen nicht mit) | `409` |
 
 Fehler kommen als `ProblemDetail`. Der Text in `detail` ist deutsch und kann direkt angezeigt werden.
 
@@ -68,6 +68,6 @@ flowchart LR
 - `staff-page.spec.ts`, `staff-editor.spec.ts`: Angular-Unit-Tests.
 - `e2e/staff.spec.ts`: kompletter Ablauf im Browser inkl. AXE-Prüfung und einer zweiten, parallel angemeldeten Leitung, die nach dem Deaktivieren sofort zum Login muss.
 
-## Später (US02)
+## Passwort und eigenes Konto
 
-Statt eines Startpassworts bekommt neues Personal eine Einladung per E-Mail mit einem ablaufenden Einmal-Link. Das eigene Konto (Name, Passwort) pflegt dann jede Person selbst.
+Die Leitung vergibt kein Passwort. Neues Personal bekommt eine Einladung per E-Mail und pflegt Name und Passwort danach selbst, siehe [F01 / US02](F01-US02-invitation-account.md).

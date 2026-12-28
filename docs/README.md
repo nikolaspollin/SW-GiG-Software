@@ -5,6 +5,7 @@
 - [Anmeldung und Rollen (T01 / US41)](T01-US41-login.md)
 - [Warenkorb (US17)](US17-cart.md)
 - [Personal und Rollen verwalten (F01 / US01)](F01-US01-staff.md)
+- [Einladung und eigenes Konto (F01 / US02)](F01-US02-invitation-account.md)
 - [Bestellentwurf durch den Service (US18)](US18-service-draft.md)
 - [Bestellung abschicken (US19)](US19-order.md)
 - [Bestellung durch den Service und Bestätigung per E-Mail (US20)](US20-service-order.md)

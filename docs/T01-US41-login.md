@@ -71,6 +71,7 @@ Die Regeln sind zweistufig („mehrschichtige Absicherung“ aus der Security-Vo
    |------|-------|
    | `/auth/login`, `/error` | offen |
    | `/order-drafts/**`, `/orders/**` und `/feedback/**` | Gäste nutzen Warenkorb, Bestellung und Feedback mit dem Tisch-Token im Header `Authorization`. Der Browser schickt diesen Header nie von sich aus mit, deshalb ist CSRF hier nicht nötig. |
+   | `/invitations/**` (Einladung annehmen) | offen, mit CSRF-Prüfung. Eingeladene Personen haben noch kein Passwort, der Controller prüft das Token aus der E-Mail (siehe [F01 / US02](F01-US02-invitation-account.md)). |
    | alles andere | angemeldet (sonst `401`) |
 
 2. **Regel pro Endpunkt** mit `@PreAuthorize` direkt am eigenen Controller (`@EnableMethodSecurity` ist aktiv). Falsche Rolle → `403`. Die Annotation über der Klasse gilt für alle Methoden. Eine Annotation an einer Methode ersetzt die der Klasse.
