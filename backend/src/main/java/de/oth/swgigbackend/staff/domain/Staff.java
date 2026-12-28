@@ -11,6 +11,7 @@ import jakarta.persistence.JoinTable;
 import jakarta.persistence.ManyToMany;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
+import org.hibernate.annotations.ColumnDefault;
 
 import java.util.HashSet;
 import java.util.Locale;
@@ -37,6 +38,11 @@ public class Staff {
     @Column(nullable = false)
     private boolean active = true;
 
+    // Accounts already in the database start with notifications disabled.
+    @ColumnDefault("false")
+    @Column(nullable = false)
+    private boolean procurementContact;
+
     // Roles are needed on every request to check permissions, so they are loaded with the staff member.
     @ManyToMany(fetch = FetchType.EAGER)
     @JoinTable(name = "staff_roles",
@@ -62,11 +68,13 @@ public class Staff {
     public String getEmail() { return email; }
     public String getPasswordHash() { return passwordHash; }
     public boolean isActive() { return active; }
+    public boolean isProcurementContact() { return procurementContact; }
     public Set<Role> getRoles() { return Set.copyOf(roles); }
 
     public void setName(String name) { this.name = name; }
     public void setEmail(String email) { this.email = normalizeEmail(email); }
     public void setPasswordHash(String passwordHash) { this.passwordHash = passwordHash; }
     public void setActive(boolean active) { this.active = active; }
+    public void setProcurementContact(boolean procurementContact) { this.procurementContact = procurementContact; }
     public void setRoles(Set<Role> roles) { this.roles = new HashSet<>(roles); }
 }

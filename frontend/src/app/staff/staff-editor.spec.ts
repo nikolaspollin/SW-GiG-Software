@@ -7,6 +7,7 @@ const member: StaffMember = {
     name: 'Anna Service',
     email: 'anna@gig.local',
     active: true,
+    procurementContact: true,
     roles: ['SERVICE', 'BAR'],
 };
 
@@ -56,12 +57,14 @@ describe('StaffEditor', () => {
         setValue('#staff-password', 'secret-pass');
         toggle('Küche');
         toggle('Service');
+        toggle('E-Mail bei ausverkauften Produkten erhalten');
         submit();
 
         expect(created).toHaveBeenCalledWith({
             name: 'Ben Küche',
             email: 'ben@gig.local',
             active: true,
+            procurementContact: true,
             roles: ['SERVICE', 'KITCHEN'],
             initialPassword: 'secret-pass',
         });
@@ -111,12 +114,14 @@ describe('StaffEditor', () => {
 
         toggle('Schänke');
         toggle('Konto aktiv');
+        toggle('E-Mail bei ausverkauften Produkten erhalten');
         submit();
 
         expect(updated).toHaveBeenCalledWith({
             name: 'Anna Service',
             email: 'anna@gig.local',
             active: false,
+            procurementContact: false,
             roles: ['SERVICE'],
         });
     });

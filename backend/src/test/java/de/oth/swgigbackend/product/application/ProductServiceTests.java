@@ -9,6 +9,8 @@ import de.oth.swgigbackend.product.api.ProductRequest;
 import de.oth.swgigbackend.product.domain.Product;
 import de.oth.swgigbackend.product.persistence.ProductRepository;
 import org.junit.jupiter.api.Test;
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import java.math.BigDecimal;
 import java.util.Optional;
@@ -27,7 +29,8 @@ class ProductServiceTests {
     private final UUID categoryId = UUID.randomUUID();
     private final ProductRepository products = mock(ProductRepository.class);
     private final CategoryRepository categories = mock(CategoryRepository.class);
-    private final ProductService service = new ProductService(products, categories);
+    private final ApplicationEventPublisher events = mock(ApplicationEventPublisher.class);
+    private final ProductService service = new ProductService(products, categories, events);
 
     // Saving an edit can change the fixed price, availability and owning category together.
     @Test
@@ -46,6 +49,10 @@ class ProductServiceTests {
         assertThat(response.available()).isFalse();
         assertThat(response.category().id()).isEqualTo(destinationId);
         assertThat(product.getCategory()).isSameAs(destination);
+
+        // Saving the same unavailable state again does not announce a second stockout.
+        service.updateProduct(productId, request);
+        verify(events).publishEvent(new ProductSoldOut(productId, "Cappuccino"));
     }
 
     // A product must reference a category that already exists.
@@ -97,8 +104,10 @@ class ProductServiceTests {
         verify(products, never()).delete(any());
     }
 
-    private static Product product(Category category) {
-        return new Product("Cappuccino", null, new BigDecimal("3.20"), LifecycleStatus.ACTIVE, true, category);
+    private Product product(Category category) {
+        var product = new Product("Cappuccino", null, new BigDecimal("3.20"), LifecycleStatus.ACTIVE, true, category);
+        ReflectionTestUtils.setField(product, "id", productId);
+        return product;
     }
 
     private static Category category(UUID id, LifecycleStatus status) {

@@ -57,10 +57,11 @@ class StaffControllerTests {
     @Test
     void createsStaffWithHashedPasswordAndNormalizedEmail() throws Exception {
         create(new StaffCreateRequest("Anna Service", "Anna@Test.Local", "secret-pass", true,
-                Set.of(Role.Name.SERVICE, Role.Name.BAR)))
+                Set.of(Role.Name.SERVICE, Role.Name.BAR), null))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.id").isNotEmpty())
                 .andExpect(jsonPath("$.email").value("anna@test.local"))
+                .andExpect(jsonPath("$.procurementContact").value(false))
                 .andExpect(jsonPath("$.roles[0]").value("SERVICE"))
                 .andExpect(jsonPath("$.roles[1]").value("BAR"))
                 .andExpect(jsonPath("$.password").doesNotExist())
@@ -86,34 +87,34 @@ class StaffControllerTests {
                          "active":true,"roles":["CHEF"]}"""))
                 .andExpect(status().isBadRequest());
 
-        create(new StaffCreateRequest("X", "x@test.local", "secret-pass", true, Set.of()))
+        create(new StaffCreateRequest("X", "x@test.local", "secret-pass", true, Set.of(), null))
                 .andExpect(status().isBadRequest());
     }
 
     @Test
     void rejectsInvalidEmailAndShortPassword() throws Exception {
-        create(new StaffCreateRequest("X", "not-an-email", "secret-pass", true, Set.of(Role.Name.BAR)))
+        create(new StaffCreateRequest("X", "not-an-email", "secret-pass", true, Set.of(Role.Name.BAR), null))
                 .andExpect(status().isBadRequest());
-        create(new StaffCreateRequest("X", "x@test.local", "short", true, Set.of(Role.Name.BAR)))
+        create(new StaffCreateRequest("X", "x@test.local", "short", true, Set.of(Role.Name.BAR), null))
                 .andExpect(status().isBadRequest());
     }
 
     @Test
     void rejectsPasswordLongerThan72BytesWithReadableMessage() throws Exception {
         // 40 characters, but 80 bytes: each umlaut takes two bytes in UTF-8.
-        create(new StaffCreateRequest("X", "x@test.local", "ä".repeat(40), true, Set.of(Role.Name.BAR)))
+        create(new StaffCreateRequest("X", "x@test.local", "ä".repeat(40), true, Set.of(Role.Name.BAR), null))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.detail").value("Das Passwort ist zu lang."));
         assertThat(staff.findByEmail("x@test.local")).isEmpty();
 
-        create(new StaffCreateRequest("X", "x@test.local", "a".repeat(72), true, Set.of(Role.Name.BAR)))
+        create(new StaffCreateRequest("X", "x@test.local", "a".repeat(72), true, Set.of(Role.Name.BAR), null))
                 .andExpect(status().isCreated());
     }
 
     @Test
-    void updatesNameEmailAndRoles() throws Exception {
+    void updatesStaffDetails() throws Exception {
         var id = createdId(request("Ben", "ben@test.local", Role.Name.SERVICE));
-        var update = new StaffUpdateRequest("Ben Bar", "ben.bar@test.local", true, Set.of(Role.Name.BAR));
+        var update = new StaffUpdateRequest("Ben Bar", "ben.bar@test.local", true, Set.of(Role.Name.BAR), true);
 
         mvc.perform(put("/staff/{id}", id).contentType(MediaType.APPLICATION_JSON)
                         .content(json.writeValueAsString(update)))
@@ -123,6 +124,7 @@ class StaffControllerTests {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.name").value("Ben Bar"))
                 .andExpect(jsonPath("$.email").value("ben.bar@test.local"))
+                .andExpect(jsonPath("$.procurementContact").value(true))
                 .andExpect(jsonPath("$.roles.length()").value(1))
                 .andExpect(jsonPath("$.roles[0]").value("BAR"));
     }
@@ -131,7 +133,7 @@ class StaffControllerTests {
     void rejectsUpdateToEmailOfAnotherPerson() throws Exception {
         createdId(request("Anna", "anna@test.local", Role.Name.SERVICE));
         var id = createdId(request("Ben", "ben@test.local", Role.Name.SERVICE));
-        var update = new StaffUpdateRequest("Ben", "anna@test.local", true, Set.of(Role.Name.SERVICE));
+        var update = new StaffUpdateRequest("Ben", "anna@test.local", true, Set.of(Role.Name.SERVICE), null);
 
         mvc.perform(put("/staff/{id}", id).contentType(MediaType.APPLICATION_JSON)
                         .content(json.writeValueAsString(update)))
@@ -159,7 +161,7 @@ class StaffControllerTests {
                 .andExpect(jsonPath("$.detail").value(containsString("Leitung")));
 
         var withoutManagerRole = new StaffUpdateRequest("Demo Manager", "manager@gig.local", true,
-                Set.of(Role.Name.SERVICE));
+                Set.of(Role.Name.SERVICE), null);
         mvc.perform(put("/staff/{id}", demoManager).contentType(MediaType.APPLICATION_JSON)
                         .content(json.writeValueAsString(withoutManagerRole)))
                 .andExpect(status().isConflict());
@@ -209,7 +211,7 @@ class StaffControllerTests {
     }
 
     private static StaffCreateRequest request(String name, String email, Role.Name... roles) {
-        return new StaffCreateRequest(name, email, "secret-pass", true, Set.of(roles));
+        return new StaffCreateRequest(name, email, "secret-pass", true, Set.of(roles), null);
     }
 
     private ResultActions create(StaffCreateRequest request) throws Exception {

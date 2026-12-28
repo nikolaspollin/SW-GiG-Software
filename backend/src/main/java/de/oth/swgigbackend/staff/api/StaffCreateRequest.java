@@ -15,4 +15,5 @@ public record StaffCreateRequest(@NotBlank @Size(max = 120) String name,
                                  // The upper limit is checked in bytes by StaffService, because BCrypt counts bytes.
                                  @NotBlank @Size(min = 8) String initialPassword,
                                  @NotNull Boolean active,
-                                 @NotEmpty Set<@NotNull Name> roles) {}
+                                 @NotEmpty Set<@NotNull Name> roles,
+                                 Boolean procurementContact) {}

@@ -10,6 +10,7 @@ import de.oth.swgigbackend.product.api.ProductRequest;
 import de.oth.swgigbackend.product.api.ProductResponse;
 import de.oth.swgigbackend.product.domain.Product;
 import de.oth.swgigbackend.product.persistence.ProductRepository;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -22,10 +23,13 @@ import java.util.UUID;
 public class ProductService {
     private final ProductRepository productRepository;
     private final CategoryRepository categoryRepository;
+    private final ApplicationEventPublisher events;
 
-    public ProductService(ProductRepository productRepository, CategoryRepository categoryRepository) {
+    public ProductService(ProductRepository productRepository, CategoryRepository categoryRepository,
+                          ApplicationEventPublisher events) {
         this.productRepository = productRepository;
         this.categoryRepository = categoryRepository;
+        this.events = events;
     }
 
     @Transactional(readOnly = true)
@@ -79,9 +83,12 @@ public class ProductService {
         if (!category.getId().equals(request.categoryId()))
             category = requireAssignableCategory(request.categoryId());
 
+        boolean wasAvailableForSale = product.isAvailable() && product.getLifecycleStatus() == LifecycleStatus.ACTIVE;
+
         // Database entry stays up to date as JPA object is requested through requireProduct
         product.update(request.name(), request.description(), request.price(),
                 request.lifecycleStatus(), request.available(), category);
+        publishSoldOutIfNeeded(product, wasAvailableForSale);
 
         return ProductResponse.from(product);
     }
@@ -92,12 +99,19 @@ public class ProductService {
         if (product.getLifecycleStatus() != LifecycleStatus.ACTIVE)
             throw new InactiveProductException();
 
+        boolean wasAvailableForSale = product.isAvailable();
         product.changeAvailability(available);
+        publishSoldOutIfNeeded(product, wasAvailableForSale);
     }
 
     @Transactional
     public void deleteProduct(UUID productId) {
         requireProduct(productId).archive();
+    }
+
+    private void publishSoldOutIfNeeded(Product product, boolean wasAvailableForSale) {
+        if (wasAvailableForSale && !product.isAvailable() && product.getLifecycleStatus() == LifecycleStatus.ACTIVE)
+            events.publishEvent(new ProductSoldOut(product.getId(), product.getName()));
     }
 
     private Product requireProduct(UUID productId) {
