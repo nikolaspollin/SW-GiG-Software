@@ -1,24 +1,32 @@
 <main>
+    @let canManage = canManageProducts();
+
     <header class="page-header">
         <div>
-            <p class="eyebrow">Verwaltung / Speisekarten</p>
-            <h1 tabindex="-1" #heading>Produkte verwalten</h1>
+            @if (canManage) {
+                <p class="eyebrow">Verwaltung / Speisekarten</p>
+            }
+            <h1 tabindex="-1" #heading>
+                {{ canManage ? 'Produkte verwalten' : 'Produktverfügbarkeit' }}
+            </h1>
         </div>
         <div class="actions">
             <button type="button" (click)="reload()" [disabled]="busy()">Aktualisieren</button>
-            <button
-                type="button"
-                class="primary"
-                (click)="create($event)"
-                [disabled]="
-                    busy() ||
-                    items() === null ||
-                    !hasAssignableCategory() ||
-                    editor()?.entity === null
-                "
-            >
-                Neues Produkt
-            </button>
+            @if (canManage) {
+                <button
+                    type="button"
+                    class="primary"
+                    (click)="create($event)"
+                    [disabled]="
+                        busy() ||
+                        items() === null ||
+                        !hasAssignableCategory() ||
+                        editor()?.entity === null
+                    "
+                >
+                    Neues Produkt
+                </button>
+            }
         </div>
     </header>
 
@@ -28,10 +36,12 @@
     @if (error() && !editor()) {
         <p class="error feedback" role="alert">{{ error() }}</p>
     }
-    @if (categoryLoadError()) {
-        <p class="error feedback" role="alert">{{ categoryLoadError() }}</p>
-    } @else if (categories() && !hasAssignableCategory()) {
-        <p class="muted feedback">Lege zuerst eine Kategorie an, um neue Produkte zu erstellen.</p>
+    @if (canManage) {
+        @if (categoryLoadError()) {
+            <p class="error feedback" role="alert">{{ categoryLoadError() }}</p>
+        } @else if (categories() && !hasAssignableCategory()) {
+            <p class="muted feedback">Lege zuerst eine Kategorie an, um neue Produkte zu erstellen.</p>
+        }
     }
 
     <div class="workspace" [class.with-editor]="!!editor()">
@@ -53,15 +63,17 @@
             </div>
             <form class="filters" (submit)="search($event)">
                 <label>Name <input type="search" [formField]="filterForm.name" /></label>
-                <label>
-                    Status
-                    <select [formField]="filterForm.lifecycleStatus">
-                        <option value="">Alle</option>
-                        <option value="DRAFT">{{ statusLabels.DRAFT }}</option>
-                        <option value="ACTIVE">{{ statusLabels.ACTIVE }}</option>
-                        <option value="ARCHIVED">{{ statusLabels.ARCHIVED }}</option>
-                    </select>
-                </label>
+                @if (canManage) {
+                    <label>
+                        Status
+                        <select [formField]="filterForm.lifecycleStatus">
+                            <option value="">Alle</option>
+                            <option value="DRAFT">{{ statusLabels.DRAFT }}</option>
+                            <option value="ACTIVE">{{ statusLabels.ACTIVE }}</option>
+                            <option value="ARCHIVED">{{ statusLabels.ARCHIVED }}</option>
+                        </select>
+                    </label>
+                }
                 <label>
                     Verfügbarkeit
                     <select [formField]="filterForm.available">
@@ -81,12 +93,14 @@
                     >
                         <div class="card-heading">
                             <h3>{{ product.name }}</h3>
-                            <span
-                                class="badge"
-                                [class.active]="product.lifecycleStatus === 'ACTIVE'"
-                                [class.archived]="product.lifecycleStatus === 'ARCHIVED'"
-                                >{{ statusLabels[product.lifecycleStatus] }}</span
-                            >
+                            @if (canManage) {
+                                <span
+                                    class="badge"
+                                    [class.active]="product.lifecycleStatus === 'ACTIVE'"
+                                    [class.archived]="product.lifecycleStatus === 'ARCHIVED'"
+                                    >{{ statusLabels[product.lifecycleStatus] }}</span
+                                >
+                            }
                         </div>
                         <dl class="product-details">
                             <div>
@@ -114,23 +128,38 @@
                             </p>
                         } @else {
                             <div class="actions">
-                                <button
-                                    type="button"
-                                    (click)="edit(product, $event)"
-                                    [disabled]="busy() || categories() === null"
-                                    [attr.aria-label]="'Produkt ' + product.name + ' bearbeiten'"
-                                >
-                                    Bearbeiten
-                                </button>
-                                <button
-                                    type="button"
-                                    class="danger"
-                                    (click)="requestDelete(product)"
-                                    [disabled]="busy()"
-                                    [attr.aria-label]="'Produkt ' + product.name + ' löschen'"
-                                >
-                                    Löschen
-                                </button>
+                                @if (product.lifecycleStatus === 'ACTIVE') {
+                                    @let availabilityAction = product.available
+                                        ? 'Als ausverkauft markieren'
+                                        : 'Als verfügbar markieren';
+                                    <button
+                                        type="button"
+                                        (click)="changeAvailability(product, $event)"
+                                        [disabled]="busy() || !!editor()"
+                                        [attr.aria-label]="availabilityAction + ' – ' + product.name"
+                                    >
+                                        {{ availabilityAction }}
+                                    </button>
+                                }
+                                @if (canManage) {
+                                    <button
+                                        type="button"
+                                        (click)="edit(product, $event)"
+                                        [disabled]="busy() || categories() === null"
+                                        [attr.aria-label]="'Produkt ' + product.name + ' bearbeiten'"
+                                    >
+                                        Bearbeiten
+                                    </button>
+                                    <button
+                                        type="button"
+                                        class="danger"
+                                        (click)="requestDelete(product)"
+                                        [disabled]="busy()"
+                                        [attr.aria-label]="'Produkt ' + product.name + ' löschen'"
+                                    >
+                                        Löschen
+                                    </button>
+                                }
                             </div>
                         }
                     </article>
@@ -160,7 +189,7 @@
                 }
             }
         </section>
-        @if (editor(); as current) {
+        @if (canManage && editor(); as current) {
             @if (categories(); as options) {
                 <app-product-editor
                     [initial]="current.entity"
@@ -175,18 +204,20 @@
     </div>
 </main>
 
-<app-delete-dialog
-    [open]="pendingDelete() !== null"
-    title="Produkt löschen?"
-    [description]="
-        'Das Produkt „' +
-        pendingDelete()?.name +
-        '“ wird archiviert und ist anschließend nur noch lesbar.'
-    "
-    confirmLabel="Produkt löschen"
-    busyLabel="Produkt wird gelöscht …"
-    [busy]="busy()"
-    [error]="deleteError()"
-    (confirmed)="confirmDelete()"
-    (cancelled)="cancelDelete()"
-/>
+@if (canManageProducts()) {
+    <app-delete-dialog
+        [open]="pendingDelete() !== null"
+        title="Produkt löschen?"
+        [description]="
+            'Das Produkt „' +
+            pendingDelete()?.name +
+            '“ wird archiviert und ist anschließend nur noch lesbar.'
+        "
+        confirmLabel="Produkt löschen"
+        busyLabel="Produkt wird gelöscht …"
+        [busy]="busy()"
+        [error]="deleteError()"
+        (confirmed)="confirmDelete()"
+        (cancelled)="cancelDelete()"
+    />
+}

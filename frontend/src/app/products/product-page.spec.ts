@@ -2,6 +2,8 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
+import type { StaffRole } from '../auth/auth-models';
+import { AuthService } from '../auth/auth-service';
 import type { CategoryResponse } from '../categories/api/category-models';
 import type { ProductPageResponse, ProductRequest, ProductResponse } from './api/product-models';
 import { ProductEditor } from './editor/product-editor';
@@ -28,17 +30,25 @@ describe('ProductPage integration', () => {
     let fixture: ComponentFixture<ProductPage>;
     let http: HttpTestingController;
     let root: HTMLElement;
+    let role: StaffRole;
 
     beforeEach(() => {
+        role = 'MANAGER';
         TestBed.configureTestingModule({
             imports: [ProductPage],
-            providers: [provideHttpClient(), provideHttpClientTesting()],
+            providers: [
+                provideHttpClient(),
+                provideHttpClientTesting(),
+                {
+                    provide: AuthService,
+                    useValue: { hasAnyRole: (roles: readonly StaffRole[]) => roles.includes(role) },
+                },
+            ],
         });
 
         http = TestBed.inject(HttpTestingController);
         fixture = TestBed.createComponent(ProductPage);
         root = fixture.nativeElement;
-        fixture.detectChanges();
     });
 
     afterEach(() => http.verify());
@@ -66,6 +76,7 @@ describe('ProductPage integration', () => {
 
     // Product results and category choices come from their respective APIs.
     async function load(products: ProductResponse[], totalElements = products.length) {
+        fixture.detectChanges();
         expectPage(0).flush(pageResponse(products, 0, totalElements));
 
         const categoryRequest = await vi.waitFor(() =>
@@ -91,6 +102,35 @@ describe('ProductPage integration', () => {
         expect(active.textContent).toContain('Mit Milchschaum');
         expect(archived.querySelector('.badge')?.textContent?.trim()).toBe('Archiviert');
         expect(archived.querySelector('button')).toBeNull();
+    });
+
+    // Service staff get the active catalog, including sold-out products, with one action per card.
+    it('lets service staff restore product availability', async () => {
+        role = 'SERVICE';
+        fixture.detectChanges();
+
+        const activeOnly = '&lifecycleStatus=ACTIVE';
+        expectPage(0, activeOnly).flush(pageResponse([coffee]));
+        await settle();
+
+        http.expectNone('/api/categories');
+        expect(root.querySelector('.page-header button.primary')).toBeNull();
+
+        const [action] = root.querySelectorAll<HTMLButtonElement>('article button');
+        expect(root.querySelectorAll('article button')).toHaveLength(1);
+        expect(action.textContent?.trim()).toBe('Als verfügbar markieren');
+        action.click();
+
+        // The availability endpoint needs just the new state. The list reload keeps the active filter.
+        const change = http.expectOne({ method: 'PUT', url: '/api/products/coffee/availability' });
+        expect(change.request.body).toEqual({ available: true });
+        change.flush(null);
+
+        const refreshed = await vi.waitFor(() => expectPage(0, activeOnly));
+        refreshed.flush(pageResponse([{ ...coffee, available: true }]));
+        await settle();
+
+        expect(root.querySelector('article button')?.textContent?.trim()).toBe('Als ausverkauft markieren');
     });
 
     // Submit all three filters on the first page, then reuse them while browsing results.

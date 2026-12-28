@@ -1,5 +1,5 @@
 import { Routes } from '@angular/router';
-import { roleGuard } from './auth/auth-guard';
+import { roleGuard, signedInGuard } from './auth/auth-guard';
 
 export const routes: Routes = [
     { path: '', pathMatch: 'full', redirectTo: 'admin/menus' },
@@ -74,6 +74,12 @@ export const routes: Routes = [
         title: 'Bestellentwurf | GIG',
         canActivate: [roleGuard('SERVICE', 'MANAGER')],
         loadComponent: () => import('./service/table-draft-page').then((m) => m.TableDraftPage),
+    },
+    {
+        path: 'service/products',
+        title: 'Produktverfügbarkeit | GIG',
+        canActivate: [signedInGuard],
+        loadComponent: () => import('./products/product-page').then((m) => m.ProductPage),
     },
     {
         path: 'service/amendments',

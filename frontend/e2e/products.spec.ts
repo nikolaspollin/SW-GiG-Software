@@ -141,4 +141,9 @@ test('manager searches and pages through matching products', async ({ page, requ
     pagination.getByRole('button', { name: 'Zurück', exact: true }).click();
     await expect(names).toHaveCount(pageSize);
     await expect(names.first()).toHaveText(`${prefix} 01`);
+
+    // Making a product available removes it from the sold-out results and updates the count.
+    await list.getByRole('button', { name: `Als verfügbar markieren – ${prefix} 01`, exact: true }).click();
+    await expect(names.first()).toHaveText(`${prefix} 02`);
+    await expect(list.getByLabel(`${matches - 1} Produkte gefunden`, { exact: true })).toBeVisible();
 });
