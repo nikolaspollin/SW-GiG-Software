@@ -121,7 +121,9 @@ describe('CartPage', () => {
         const fixture = TestBed.createComponent(CartPage);
         await fixture.whenStable();
 
-        expect((fixture.nativeElement as HTMLElement).textContent).toContain('Scan the QR code');
+        const element = fixture.nativeElement as HTMLElement;
+        expect(element.textContent).toContain('Scan the QR code');
+        expect(element.querySelector('a[href="/menu"]')?.textContent?.trim()).toBe('Back to menu');
         http.expectNone((request) => request.url.startsWith('/api/'));
     });
 
