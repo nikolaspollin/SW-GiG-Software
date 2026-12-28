@@ -1,5 +1,6 @@
 package de.oth.swgigbackend.cart;
 
+import de.oth.swgigbackend.menu.application.GuestMenuService;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
@@ -29,12 +30,14 @@ public class CartService {
     private final OrderDraftRepository draftRepository;
     private final GuestSessionAccess guestSessionAccess;
     private final CartCatalog catalog;
+    private final GuestMenuService guestMenuService;
 
     public CartService(OrderDraftRepository draftRepository, GuestSessionAccess guestSessionAccess,
-                       CartCatalog catalog) {
+                       CartCatalog catalog, GuestMenuService guestMenuService) {
         this.draftRepository = draftRepository;
         this.guestSessionAccess = guestSessionAccess;
         this.catalog = catalog;
+        this.guestMenuService = guestMenuService;
     }
 
     // Reading never creates a cart. Until the first item is added an empty cart is returned.
@@ -69,7 +72,12 @@ public class CartService {
     }
 
     public CartDtos.DraftView addItem(String token, CartDtos.ItemInput input) {
-        return addItem(guestSessionAccess.requireOpenSession(token).id(), input);
+        var session = guestSessionAccess.requireOpenSession(token);
+        if (!guestMenuService.isOnCurrentMenu(input.productId())) {
+            throw unprocessable("This product is no longer on the current menu.");
+        }
+
+        return addItem(session.id(), input);
     }
 
     public CartDtos.DraftView addItem(UUID sessionId, CartDtos.ItemInput input) {

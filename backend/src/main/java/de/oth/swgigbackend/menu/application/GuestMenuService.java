@@ -53,6 +53,16 @@ public class GuestMenuService {
                 .orElseGet(() -> response(null, Page.empty(page.first())));
     }
 
+    @Transactional(readOnly = true)
+    public boolean isOnCurrentMenu(UUID productId) {
+        var now = LocalDateTime.now(RESTAURANT_ZONE);
+
+        return menuService.findActiveMenu(now)
+                .flatMap(servingMenu -> menuCategories.findByMenuIdAndProductId(servingMenu.menu().getId(), productId)
+                        .filter(assignment -> isVisible(assignment, servingMenu, now)))
+                .isPresent();
+    }
+
     private GuestMenuResponse menuPage(MenuService.ServingMenu servingMenu, LocalDateTime now, PageRequest page,
                                        UUID expectedMenuId) {
         var menu = servingMenu.menu();

@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import {
     addItem,
+    archiveGuestMenu,
     createGuestMenu,
     emptyCart,
     expectNoAccessibilityViolations,
@@ -14,6 +15,10 @@ test.beforeEach(async ({ request }) => {
     menu ??= await createGuestMenu(request);
     await emptyCart(request, 'demo-table-1');
     await emptyCart(request, 'demo-table-2');
+});
+
+test.afterAll(async ({ request }) => {
+    await archiveGuestMenu(request, menu);
 });
 
 test('service takes an order for a table and its guests see it', async ({

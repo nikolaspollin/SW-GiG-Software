@@ -23,9 +23,9 @@ npm start
 
 Danach `http://localhost:4200/cart#access=demo-table-1` öffnen. `demo-table-2` ist ein zweiter Tisch, `demo-closed-table` eine geschlossene Sitzung. Diese Zugänge gibt es nur im Profil `cart-demo`. Ohne das Profil antworten alle Warenkorb-Routen mit 503, bis der Gast-Login angebunden ist.
 
-Die Produkte kommen aus der Produktverwaltung (US11). Bestellbar sind aktive Produkte in aktiven Kategorien. Mit dem zusätzlichen Profil `demo-data` (`-Dspring-boot.run.profiles=cart-demo,demo-data`) gibt es Pasta und Mineralwasser samt Stationen, siehe [US19](US19-order.md).
+Die Produkte kommen aus der Produktverwaltung (US11). Gäste können aktive, verfügbare Produkte aus den gerade sichtbaren Kategorien der aktuellen Speisekarte hinzufügen. Mit dem zusätzlichen Profil `demo-data` (`-Dspring-boot.run.profiles=cart-demo,demo-data`) gibt es Pasta und Mineralwasser samt Stationen, siehe [US19](US19-order.md).
 
-Solange es die Menüseite noch nicht gibt, lassen sich Positionen über die API anlegen. Die Produkt-ID liefert `GET /api/products?name=Pasta`:
+Positionen lassen sich auch direkt über die API anlegen. Die Produkt-ID liefert `GET /api/guest/menu`:
 
 ```bash
 curl -X POST http://localhost:8080/api/order-drafts/current/items \
