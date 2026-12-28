@@ -16,7 +16,7 @@ Ein Fehler beim Versand ändert die Bestellung nicht. Wird dieselbe Bestellung w
 
 `EmailClient` versendet Textmails über die [Resend-API](https://resend.com/docs/api-reference/emails/send-email) und kann auch für andere Benachrichtigungen verwendet werden.
 
-Absender und API-Schlüssel stehen in der [Backend-Konfiguration](../backend/src/main/resources/application.properties) unter `gig.email.sender` und `gig.email.token`. Die folgenden Umgebungsvariablen können die Werte beim Start überschreiben.
+Absender steht in der [Backend-Konfiguration](../backend/src/main/resources/application.properties) unter `gig.email.sender`. Die folgenden Umgebungsvariablen können die Werte beim Start überschreiben.
 
 | Einstellung | Umgebungsvariable | Bedeutung |
 | --- | --- | --- |
