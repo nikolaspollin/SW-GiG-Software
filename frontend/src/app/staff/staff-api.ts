@@ -18,12 +18,18 @@ export interface StaffFields {
     roles: StaffRole[];
 }
 
-export interface StaffCreateFields extends StaffFields {
-    initialPassword: string;
-}
+// Null once the person has chosen a password.
+export type InvitationStatus = 'NOT_SENT' | 'SENT' | 'EXPIRED' | null;
+
+export const INVITATION_LABELS: Record<NonNullable<InvitationStatus>, string> = {
+    NOT_SENT: 'Einladung nicht gesendet',
+    SENT: 'Einladung offen',
+    EXPIRED: 'Einladung abgelaufen',
+};
 
 export interface StaffMember extends StaffFields {
     id: string;
+    invitation: InvitationStatus;
 }
 
 export interface StaffFilters {
@@ -54,12 +60,17 @@ export class StaffApi {
         return this.http.get<StaffMember>(`${this.url}/${id}`);
     }
 
-    create(fields: StaffCreateFields) {
+    create(fields: StaffFields) {
         return this.http.post<StaffMember>(this.url, fields);
     }
 
     update(id: string, fields: StaffFields) {
         return this.http.put<StaffMember>(`${this.url}/${id}`, fields);
+    }
+
+    // Sends a new link; the previous one stops working.
+    inviteAgain(id: string) {
+        return this.http.post<StaffMember>(`${this.url}/${id}/invitation`, null);
     }
 
     deactivate(id: string) {

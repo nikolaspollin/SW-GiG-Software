@@ -21,7 +21,8 @@ nav {
     gap: 0.5rem;
     margin-left: auto;
 }
-nav a {
+nav a,
+.account a {
     display: flex;
     align-items: center;
     min-height: 44px;
@@ -30,12 +31,14 @@ nav a {
     border-radius: 0.25rem;
     font-weight: 600;
 }
-nav a.active {
+nav a.active,
+.account a.active {
     border-bottom-color: white;
     background: rgb(255 255 255 / 12%);
 }
 .account {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 0.75rem;
     margin-left: auto;

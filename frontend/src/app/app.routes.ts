@@ -18,6 +18,18 @@ export const routes: AppRoute[] = [
         loadComponent: () => import('./auth/no-access-page').then((m) => m.NoAccessPage),
     },
     {
+        // Invited staff have no login yet, so this page has no guard.
+        path: 'invitation',
+        title: 'Einladung annehmen | GIG',
+        loadComponent: () => import('./account/invitation-page').then((m) => m.InvitationPage),
+    },
+    {
+        path: 'account',
+        title: 'Mein Konto | GIG',
+        canActivate: [roleGuard('MANAGER', 'SERVICE', 'KITCHEN', 'BAR')],
+        loadComponent: () => import('./account/account-page').then((m) => m.AccountPage),
+    },
+    {
         path: 'admin/menus',
         title: 'Menüs verwalten | GIG',
         canActivate: [roleGuard('MANAGER')],

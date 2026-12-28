@@ -1,0 +1,31 @@
+/* Card, fields and labels come from the login page; these rules only cover what it does not have. */
+form + form {
+    margin-top: 2rem;
+    padding-top: 1rem;
+    border-top: 1px solid #dce2dd;
+}
+
+.field p {
+    margin: 0;
+}
+
+.login p,
+dd {
+    overflow-wrap: anywhere;
+}
+
+dt {
+    color: #58645f;
+    font-size: 0.875rem;
+}
+
+dd {
+    margin: 0 0 0.5rem;
+}
+
+.button-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    font-weight: 600;
+}

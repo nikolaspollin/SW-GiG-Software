@@ -73,6 +73,10 @@
                             <dd>{{ member.email }}</dd>
                             <dt>Rollen</dt>
                             <dd>{{ roleNames(member) }}</dd>
+                            @if (member.invitation; as invitation) {
+                                <dt>Passwort</dt>
+                                <dd>Noch nicht festgelegt · {{ invitationLabels[invitation] }}</dd>
+                            }
                         </dl>
                         <div class="actions">
                             <button
@@ -83,6 +87,16 @@
                             >
                                 Bearbeiten
                             </button>
+                            @if (member.active && member.invitation) {
+                                <button
+                                    type="button"
+                                    (click)="inviteAgain(member, $event)"
+                                    [disabled]="busy()"
+                                    [attr.aria-label]="'Einladung senden: ' + member.name"
+                                >
+                                    Einladung senden
+                                </button>
+                            }
                             @if (member.active) {
                                 <button
                                     type="button"
@@ -129,8 +143,7 @@
                 [initial]="current.member"
                 [busy]="busy()"
                 [serverError]="error()"
-                (created)="create($event)"
-                (updated)="update($event)"
+                (saved)="save($event)"
                 (cancelled)="closeEditor()"
             />
         }

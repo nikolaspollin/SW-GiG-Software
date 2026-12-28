@@ -14,11 +14,11 @@ import { form, FormField, maxLength } from '@angular/forms/signals';
 import { firstValueFrom, type Observable } from 'rxjs';
 import { DeleteDialog } from '../shared/management/delete-dialog/delete-dialog';
 import {
+    INVITATION_LABELS,
     ROLE_LABELS,
     STAFF_ROLES,
     StaffApi,
     staffErrorMessage,
-    type StaffCreateFields,
     type StaffFields,
     type StaffFilters,
     type StaffMember,
@@ -27,6 +27,20 @@ import {
 import { StaffEditor } from './staff-editor';
 
 const EMPTY_FILTERS: StaffFilters = { name: '', role: '', active: '' };
+
+function inviteMessage(member: StaffMember): string {
+    return member.invitation === 'SENT'
+        ? `Die Einladung wurde an ${member.email} gesendet.`
+        : 'Die Einladung konnte nicht gesendet werden. Versuche es mit „Einladung senden“ noch einmal.';
+}
+
+// Someone without a password always needs to know what happens with the invitation.
+function saveMessage(member: StaffMember): string {
+    if (!member.invitation) return 'Person gespeichert.';
+    if (!member.active)
+        return 'Person gespeichert. Sende die Einladung, sobald das Konto aktiv ist.';
+    return `Person gespeichert. ${member.invitation === 'SENT' ? 'Die Einladung ist unterwegs.' : 'Sende die Einladung mit „Einladung senden“.'}`;
+}
 
 /** Manager page to search, create, edit and deactivate staff accounts. */
 @Component({
@@ -48,6 +62,7 @@ export class StaffPage implements OnInit {
 
     readonly roles = STAFF_ROLES;
     readonly roleLabels = ROLE_LABELS;
+    readonly invitationLabels = INVITATION_LABELS;
     readonly results = signal<StaffResultPage | null>(null);
     readonly editor = signal<{ member: StaffMember | null } | null>(null);
     readonly pendingDeactivation = signal<StaffMember | null>(null);
@@ -105,13 +120,30 @@ export class StaffPage implements OnInit {
         this.restoreFocus(this.editorTrigger);
     }
 
-    async create(fields: StaffCreateFields) {
-        await this.saveWith(this.api.create(fields));
+    async save(fields: StaffFields) {
+        const member = this.editor()?.member;
+        const request = member ? this.api.update(member.id, fields) : this.api.create(fields);
+        let saved: StaffMember | null = null;
+        await this.run(
+            request,
+            (result) => {
+                saved = result;
+                this.editor.set(null);
+            },
+            'Die Person konnte nicht gespeichert werden.',
+        );
+        if (saved) await this.reloadWith(saveMessage(saved), this.editorTrigger);
     }
 
-    async update(fields: StaffFields) {
-        const member = this.editor()?.member;
-        if (member) await this.saveWith(this.api.update(member.id, fields));
+    async inviteAgain(member: StaffMember, event: Event) {
+        const trigger = event.currentTarget as HTMLElement;
+        let invited: StaffMember | null = null;
+        await this.run(
+            this.api.inviteAgain(member.id),
+            (result) => (invited = result),
+            'Die Einladung konnte nicht gesendet werden.',
+        );
+        if (invited) await this.reloadWith(inviteMessage(invited), trigger);
     }
 
     requestDeactivation(member: StaffMember) {
@@ -138,26 +170,16 @@ export class StaffPage implements OnInit {
         );
         if (done) {
             if (this.editor()?.member?.id === member.id) this.editor.set(null);
-            await this.load(this.results()?.page.number ?? 0);
-            if (!this.destroyRef.destroyed) {
-                this.message.set(`„${member.name}“ wurde deaktiviert.`);
-                this.restoreFocus(null);
-            }
+            await this.reloadWith(`„${member.name}“ wurde deaktiviert.`, null);
         }
     }
 
-    private async saveWith(request: Observable<StaffMember>) {
-        const saved = await this.run(
-            request,
-            () => this.editor.set(null),
-            'Die Person konnte nicht gespeichert werden.',
-        );
-        if (saved) {
-            await this.load(this.results()?.page.number ?? 0);
-            if (!this.destroyRef.destroyed) {
-                this.message.set('Person gespeichert.');
-                this.restoreFocus(this.editorTrigger);
-            }
+    // Loading clears the message, so it is set afterwards.
+    private async reloadWith(message: string, focus: HTMLElement | null) {
+        await this.load(this.results()?.page.number ?? 0);
+        if (!this.destroyRef.destroyed) {
+            this.message.set(message);
+            this.restoreFocus(focus);
         }
     }
 

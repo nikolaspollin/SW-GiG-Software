@@ -36,6 +36,7 @@
         </nav>
         <div class="account">
             <span>{{ authUser.name }}</span>
+            <a routerLink="/account" routerLinkActive="active" ariaCurrentWhenActive="page">Mein Konto</a>
             <button type="button" class="logout" (click)="logout()">Abmelden</button>
         </div>
     }

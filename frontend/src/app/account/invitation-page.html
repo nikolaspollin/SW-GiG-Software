@@ -1,0 +1,71 @@
+<main class="login" aria-labelledby="invitation-title">
+    <h1 id="invitation-title">Einladung annehmen</h1>
+
+    @if (error()) {
+        <p class="error" role="alert">{{ error() }}</p>
+    }
+
+    @if (accepted()) {
+        <p role="status">Dein Passwort ist gespeichert. Du kannst dich jetzt anmelden.</p>
+        <a class="button-link" routerLink="/login">Zur Anmeldung</a>
+    } @else if (invitation(); as person) {
+        <p>
+            Hallo {{ person.name }}, lege ein Passwort für dein Konto
+            <strong>{{ person.email }}</strong> fest.
+        </p>
+        <form (submit)="submit($event)" novalidate [attr.aria-busy]="busy()">
+            <fieldset [disabled]="busy()">
+                <legend class="visually-hidden">Neues Passwort</legend>
+                <div class="field">
+                    <label for="invitation-password">Passwort</label>
+                    <input
+                        id="invitation-password"
+                        type="password"
+                        [formField]="fields.password"
+                        autocomplete="new-password"
+                        aria-describedby="invitation-password-hint"
+                    />
+                    <p
+                        id="invitation-password-hint"
+                        [class.error]="
+                            fields.password().invalid() &&
+                            (fields.password().touched() || attempted())
+                        "
+                    >
+                        @if (
+                            fields.password().invalid() &&
+                            (fields.password().touched() || attempted())
+                        ) {
+                            {{ fields.password().errors()[0].message }}
+                        } @else {
+                            Mindestens 8 Zeichen.
+                        }
+                    </p>
+                </div>
+                <div class="field">
+                    <label for="invitation-repeated">Passwort wiederholen</label>
+                    <input
+                        id="invitation-repeated"
+                        type="password"
+                        [formField]="fields.repeated"
+                        autocomplete="new-password"
+                        aria-describedby="invitation-repeated-error"
+                    />
+                    <p id="invitation-repeated-error" class="error">
+                        @if (
+                            fields.repeated().invalid() &&
+                            (fields.repeated().touched() || attempted())
+                        ) {
+                            Die Passwörter stimmen nicht überein.
+                        }
+                    </p>
+                </div>
+            </fieldset>
+            <button class="primary" type="submit" [disabled]="busy()">
+                {{ busy() ? 'Bitte warten …' : 'Passwort speichern' }}
+            </button>
+        </form>
+    } @else if (!error()) {
+        <p role="status">Bitte warten …</p>
+    }
+</main>

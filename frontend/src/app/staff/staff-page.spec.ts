@@ -11,6 +11,7 @@ const anna: StaffMember = {
     active: true,
     procurementContact: false,
     roles: ['SERVICE', 'BAR'],
+    invitation: null,
 };
 
 function page(content: StaffMember[], number = 0, totalPages = 1): StaffResultPage {
@@ -107,7 +108,6 @@ describe('StaffPage', () => {
 
         setValue('#staff-name', 'Anna');
         setValue('#staff-email', 'anna@gig.local');
-        setValue('#staff-password', 'secret-pass');
         root.querySelector<HTMLInputElement>('label.check input')!.click();
         fixture.detectChanges();
         button('Person speichern').click();
@@ -122,6 +122,46 @@ describe('StaffPage', () => {
             'Diese E-Mail-Adresse wird bereits verwendet.',
         );
         expect(root.querySelector('app-staff-editor')).not.toBeNull();
+    });
+
+    it('tells whether the invitation of a new person was sent', async () => {
+        await answerList(page([]));
+        button('Neue Person').click();
+        fixture.detectChanges();
+        setValue('#staff-name', 'Anna');
+        setValue('#staff-email', 'anna@gig.local');
+        root.querySelector<HTMLInputElement>('label.check input')!.click();
+        fixture.detectChanges();
+        button('Person speichern').click();
+
+        const invited: StaffMember = { ...anna, invitation: 'NOT_SENT' };
+        const create = http.expectOne({ method: 'POST', url: '/api/staff' });
+        expect(create.request.body).not.toHaveProperty('initialPassword');
+        create.flush(invited);
+        await answerList(page([invited]));
+
+        expect(root.querySelector('[role="status"]')?.textContent).toContain(
+            'Sende die Einladung mit „Einladung senden“.',
+        );
+        expect(root.querySelector('article')?.textContent).toContain('Einladung nicht gesendet');
+    });
+
+    it('sends the invitation again only to people without a password', async () => {
+        await answerList(
+            page([anna, { ...anna, id: 'staff-2', name: 'Ben', invitation: 'EXPIRED' }]),
+        );
+        const [withPassword, invited] = root.querySelectorAll('article');
+        expect(() => button('Einladung senden', withPassword)).toThrow();
+        expect(invited.textContent).toContain('Einladung abgelaufen');
+
+        button('Einladung senden', invited).click();
+        const sentAgain: StaffMember = { ...anna, id: 'staff-2', name: 'Ben', invitation: 'SENT' };
+        http.expectOne({ method: 'POST', url: '/api/staff/staff-2/invitation' }).flush(sentAgain);
+        await answerList(page([anna, sentAgain]));
+
+        expect(root.querySelector('[role="status"]')?.textContent).toContain(
+            'Die Einladung wurde an anna@gig.local gesendet.',
+        );
     });
 
     it('deactivates after confirmation and reloads the current page', async () => {

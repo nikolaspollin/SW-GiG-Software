@@ -9,6 +9,7 @@ const member: StaffMember = {
     active: true,
     procurementContact: true,
     roles: ['SERVICE', 'BAR'],
+    invitation: null,
 };
 
 // The editor only validates and emits; HTTP calls belong to the page.
@@ -47,77 +48,57 @@ describe('StaffEditor', () => {
         )!;
     }
 
-    it('creates a person with initial password and the chosen roles', () => {
+    it('creates a person with the chosen roles and announces the invitation', () => {
         fixture.detectChanges();
-        const created = vi.fn();
-        fixture.componentInstance.created.subscribe(created);
+        const saved = vi.fn();
+        fixture.componentInstance.saved.subscribe(saved);
+        expect(root.textContent).toContain('Einladung per E-Mail');
+        expect(root.querySelector('input[type="password"]')).toBeNull();
 
         setValue('#staff-name', '  Ben Küche ');
         setValue('#staff-email', 'ben@gig.local');
-        setValue('#staff-password', 'secret-pass');
         toggle('Küche');
         toggle('Service');
         toggle('E-Mail bei ausverkauften Produkten erhalten');
         submit();
 
-        expect(created).toHaveBeenCalledWith({
+        expect(saved).toHaveBeenCalledWith({
             name: 'Ben Küche',
             email: 'ben@gig.local',
             active: true,
             procurementContact: true,
             roles: ['SERVICE', 'KITCHEN'],
-            initialPassword: 'secret-pass',
         });
     });
 
-    it('keeps saving disabled without role, valid email or long enough password', () => {
+    it('keeps saving disabled without role or valid email', () => {
         fixture.detectChanges();
         setValue('#staff-name', 'Ben');
         setValue('#staff-email', 'no-email');
-        setValue('#staff-password', 'short');
         expect(saveButton().disabled).toBe(true);
         expect(root.textContent).toContain('Wähle mindestens eine Rolle.');
 
         setValue('#staff-email', 'ben@gig.local');
-        toggle('Service');
         expect(saveButton().disabled).toBe(true);
-
-        setValue('#staff-password', 'long-enough');
+        toggle('Service');
         expect(saveButton().disabled).toBe(false);
     });
 
-    it('rejects a password with more than 72 bytes even if it has fewer characters', () => {
-        fixture.detectChanges();
-        setValue('#staff-name', 'Ben');
-        setValue('#staff-email', 'ben@gig.local');
-        toggle('Service');
-
-        // 40 characters, but 80 bytes: each umlaut takes two bytes.
-        setValue('#staff-password', 'ä'.repeat(40));
-        root.querySelector('#staff-password')!.dispatchEvent(new Event('blur'));
-        fixture.detectChanges();
-        expect(saveButton().disabled).toBe(true);
-        expect(root.textContent).toContain('Das Passwort ist zu lang.');
-
-        setValue('#staff-password', 'a'.repeat(72));
-        expect(saveButton().disabled).toBe(false);
-    });
-
-    it('edits an existing person without a password field', () => {
+    it('edits an existing person without mentioning an invitation', () => {
         fixture.componentRef.setInput('initial', member);
         fixture.detectChanges();
-        const updated = vi.fn();
-        fixture.componentInstance.updated.subscribe(updated);
+        const saved = vi.fn();
+        fixture.componentInstance.saved.subscribe(saved);
 
         expect(root.querySelector('h2')?.textContent?.trim()).toBe('Person bearbeiten');
-        expect(root.querySelector('#staff-password')).toBeNull();
+        expect(root.textContent).not.toContain('Einladung');
 
         toggle('Schänke');
         toggle('Konto aktiv');
         toggle('E-Mail bei ausverkauften Produkten erhalten');
         submit();
 
-        expect(updated).toHaveBeenCalledWith({
+        expect(saved).toHaveBeenCalledWith({
             name: 'Anna Service',
             email: 'anna@gig.local',
             active: false,

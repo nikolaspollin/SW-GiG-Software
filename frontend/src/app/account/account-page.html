@@ -1,0 +1,90 @@
+<main class="login" aria-labelledby="account-title">
+    <h1 id="account-title">Mein Konto</h1>
+    <p role="status">{{ busy() ? 'Bitte warten …' : message() }}</p>
+
+    <dl>
+        <dt>E-Mail</dt>
+        <dd>{{ user()?.email }}</dd>
+        <dt>Rollen</dt>
+        <dd>{{ roleNames() }}</dd>
+    </dl>
+    <p class="muted">E-Mail-Adresse und Rollen ändert die Leitung.</p>
+
+    <form aria-labelledby="account-name-title" (submit)="saveName($event)" novalidate>
+        <h2 id="account-name-title">Name ändern</h2>
+        @if (nameError()) {
+            <p class="error" role="alert">{{ nameError() }}</p>
+        }
+        <div class="field">
+            <label for="account-name">Name</label>
+            <input
+                id="account-name"
+                autocomplete="name"
+                [formField]="nameForm.name"
+                aria-describedby="account-name-error"
+            />
+            <p id="account-name-error" class="error">
+                @if (nameForm.name().touched() && nameForm.name().invalid()) {
+                    Gib einen Namen mit höchstens 120 Zeichen ein.
+                }
+            </p>
+        </div>
+        <button class="primary" type="submit" [disabled]="busy() || nameForm().invalid()">
+            Name speichern
+        </button>
+    </form>
+
+    <form aria-labelledby="account-password-title" (submit)="savePassword($event)" novalidate>
+        <h2 id="account-password-title">Passwort ändern</h2>
+        @if (passwordError()) {
+            <p class="error" role="alert">{{ passwordError() }}</p>
+        }
+        <div class="field">
+            <label for="account-current">Aktuelles Passwort</label>
+            <input
+                id="account-current"
+                type="password"
+                autocomplete="current-password"
+                [formField]="passwordForm.current"
+            />
+        </div>
+        <div class="field">
+            <label for="account-next">Neues Passwort</label>
+            <input
+                id="account-next"
+                type="password"
+                autocomplete="new-password"
+                [formField]="passwordForm.next"
+                aria-describedby="account-next-hint"
+            />
+            <p
+                id="account-next-hint"
+                [class.error]="passwordForm.next().touched() && passwordForm.next().invalid()"
+            >
+                @if (passwordForm.next().touched() && passwordForm.next().invalid()) {
+                    {{ passwordForm.next().errors()[0].message }}
+                } @else {
+                    Mindestens 8 Zeichen.
+                }
+            </p>
+        </div>
+        <div class="field">
+            <label for="account-repeated">Neues Passwort wiederholen</label>
+            <input
+                id="account-repeated"
+                type="password"
+                autocomplete="new-password"
+                [formField]="passwordForm.repeated"
+                aria-describedby="account-repeated-error"
+            />
+            <p id="account-repeated-error" class="error">
+                @if (passwordForm.repeated().touched() && passwordForm.repeated().invalid()) {
+                    Die Passwörter stimmen nicht überein.
+                }
+            </p>
+        </div>
+        <button class="primary" type="submit" [disabled]="busy() || passwordForm().invalid()">
+            Passwort ändern
+        </button>
+    </form>
+</main>

@@ -1,18 +1,11 @@
 import { Component, ElementRef, input, linkedSignal, output, viewChild } from '@angular/core';
 import { email, form, FormField, maxLength, required, validate } from '@angular/forms/signals';
 import type { StaffRole } from '../auth/auth-models';
-import {
-    ROLE_LABELS,
-    STAFF_ROLES,
-    type StaffCreateFields,
-    type StaffFields,
-    type StaffMember,
-} from './staff-api';
+import { ROLE_LABELS, STAFF_ROLES, type StaffFields, type StaffMember } from './staff-api';
 
 interface StaffFormValues {
     name: string;
     email: string;
-    initialPassword: string;
     active: boolean;
     procurementContact: boolean;
     // Checkboxes need one boolean per role; the request gets a plain list again.
@@ -25,7 +18,6 @@ function toFormValues(member: StaffMember | null): StaffFormValues {
     return {
         name: member?.name ?? '',
         email: member?.email ?? '',
-        initialPassword: '',
         active: member?.active ?? true,
         procurementContact: member?.procurementContact ?? false,
         roles,
@@ -48,8 +40,7 @@ export class StaffEditor {
     readonly initial = input<StaffMember | null>(null);
     readonly busy = input(false);
     readonly serverError = input('');
-    readonly created = output<StaffCreateFields>();
-    readonly updated = output<StaffFields>();
+    readonly saved = output<StaffFields>();
     readonly cancelled = output<void>();
 
     readonly roles = STAFF_ROLES;
@@ -62,12 +53,6 @@ export class StaffEditor {
         required(path.email);
         email(path.email);
         maxLength(path.email, 255);
-        // Only new accounts get a password here. BCrypt counts bytes, and umlauts take two of them.
-        validate(path.initialPassword, ({ value }) => {
-            if (this.initial()) return null;
-            if (value().length < 8) return { kind: 'passwordTooShort' };
-            return new TextEncoder().encode(value()).length > 72 ? { kind: 'passwordTooLong' } : null;
-        });
         validate(path.roles, ({ value }) =>
             Object.values(value()).some(Boolean) ? null : { kind: 'noRole' },
         );
@@ -82,14 +67,12 @@ export class StaffEditor {
         if (this.busy() || this.staffForm().invalid()) return;
 
         const values = this.values();
-        const fields: StaffFields = {
+        this.saved.emit({
             name: values.name.trim(),
             email: values.email.trim(),
             active: values.active,
             procurementContact: values.procurementContact,
             roles: this.roles.filter((role) => values.roles[role]),
-        };
-        if (this.initial()) this.updated.emit(fields);
-        else this.created.emit({ ...fields, initialPassword: values.initialPassword });
+        });
     }
 }
