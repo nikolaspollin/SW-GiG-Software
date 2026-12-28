@@ -87,6 +87,15 @@ public class ProductService {
     }
 
     @Transactional
+    public void changeAvailability(UUID productId, boolean available) {
+        var product = requireProduct(productId);
+        if (product.getLifecycleStatus() != LifecycleStatus.ACTIVE)
+            throw new InactiveProductException();
+
+        product.changeAvailability(available);
+    }
+
+    @Transactional
     public void deleteProduct(UUID productId) {
         requireProduct(productId).archive();
     }

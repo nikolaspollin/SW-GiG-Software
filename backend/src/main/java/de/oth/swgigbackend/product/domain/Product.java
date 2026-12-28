@@ -74,8 +74,12 @@ public class Product {
         this.description = description;
         this.price = price;
         this.lifecycleStatus = lifecycleStatus;
-        this.available = available;
+        changeAvailability(available);
         this.category = category;
+    }
+
+    public void changeAvailability(boolean available) {
+        this.available = available;
     }
 
     public void archive() {
