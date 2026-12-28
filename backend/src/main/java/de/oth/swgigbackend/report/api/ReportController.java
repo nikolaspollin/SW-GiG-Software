@@ -4,6 +4,8 @@ import de.oth.swgigbackend.report.api.ReportDtos.CreateInput;
 import de.oth.swgigbackend.report.api.ReportDtos.EditInput;
 import de.oth.swgigbackend.report.api.ReportDtos.ReportDetail;
 import de.oth.swgigbackend.report.api.ReportDtos.ReportSummary;
+import de.oth.swgigbackend.report.api.ReportDtos.SendInput;
+import de.oth.swgigbackend.report.application.ReportNotificationService;
 import de.oth.swgigbackend.report.application.ReportService;
 import de.oth.swgigbackend.security.StaffUserDetails;
 import jakarta.servlet.http.HttpServletResponse;
@@ -31,15 +33,17 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.UUID;
 
-/** Lets managers manage saved operational reports and read their KPIs (US33). */
+/** Lets managers manage saved operational reports, read their KPIs and send them by email (US33, US34). */
 @RestController
 @RequestMapping("/reports")
 @PreAuthorize("hasRole('MANAGER')")
 public class ReportController {
     private final ReportService service;
+    private final ReportNotificationService notifications;
 
-    public ReportController(ReportService service) {
+    public ReportController(ReportService service, ReportNotificationService notifications) {
         this.service = service;
+        this.notifications = notifications;
     }
 
     @ModelAttribute
@@ -69,6 +73,12 @@ public class ReportController {
     @PutMapping("/{id}")
     public ReportSummary edit(@PathVariable UUID id, @Valid @RequestBody EditInput input) {
         return service.edit(id, input);
+    }
+
+    @PostMapping("/{id}/send")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void send(@PathVariable UUID id, @Valid @RequestBody SendInput input) {
+        notifications.send(id, input.recipient().strip(), input.version());
     }
 
     @DeleteMapping("/{id}")

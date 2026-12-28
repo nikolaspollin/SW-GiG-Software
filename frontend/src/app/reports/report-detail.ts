@@ -17,6 +17,7 @@ export class ReportDetailPanel {
     private readonly heading = viewChild.required<ElementRef<HTMLElement>>('heading');
     readonly detail = input.required<ReportDetail>();
     readonly closed = output<void>();
+    readonly sendRequested = output<void>();
 
     readonly statusLabels = AMENDMENT_STATUS_LABELS;
     readonly range = computed(() => formatDateRange(this.detail().report));

@@ -131,9 +131,22 @@
                 (cancelled)="closeEditor()"
             />
         } @else if (detail(); as current) {
-            <app-report-detail [detail]="current" (closed)="closeDetail()" />
+            <app-report-detail
+                [detail]="current"
+                (closed)="closeDetail()"
+                (sendRequested)="openSend()"
+            />
         }
     </div>
+
+    <app-report-send-dialog
+        [open]="!!sendTarget()"
+        [reportName]="sendTarget()?.name ?? ''"
+        [busy]="busy()"
+        [error]="sendError()"
+        (sent)="sendReport($event)"
+        (cancelled)="cancelSend()"
+    />
 
     <app-delete-dialog
         [open]="!!pendingDelete()"

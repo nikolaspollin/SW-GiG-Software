@@ -15,3 +15,4 @@
 - [Gäste-Feedback (US35)](US35-feedback.md)
 - [Feedback-Suche und Maßnahmen (US36)](US36-feedback-follow-ups.md)
 - [Auswertungen (US33)](US33-reports.md)
+- [Auswertung per E-Mail senden (US34)](US34-report-email.md)
