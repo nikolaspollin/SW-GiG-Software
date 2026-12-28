@@ -294,7 +294,7 @@ describe('ReportPage', () => {
         dialog.querySelector('form')!.dispatchEvent(new Event('submit', { cancelable: true }));
 
         const request = http.expectOne({ method: 'POST', url: '/api/reports/report-1/send' });
-        expect(request.request.body).toEqual({ recipient: 'manager@example.com' });
+        expect(request.request.body).toEqual({ recipient: 'manager@example.com', version: report.version });
         request.flush(null);
         await settle();
 

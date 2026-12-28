@@ -78,7 +78,7 @@ public class ReportController {
     @PostMapping("/{id}/send")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void send(@PathVariable UUID id, @Valid @RequestBody SendInput input) {
-        notifications.send(id, input.recipient().strip());
+        notifications.send(id, input.recipient().strip(), input.version());
     }
 
     @DeleteMapping("/{id}")

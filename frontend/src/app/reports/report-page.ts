@@ -164,7 +164,7 @@ export class ReportPage implements OnInit {
         const report = this.sendTarget();
         if (!report) return;
         const done = await this.run(
-            this.api.send(report.id, recipient),
+            this.api.send(report, recipient),
             () => this.sendTarget.set(null),
             'Die E-Mail konnte nicht gesendet werden.',
             this.sendError,

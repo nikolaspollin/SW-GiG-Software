@@ -120,8 +120,8 @@ export class ReportApi {
         return this.http.delete<void>(`${this.url}/${id}`);
     }
 
-    send(id: string, recipient: string) {
-        return this.http.post<void>(`${this.url}/${id}/send`, { recipient });
+    send({ id, version }: ReportSummary, recipient: string) {
+        return this.http.post<void>(`${this.url}/${id}/send`, { recipient, version });
     }
 }
 

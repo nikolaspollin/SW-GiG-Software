@@ -42,6 +42,7 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -153,6 +154,18 @@ class ReportEmailIntegrationTests {
     }
 
     @Test
+    void doesNotSendAnUnseenChangeToTheDateRange() throws Exception {
+        String id = createReport("Januar", "2020-01-01", "2020-01-31", "[]");
+        mvc.perform(put("/reports/" + id).with(staff("MANAGER")).contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"version":0,"name":"Jahr","fromDate":"2020-01-01","untilDate":"2020-12-31","filters":[]}"""))
+                .andExpect(status().isOk());
+
+        send(id, "manager@example.com").andExpect(status().isConflict());
+        assertThat(mails).isEmpty();
+    }
+
+    @Test
     void sendsNoDataForAnEmptyPeriod() throws Exception {
         String id = createReport("Leer\\nZeile", "2020-01-31", "2020-01-31", "[]");
 
@@ -235,11 +248,11 @@ class ReportEmailIntegrationTests {
     private ResultActions send(String id, String recipient) throws Exception {
         return mvc.perform(post("/reports/" + id + "/send").with(staff("MANAGER"))
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"recipient\":\"%s\"}".formatted(recipient)));
+                .content("{\"recipient\":\"%s\",\"version\":0}".formatted(recipient)));
     }
 
     private static String recipientBody() {
-        return "{\"recipient\":\"manager@example.com\"}";
+        return "{\"recipient\":\"manager@example.com\",\"version\":0}";
     }
 
     private static Instant at(String isoInstant) {

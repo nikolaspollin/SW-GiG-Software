@@ -42,7 +42,7 @@ class ReportEmailNotConfiguredTests {
         String id = JsonPath.read(created, "$.id");
 
         mvc.perform(post("/reports/" + id + "/send").with(manager).contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"recipient\":\"manager@example.com\"}"))
+                        .content("{\"recipient\":\"manager@example.com\",\"version\":0}"))
                 .andExpect(status().isServiceUnavailable())
                 .andExpect(header().string(HttpHeaders.CACHE_CONTROL, containsString("no-store")))
                 .andExpect(jsonPath("$.detail").value("Der E-Mail-Versand ist nicht eingerichtet."));

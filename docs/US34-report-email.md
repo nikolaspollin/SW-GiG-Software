@@ -33,13 +33,14 @@ Ohne Schlüssel oder Absender antwortet der Endpunkt mit `503` („Der E-Mail-Ve
 
 | Route | Zweck |
 | --- | --- |
-| `POST /api/reports/{id}/send` | Auswertung senden: `{ "recipient": "manager@example.com" }`. `204` bei Erfolg |
+| `POST /api/reports/{id}/send` | Auswertung mit der angezeigten Version senden (`{ "recipient": "manager@example.com", "version": 0 }`). `204` bei Erfolg |
 
 Fehlercodes:
 
 - `400` ungültige Adresse oder Eingaben, ungültige Auswertungs-ID
 - `401` nicht angemeldet, `403` falsche Rolle
 - `404` unbekannte Auswertung
+- `409` Auswertung wurde seit dem Öffnen geändert. Vor dem Versand erneut öffnen.
 - `502` der E-Mail-Dienst hat den Versand nicht angenommen
 - `503` E-Mail-Versand ist nicht eingerichtet
 

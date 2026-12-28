@@ -42,8 +42,12 @@ public class ReportNotificationService {
     }
 
     // The report is loaded completely before the email call, so no database transaction waits on it.
-    public void send(UUID reportId, String recipient) {
+    public void send(UUID reportId, String recipient, long version) {
         var detail = reports.get(reportId);
+        if (detail.report().version() != version) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Die Auswertung wurde geändert. Bitte öffne sie vor dem Versand erneut.");
+        }
         try {
             emailClient.send(recipient, subject(detail.report()), text(detail));
         } catch (EmailClient.NotConfiguredException exception) {

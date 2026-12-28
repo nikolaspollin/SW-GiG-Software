@@ -34,7 +34,7 @@ public final class ReportDtos {
                             @Size(max = 10) List<@NotNull @Valid FilterInput> filters) {}
 
     // The address only receives this one email and is not stored with the report.
-    public record SendInput(@NotBlank @Email @Size(min = 3, max = 254) String recipient) {}
+    public record SendInput(@NotBlank @Email @Size(min = 3, max = 254) String recipient, @NotNull Long version) {}
 
     public record FilterView(ReportFilter.Field field, String value) {
         static FilterView from(ReportFilter filter) {
