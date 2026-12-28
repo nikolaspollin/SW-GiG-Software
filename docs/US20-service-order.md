@@ -14,13 +14,15 @@ Unter dem Entwurf stehen alle Bestellungen des Tisches mit dem Stand der Bestät
 
 Ein Fehler beim Versand ändert die Bestellung nicht. Wird dieselbe Bestellung wiederholt abgeschickt, geht keine zweite E-Mail raus.
 
-`EmailClient` nutzt die REST-API von [Brevo](https://developers.brevo.com/reference/sendtransacemail) und ist nicht an Bestellungen gebunden, kann also auch für Einladungen (US02) und Berichte (US34) verwendet werden.
+`EmailClient` versendet Textmails über die [Resend-API](https://resend.com/docs/api-reference/emails/send-email) und kann auch für andere Benachrichtigungen verwendet werden.
+
+Absender und API-Schlüssel stehen in der [Backend-Konfiguration](../backend/src/main/resources/application.properties) unter `gig.email.sender` und `gig.email.token`. Die folgenden Umgebungsvariablen können die Werte beim Start überschreiben.
 
 | Einstellung | Umgebungsvariable | Bedeutung |
 | --- | --- | --- |
-| `gig.email.token` | `GIG_EMAIL_TOKEN` | API-Schlüssel. Nicht einchecken |
-| `gig.email.sender` | `GIG_EMAIL_SENDER` | Bei Brevo bestätigte Absenderadresse |
-| `gig.email.url` | `GIG_EMAIL_URL` | Nur für einen anderen Endpunkt, Standard ist Brevo |
+| `gig.email.token` | `GIG_EMAIL_TOKEN` | Resend-API-Schlüssel mit Versandberechtigung |
+| `gig.email.sender` | `GIG_EMAIL_SENDER` | Absenderadresse auf einer verifizierten Domain oder Resends Testadresse |
+| `gig.email.url` | `GIG_EMAIL_URL` | Optionale URL, standardmäßig `https://api.resend.com/emails` |
 
 Ohne Schlüssel oder Absender wird nichts verschickt und die Bestätigung als `FAILED` („Not configured“) gespeichert.
 
@@ -28,10 +30,12 @@ Ohne Schlüssel oder Absender wird nichts verschickt und die Bestätigung als `F
 
 ```bash
 cd backend
-GIG_EMAIL_TOKEN=<schlüssel> GIG_EMAIL_SENDER=<absender> ./mvnw spring-boot:run -Dspring-boot.run.profiles=cart-demo,demo-data,demo-accounts
+./mvnw spring-boot:run -Dspring-boot.run.profiles=cart-demo,demo-data,demo-accounts
 ```
 
 Danach `http://localhost:4200/service/tables` öffnen und als [Service oder Leitung](T01-US41-login.md) anmelden. Nur diese beiden Rollen dürfen für Tische bestellen. Die Gastansicht dazu ist `http://localhost:4200/cart#access=demo-table-1`.
+
+Für den Versandtest ohne eigene Domain kann `onboarding@resend.dev` als Absender verwendet werden. Die Empfängeradresse muss dann die E-Mail-Adresse des Resend-Kontos sein. [Resend-Doku](https://resend.com/docs/guides/neon-integration)
 
 ## API
 
@@ -45,12 +49,11 @@ Fehler wie in US19. 409 bedeutet hier auch: Der Tisch hat keine offene Sitzung. 
 
 ## Offen
 
-- Echter Versand: Es fehlt noch ein Brevo-Konto mit Schlüssel und bestätigtem Absender. Getestet ist bisher gegen einen lokalen HTTP-Server.
 - Wird der Server während des Versands beendet, bleibt die Bestätigung auf `PENDING`. Ein erneuter Versand ist nicht vorgesehen.
 - E-Mail-Adressen werden noch nicht gelöscht. Das sollte mit dem Schließen der Tischsitzung (F03) passieren.
 
 ## Tests
 
-- `ServiceOrderIntegrationTests`: `source = SERVICE`, richtige Stationen, Gastansicht, eine E-Mail trotz Wiederholung, gespeicherter Versandfehler, ungültige Adressen, fehlgeschlagene Bestellungen ohne Datensätze.
+- `ServiceOrderIntegrationTests`: `source = SERVICE`, richtige Stationen, Gastansicht, eine E-Mail trotz Wiederholung, gespeicherter Versandfehler, ungültige Adressen, fehlgeschlagene Bestellungen ohne Datensätze. Ein lokaler HTTP-Server prüft das Resend-Request-Format.
 - `table-draft-page.spec.ts`, `table-orders.spec.ts`, `orders-page.spec.ts`: Oberfläche.
 - `e2e/guest-service-draft.spec.ts`: Service bestellt auf dem Smartphone, die Bestätigung schlägt fehl, der Gast sieht die Bestellung.

@@ -11,8 +11,7 @@ import java.time.Duration;
 import java.util.List;
 
 /**
- * Sends plain text emails through the REST API of Brevo (https://developers.brevo.com).
- * Without an API token and a sender address nothing is sent.
+ * Sends plain text emails through the Resend REST API using a configured key and sender.
  */
 @Component
 public class EmailClient {
@@ -21,7 +20,7 @@ public class EmailClient {
     private final String token;
     private final String sender;
 
-    public EmailClient(@Value("${gig.email.url:https://api.brevo.com/v3/smtp/email}") String url,
+    public EmailClient(@Value("${gig.email.url:}") String url,
                        @Value("${gig.email.token:}") String token,
                        @Value("${gig.email.sender:}") String sender) {
         this.url = url;
@@ -39,11 +38,7 @@ public class EmailClient {
         }
     }
 
-    private record Sender(String name, String email) {}
-
-    private record Recipient(String email) {}
-
-    private record Message(Sender sender, List<Recipient> to, String subject, String textContent) {}
+    private record Message(String from, List<String> to, String subject, String text) {}
 
     /** Returns once the email service accepted the message, otherwise throws. */
     public void send(String recipient, String subject, String text) {
@@ -51,9 +46,9 @@ public class EmailClient {
             throw new NotConfiguredException();
         }
         client.post().uri(url)
-                .header("api-key", token)
+                .headers(headers -> headers.setBearerAuth(token))
                 .contentType(MediaType.APPLICATION_JSON)
-                .body(new Message(new Sender("GIG", sender), List.of(new Recipient(recipient)), subject, text))
+                .body(new Message("GIG <%s>".formatted(sender), List.of(recipient), subject, text))
                 .retrieve()
                 .toBodilessEntity();
     }
