@@ -41,7 +41,10 @@ public class GuestMenuService {
     @Transactional(readOnly = true)
     public GuestMenuResponse getCurrentMenu(Pageable requestedPage, UUID expectedMenuId) {
         // Use the same restaurant time for the menu and all of its category windows.
-        var now = LocalDateTime.now(RESTAURANT_ZONE);
+        return getCurrentMenu(requestedPage, expectedMenuId, LocalDateTime.now(RESTAURANT_ZONE));
+    }
+
+    GuestMenuResponse getCurrentMenu(Pageable requestedPage, UUID expectedMenuId, LocalDateTime now) {
         var page = PageRequest.of(requestedPage.getPageNumber(),
                 Math.min(requestedPage.getPageSize(), MAX_CATEGORIES_PER_PAGE));
 

@@ -48,6 +48,19 @@ class MenuServiceTests {
         assertThat(service.findActiveMenu(today.atTime(2, 0))).isEmpty();
     }
 
+    // A regular overnight menu belongs to the weekday it starts on.
+    @Test
+    void selectsRegularMenuFromPreviousDay() {
+        var servingDay = LocalDate.of(2026, 12, 21);
+        var menu = new Menu("Nachtkarte", LifecycleStatus.ACTIVE,
+                new RegularServingDays(Set.of(servingDay.getDayOfWeek())), window("22:00", "02:00"));
+        when(repository.findAllByLifecycleStatus(LifecycleStatus.ACTIVE)).thenReturn(List.of(menu));
+
+        assertThat(service.findActiveMenu(servingDay.plusDays(1).atTime(0, 30)))
+                .contains(new MenuService.ServingMenu(menu, servingDay));
+        assertThat(service.findActiveMenu(servingDay.plusDays(2).atTime(0, 30))).isEmpty();
+    }
+
     // Compare windows with the same start day, including midnight crossings and 24-hour windows
     @ParameterizedTest
     @CsvSource({
