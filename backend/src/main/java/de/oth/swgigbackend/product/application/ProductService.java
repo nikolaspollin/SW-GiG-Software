@@ -16,6 +16,8 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
+import java.util.Collection;
 import java.util.List;
 import java.util.UUID;
 
@@ -50,6 +52,28 @@ public class ProductService {
         return productRepository.findAllByCategoryId(categoryId)
                 .stream()
                 .map(CategoryProductResponse::from)
+                .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public List<Product> getActiveProductsByCategoryIds(Collection<UUID> categoryIds) {
+        if (categoryIds.isEmpty()) return List.of();
+
+        // Include unavailable products so guests can still see them on the menu.
+        return productRepository.findAllByCategoryIdInAndLifecycleStatusOrderByNameAscIdAsc(
+                categoryIds, LifecycleStatus.ACTIVE);
+    }
+
+    // Include inactive products so existing cart items can still report why they are unavailable.
+    @Transactional(readOnly = true)
+    public List<CatalogProduct> getCatalogProducts() {
+        return productRepository.findAllWithCategory().stream()
+                .map(product -> {
+                    boolean active = product.getLifecycleStatus() == LifecycleStatus.ACTIVE
+                            && product.getCategory().getLifecycleStatus() == LifecycleStatus.ACTIVE;
+                    return new CatalogProduct(product.getId(), product.getName(), product.getPrice(),
+                            active, product.isAvailable());
+                })
                 .toList();
     }
 
@@ -127,4 +151,6 @@ public class ProductService {
 
         return category;
     }
+
+    public record CatalogProduct(UUID id, String name, BigDecimal price, boolean active, boolean available) {}
 }

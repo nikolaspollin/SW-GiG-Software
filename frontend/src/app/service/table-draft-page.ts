@@ -13,10 +13,10 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { form, FormField, maxLength } from '@angular/forms/signals';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { catchError, finalize, map, Observable, of, switchMap } from 'rxjs';
-import { CartItem, ItemInput, Product } from '../cart/cart-api';
-import { ItemEditor } from '../cart/item-editor';
-import { STAFF_EDITOR_TEXTS } from '../cart/item-editor-texts';
 import { newSubmissionKey } from '../order/order-api';
+import { OrderItemEditor } from '../shared/order-item-editor/order-item-editor';
+import { GERMAN_EDITOR_TEXTS } from '../shared/order-item-editor/order-item-editor-texts';
+import type { CartItem, ItemInput, Product } from '../shared/order-item-editor/order-item-models';
 import { Page, ServiceDraftApi, serviceErrorMessage, TableDraft } from './service-draft-api';
 import { changedDraft, ServiceOrderApi, submitErrorMessage } from './service-order-api';
 import { SubmitOrder } from './submit-order';
@@ -27,7 +27,7 @@ const euro = new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR'
 /** Service staff manage and submit the draft order of one table. Its guests see the same draft as their cart. */
 @Component({
     selector: 'app-table-draft-page',
-    imports: [FormField, ItemEditor, RouterLink, SubmitOrder, TableOrders],
+    imports: [FormField, OrderItemEditor, RouterLink, SubmitOrder, TableOrders],
     templateUrl: './table-draft-page.html',
     styleUrls: ['../shared/styles/management-page.css', './table-draft-page.css'],
 })
@@ -55,7 +55,7 @@ export class TableDraftPage implements OnInit {
     readonly message = signal('');
     readonly productSearch = signal({ name: '' });
     readonly productForm = form(this.productSearch, (path) => maxLength(path.name, 255));
-    readonly editorTexts = STAFF_EDITOR_TEXTS;
+    readonly editorTexts = GERMAN_EDITOR_TEXTS;
     readonly formatPrice = euro.format;
 
     ngOnInit() {

@@ -1,4 +1,4 @@
-package de.oth.swgigbackend.menu.api;
+package de.oth.swgigbackend.menu.api.dto;
 
 import de.oth.swgigbackend.category.api.CategoryResponse;
 import de.oth.swgigbackend.menu.domain.MenuCategory;

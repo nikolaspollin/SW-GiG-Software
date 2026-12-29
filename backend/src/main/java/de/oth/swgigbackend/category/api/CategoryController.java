@@ -1,7 +1,7 @@
 package de.oth.swgigbackend.category.api;
 
 import de.oth.swgigbackend.category.application.CategoryService;
-import de.oth.swgigbackend.menu.api.MenuResponse;
+import de.oth.swgigbackend.menu.api.dto.MenuResponse;
 import de.oth.swgigbackend.product.api.CategoryProductResponse;
 import de.oth.swgigbackend.product.application.ProductService;
 import jakarta.validation.Valid;

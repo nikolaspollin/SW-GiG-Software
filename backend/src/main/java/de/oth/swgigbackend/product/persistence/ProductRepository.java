@@ -8,6 +8,7 @@ import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.UUID;
 
@@ -22,5 +23,11 @@ public interface ProductRepository extends JpaRepository<Product, UUID> {
             """)
     Page<Product> search(String namePattern, LifecycleStatus lifecycleStatus, Boolean available, Pageable pageable);
 
+    @Query("select p from Product p join fetch p.category")
+    List<Product> findAllWithCategory();
+
     List<Product> findAllByCategoryId(UUID categoryId);
+
+    List<Product> findAllByCategoryIdInAndLifecycleStatusOrderByNameAscIdAsc(
+            Collection<UUID> categoryIds, LifecycleStatus lifecycleStatus);
 }

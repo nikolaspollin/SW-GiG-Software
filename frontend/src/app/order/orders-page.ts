@@ -4,7 +4,7 @@ import { Component, DestroyRef, inject, OnInit, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
-import { readGuestAccess } from '../cart/guest-access';
+import { readGuestAccess } from '../shared/guest-access';
 import { Order, OrderApi } from './order-api';
 
 /** Everything ordered at the guest's table, by the guests themselves or by service staff. */

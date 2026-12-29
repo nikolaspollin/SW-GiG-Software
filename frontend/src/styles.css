@@ -21,7 +21,8 @@ textarea,
 a {
   touch-action: manipulation;
 }
-button {
+button,
+a.button-link {
   min-height: 44px;
   padding: 0.5rem 1rem;
   border: 1px solid #476357;
@@ -29,6 +30,11 @@ button {
   background: white;
   color: #173b31;
   cursor: pointer;
+}
+a.button-link {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
 }
 button:disabled {
   cursor: default;

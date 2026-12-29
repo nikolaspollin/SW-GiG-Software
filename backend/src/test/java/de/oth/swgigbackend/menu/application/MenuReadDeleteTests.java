@@ -1,6 +1,7 @@
 package de.oth.swgigbackend.menu.application;
 
-import de.oth.swgigbackend.menu.api.MenuResponse;
+import de.oth.swgigbackend.menu.api.dto.MenuResponse;
+import de.oth.swgigbackend.menu.application.exception.MenuNotFoundException;
 import de.oth.swgigbackend.menu.domain.*;
 import de.oth.swgigbackend.menu.persistence.MenuRepository;
 import java.time.DayOfWeek;

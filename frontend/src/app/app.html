@@ -1,6 +1,17 @@
 <header class="site-header">
-    <a class="brand" routerLink="/" aria-label="GIG Startseite">GIG</a><span>Verwaltung</span>
-    @if (auth.currentUser(); as user) {
+    @let guestTitle = guestHeaderTitle();
+    @let authUser = auth.currentUser();
+
+    <a
+        class="brand"
+        [routerLink]="guestTitle ? '/menu' : staffHome()"
+        [attr.aria-label]="guestTitle ? 'GIG Speisekarte' : 'GIG Startseite'"
+        >GIG</a
+    >
+    <span>{{ guestTitle ?? 'Verwaltung' }}</span>
+    @if (guestTitle && authUser) {
+        <a class="button-link admin-link" [routerLink]="staffHome()">Verwaltung</a>
+    } @else if (!guestTitle && authUser) {
         <nav aria-label="Verwaltung">
             @if (auth.hasAnyRole(['MANAGER'])) {
                 <a routerLink="/admin/menus" routerLinkActive="active" ariaCurrentWhenActive="page">Menüs</a>
@@ -22,7 +33,7 @@
             <a routerLink="/preparation-tickets" routerLinkActive="active" ariaCurrentWhenActive="page">Aufträge</a>
         </nav>
         <div class="account">
-            <span>{{ user.name }}</span>
+            <span>{{ authUser.name }}</span>
             <button type="button" class="logout" (click)="logout()">Abmelden</button>
         </div>
     }

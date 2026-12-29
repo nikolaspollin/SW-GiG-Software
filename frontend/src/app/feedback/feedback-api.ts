@@ -1,5 +1,6 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Service } from '@angular/core';
+import { withGuestToken } from '../shared/guest-access';
 
 export interface Feedback {
     id: string;
@@ -20,29 +21,25 @@ export class FeedbackApi {
     private readonly baseUrl = '/api/feedback';
 
     list(token: string) {
-        return this.http.get<Feedback[]>(`${this.baseUrl}/current`, withToken(token));
+        return this.http.get<Feedback[]>(`${this.baseUrl}/current`, withGuestToken(token));
     }
 
     create(token: string, input: FeedbackInput) {
-        return this.http.post<Feedback>(this.baseUrl, input, withToken(token));
+        return this.http.post<Feedback>(this.baseUrl, input, withGuestToken(token));
     }
 
     update(token: string, id: string, input: FeedbackInput) {
         return this.http.put<Feedback>(
             `${this.baseUrl}/${encodeURIComponent(id)}`,
             input,
-            withToken(token),
+            withGuestToken(token),
         );
     }
 
     remove(token: string, id: string) {
         return this.http.delete<void>(
             `${this.baseUrl}/${encodeURIComponent(id)}`,
-            withToken(token),
+            withGuestToken(token),
         );
     }
-}
-
-function withToken(token: string) {
-    return { headers: { Authorization: `Bearer ${token}` } };
 }

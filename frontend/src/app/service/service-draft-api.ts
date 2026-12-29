@@ -1,6 +1,7 @@
 import { HttpClient, HttpErrorResponse, HttpParams } from '@angular/common/http';
 import { inject, Service } from '@angular/core';
-import type { Cart, ItemInput, Product } from '../cart/cart-api';
+import type { Cart } from '../cart/cart-api';
+import type { ItemInput, Product } from '../shared/order-item-editor/order-item-models';
 
 export interface TableSummary {
     sessionId: string;

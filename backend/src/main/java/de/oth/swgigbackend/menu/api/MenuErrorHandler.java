@@ -1,12 +1,12 @@
 package de.oth.swgigbackend.menu.api;
 
 import de.oth.swgigbackend.category.application.CategoryNotFoundException;
-import de.oth.swgigbackend.menu.application.ArchivedMenuException;
-import de.oth.swgigbackend.menu.application.InvalidServingDaysException;
-import de.oth.swgigbackend.menu.application.MenuCategoryConflictException;
-import de.oth.swgigbackend.menu.application.MenuCategoryNotFoundException;
-import de.oth.swgigbackend.menu.application.MenuNotFoundException;
-import de.oth.swgigbackend.menu.application.ServingWindowOverlapException;
+import de.oth.swgigbackend.menu.application.exception.ArchivedMenuException;
+import de.oth.swgigbackend.menu.application.exception.InvalidServingDaysException;
+import de.oth.swgigbackend.menu.application.exception.MenuCategoryConflictException;
+import de.oth.swgigbackend.menu.application.exception.MenuCategoryNotFoundException;
+import de.oth.swgigbackend.menu.application.exception.MenuNotFoundException;
+import de.oth.swgigbackend.menu.application.exception.ServingWindowOverlapException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.web.bind.annotation.ExceptionHandler;

@@ -3,17 +3,26 @@ import { randomUUID } from 'node:crypto';
 import { createServer } from 'node:http';
 import {
     addItem,
+    archiveGuestMenu,
     createGuestMenu,
     emptyCart,
     expectNoAccessibilityViolations,
     expectToFitScreen,
+    type GuestMenu,
 } from './guest-menu';
+
+let menu: GuestMenu | undefined;
+
+test.afterAll(async ({ request }) => {
+    await archiveGuestMenu(request, menu);
+});
 
 test('staff review a suggestion and remove a waiting item without changing orders', async ({
     request,
     page,
 }) => {
-    const { pasta, kitchen } = await createGuestMenu(request);
+    menu = await createGuestMenu(request);
+    const { pasta, kitchen } = menu;
     for (const table of ['demo-table-1', 'demo-table-2', 'demo-table-1']) {
         await emptyCart(request, table);
         await addItem(request, table, { productId: pasta, quantity: 1 });
