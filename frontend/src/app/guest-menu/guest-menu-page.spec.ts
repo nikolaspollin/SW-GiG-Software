@@ -27,8 +27,22 @@ const menu: GuestMenuResponse = {
             id: 'mains',
             name: 'Hauptgerichte',
             products: [
-                { id: pasta.id, name: pasta.name, description: null, price: 12, available: true },
-                { id: 'pizza', name: 'Pizza', description: null, price: 10, available: false },
+                {
+                    id: pasta.id,
+                    name: pasta.name,
+                    description: 'Mit Tomatensauce',
+                    price: 12,
+                    available: true,
+                    allergens: [{ id: 'wheat', name: 'Weizen' }],
+                },
+                {
+                    id: 'pizza',
+                    name: 'Pizza',
+                    description: null,
+                    price: 10,
+                    available: false,
+                    allergens: [],
+                },
             ],
         },
     ],
@@ -100,6 +114,9 @@ describe('GuestMenuPage', () => {
         await loadMenu();
         expect(root.querySelector('button[aria-label="Pizza hinzufügen"]')).toBeNull();
         expect(root.querySelector('a[href="/cart"]')?.textContent).toContain('Zum Warenkorb');
+        const description = root.querySelector('.product-description')!;
+        expect(description.firstElementChild?.textContent).toContain('Weizen');
+        expect(description.lastElementChild?.textContent).toContain('Mit Tomatensauce');
 
         const editor = await openEditor();
         expect(editor.querySelector('h2')?.textContent).toContain('Pasta');
@@ -130,7 +147,7 @@ describe('GuestMenuPage', () => {
         await loadMenu();
 
         expect(root.querySelector('h1')?.textContent).toContain('Mittagskarte');
-        expect(root.textContent).toContain(QR_HINT);
+        expect(root.querySelector('.qr-hint')?.textContent).toContain(QR_HINT);
         expect(addPastaButton().disabled).toBe(true);
         http.expectNone(CART_PRODUCT_URL);
     });

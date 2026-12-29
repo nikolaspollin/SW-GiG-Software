@@ -1,8 +1,30 @@
+.qr-hint {
+    margin: 1rem 0;
+    padding: 0.85rem 1rem;
+    border: 1px solid #1e5737;
+    border-inline-start-width: 0.35rem;
+    border-radius: 0.4rem;
+    background: #e1efe5;
+    color: #173b31;
+    font-size: 1.125rem;
+    font-weight: 600;
+}
+
 .product-details {
     display: grid;
     grid-template-columns: minmax(0, 1fr) max-content;
     align-items: start;
     gap: 1rem;
+    margin: 1rem 0;
+}
+
+.product-description {
+    display: grid;
+    gap: 0.5rem;
+}
+
+.product-details dl {
+    margin: 0;
 }
 
 .product-price {

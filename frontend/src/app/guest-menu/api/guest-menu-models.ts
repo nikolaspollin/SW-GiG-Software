@@ -1,9 +1,12 @@
+import type { Allergen } from '../../allergens/api/allergen-models';
+
 interface GuestMenuProductResponse {
     id: string;
     name: string;
     description: string | null;
     price: number;
     available: boolean;
+    allergens: Allergen[];
 }
 
 interface GuestMenuCategoryResponse {

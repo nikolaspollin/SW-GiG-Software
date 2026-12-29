@@ -15,6 +15,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { firstValueFrom, type Observable } from 'rxjs';
 import { CartApi } from '../cart/cart-api';
+import { AllergenPills } from '../shared/allergens/allergen-pills';
 import { observeGuestAccess } from '../shared/guest-access';
 import { OrderItemEditor } from '../shared/order-item-editor/order-item-editor';
 import { GERMAN_EDITOR_TEXTS } from '../shared/order-item-editor/order-item-editor-texts';
@@ -27,7 +28,7 @@ const euro = new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR'
 /** Shows the current menu and lets guests add items to their table's cart. */
 @Component({
     selector: 'app-guest-menu-page',
-    imports: [OrderItemEditor, RouterLink],
+    imports: [AllergenPills, OrderItemEditor, RouterLink],
     templateUrl: './guest-menu-page.html',
     styleUrls: ['../shared/styles/management-page.css', './guest-menu-page.css'],
 })

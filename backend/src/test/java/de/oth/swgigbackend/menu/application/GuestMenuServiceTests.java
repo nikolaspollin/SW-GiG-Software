@@ -1,5 +1,7 @@
 package de.oth.swgigbackend.menu.application;
 
+import de.oth.swgigbackend.allergen.api.AllergenResponse;
+import de.oth.swgigbackend.allergen.domain.Allergen;
 import de.oth.swgigbackend.category.domain.Category;
 import de.oth.swgigbackend.menu.domain.LifecycleStatus;
 import de.oth.swgigbackend.menu.domain.Menu;
@@ -83,16 +85,19 @@ class GuestMenuServiceTests {
         var categoryIds = List.of(desserts.getId());
         var cake = new Product("Apfelkuchen", null, new BigDecimal("4.25"),
                 LifecycleStatus.ACTIVE, true, desserts);
+        cake.setAllergens(List.of(new Allergen("Weizen")));
         when(productService.getActiveProductsByCategoryIds(categoryIds)).thenReturn(List.of(cake));
 
         var response = service.getCurrentMenu(PageRequest.of(1, 1), menu.getId(), now);
 
-        // Fetch only the dessert category's products and attach them to its section.
+        // Fetch only the dessert category's products and include their allergen labels.
         verify(productService, only()).getActiveProductsByCategoryIds(categoryIds);
         assertThat(response.categories()).singleElement().satisfies(section -> {
             assertThat(section.id()).isEqualTo(desserts.getId());
-            assertThat(section.products()).extracting(product -> product.name())
-                    .containsExactly("Apfelkuchen");
+            assertThat(section.products()).singleElement().satisfies(product -> {
+                assertThat(product.name()).isEqualTo("Apfelkuchen");
+                assertThat(product.allergens()).extracting(AllergenResponse::name).containsExactly("Weizen");
+            });
         });
     }
 
