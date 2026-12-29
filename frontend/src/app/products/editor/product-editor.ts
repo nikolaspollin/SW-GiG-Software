@@ -9,25 +9,29 @@ import {
     viewChild,
 } from '@angular/core';
 import { form, FormField, max, maxLength, min, required, validate } from '@angular/forms/signals';
+import type { Allergen } from '../../allergens/api/allergen-models';
 import type { CategoryResponse } from '../../categories/api/category-models';
 import type { ProductRequest, ProductResponse } from '../api/product-models';
 
-interface ProductEditorValues extends Omit<ProductRequest, 'description' | 'price' | 'available'> {
+interface ProductEditorValues
+    extends Omit<ProductRequest, 'description' | 'price' | 'available' | 'allergenIds'> {
     description: string;
     price: number | null;
     available: 'true' | 'false';
+    allergenIds: string[];
 }
 
 @Component({
     selector: 'app-product-editor',
     imports: [FormField],
     templateUrl: './product-editor.html',
-    styleUrl: '../../shared/styles/management-editor.css',
+    styleUrls: ['../../shared/styles/management-editor.css', './product-editor.css'],
 })
 
 export class ProductEditor {
     readonly initial = input<ProductResponse | null>(null);
     readonly categories = input<readonly CategoryResponse[]>([]);
+    readonly allergens = input<readonly Allergen[] | null>(null);
     readonly busy = input(false);
     readonly serverError = input('');
     readonly saved = output<ProductRequest>();
@@ -54,6 +58,18 @@ export class ProductEditor {
         );
     });
 
+    readonly allergenOptions = computed(() => {
+        const catalog = this.allergens();
+        if (catalog === null) return null;
+
+        // The freshly loaded product can contain a newer assignment than the catalog.
+        const existing = this.initial()?.allergens ?? [];
+        return [
+            ...catalog,
+            ...existing.filter((allergen) => !catalog.some(({ id }) => id === allergen.id)),
+        ];
+    });
+
     readonly values = linkedSignal<ProductEditorValues>(() => {
         const product = this.initial();
 
@@ -64,6 +80,7 @@ export class ProductEditor {
             lifecycleStatus: product?.lifecycleStatus === 'ACTIVE' ? 'ACTIVE' : 'DRAFT',
             available: product?.available === false ? 'false' : 'true',
             categoryId: product?.category.id ?? '',
+            allergenIds: product?.allergens.map(({ id }) => id) ?? [],
         };
     });
 
@@ -103,11 +120,21 @@ export class ProductEditor {
         this.heading().nativeElement.focus();
     }
 
+    setAllergen(id: string, checked: boolean) {
+        this.values.update((values) => ({
+            ...values,
+            allergenIds: checked
+                ? [...values.allergenIds, id]
+                : values.allergenIds.filter((current) => current !== id),
+        }));
+    }
+
     submit(event: Event) {
         event.preventDefault();
         this.attempted.set(true);
 
-        const { name, description, price, lifecycleStatus, available, categoryId } = this.values();
+        const { name, description, price, lifecycleStatus, available, categoryId, allergenIds } =
+            this.values();
         if (
             this.busy() ||
             this.initial()?.lifecycleStatus === 'ARCHIVED' ||
@@ -124,6 +151,8 @@ export class ProductEditor {
             lifecycleStatus,
             available: available === 'true',
             categoryId,
+            // A failed catalog load leaves the current assignments on the server intact.
+            ...(this.allergens() === null ? {} : { allergenIds }),
         });
     }
 }

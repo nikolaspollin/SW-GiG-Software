@@ -110,6 +110,27 @@
             </div>
         </fieldset>
 
+        @if (allergenOptions(); as options) {
+            <fieldset [disabled]="busy()">
+                <legend>Allergene</legend>
+                <div class="allergen-options">
+                    @for (allergen of options; track allergen.id) {
+                        <label class="allergen-option">
+                            <input
+                                type="checkbox"
+                                #selection
+                                [checked]="values().allergenIds.includes(allergen.id)"
+                                (change)="setAllergen(allergen.id, selection.checked)"
+                            />
+                            {{ allergen.name }}
+                        </label>
+                    } @empty {
+                        <p class="muted">Lege Allergene in der Allergenverwaltung an, um sie zuzuordnen.</p>
+                    }
+                </div>
+            </fieldset>
+        }
+
         @if (attempted() && fields().invalid()) {
             <p class="error" role="alert">Bitte vervollständige die markierten Angaben.</p>
         }

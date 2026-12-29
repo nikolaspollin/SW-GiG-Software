@@ -1,9 +1,12 @@
 import { Component, computed, ElementRef, inject, signal, viewChild } from '@angular/core';
 import { form, FormField, maxLength } from '@angular/forms/signals';
 import { of, switchMap } from 'rxjs';
+import { AllergenApi } from '../allergens/api/allergen-api';
+import type { Allergen } from '../allergens/api/allergen-models';
 import { AuthService } from '../auth/auth-service';
 import { CategoryApi } from '../categories/api/category-api';
 import type { CategoryResponse } from '../categories/api/category-models';
+import { AllergenPills } from '../shared/allergens/allergen-pills';
 import { STATUS_LABELS } from '../shared/lifecycle-status';
 import { DeleteDialog } from '../shared/management/delete-dialog/delete-dialog';
 import { ManagementPage } from '../shared/management/management-page';
@@ -21,7 +24,7 @@ const EMPTY_FILTERS: ProductFilters = { name: '', lifecycleStatus: '', available
 
 @Component({
     selector: 'app-product-page',
-    imports: [FormField, ProductEditor, DeleteDialog],
+    imports: [FormField, ProductEditor, DeleteDialog, AllergenPills],
     templateUrl: './product-page.html',
     styleUrls: ['../shared/styles/management-page.css', './product-page.css'],
 })
@@ -30,6 +33,7 @@ export class ProductPage extends ManagementPage<ProductResponse, ProductRequest>
     protected override readonly errorMessage = productErrorMessage;
     private readonly auth = inject(AuthService);
     private readonly categoryApi = inject(CategoryApi);
+    private readonly allergenApi = inject(AllergenApi);
     private readonly heading = viewChild.required<ElementRef<HTMLElement>>('heading');
     // Stores the current form values. Paging uses the filters from the last successful search (appliedFilters).
     private readonly filters = signal(EMPTY_FILTERS);
@@ -46,6 +50,8 @@ export class ProductPage extends ManagementPage<ProductResponse, ProductRequest>
 
     protected readonly categories = signal<CategoryResponse[] | null>(null);
     protected readonly categoryLoadError = signal('');
+    protected readonly allergens = signal<Allergen[] | null>(null);
+    protected readonly allergenLoadError = signal('');
     protected readonly canManageProducts = computed(() => this.auth.hasAnyRole(['MANAGER']));
     protected readonly hasAssignableCategory = computed(
         () =>
@@ -63,16 +69,27 @@ export class ProductPage extends ManagementPage<ProductResponse, ProductRequest>
                 if (this.destroyRef.destroyed) return;
 
                 this.loading.set(false);
+
+                // Product DTOs include the assigned allergens shown on the cards for all staff.
+                // Only the manager editor needs the full allergen list.
                 if (!this.canManageProducts()) return;
 
-                // The list stays readable even when the editor's category choices cannot be loaded.
-                // Categories are necessary for product creation and editing.
-                await this.executeRequest(
-                    this.categoryApi.list(),
-                    (categories) => this.categories.set(categories),
-                    'Die Kategorien konnten nicht geladen werden. Versuche es mit „Aktualisieren“ erneut.',
-                    this.categoryLoadError,
-                );
+                // The list stays readable when an editor's choices cannot be loaded.
+                this.allergens.set(null);
+                await Promise.all([
+                    this.executeRequest(
+                        this.categoryApi.list(),
+                        (categories) => this.categories.set(categories),
+                        'Die Kategorien konnten nicht geladen werden. Versuche es mit „Aktualisieren“ erneut.',
+                        this.categoryLoadError,
+                    ),
+                    this.executeRequest(
+                        this.allergenApi.list(),
+                        (allergens) => this.allergens.set(allergens),
+                        'Die Allergene konnten nicht geladen werden. Versuche es mit „Aktualisieren“ erneut.',
+                        this.allergenLoadError,
+                    ),
+                ]);
             },
             true,
         );

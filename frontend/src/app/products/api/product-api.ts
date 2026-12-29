@@ -67,6 +67,8 @@ export function productErrorMessage(error: unknown, fallback: string): string {
         case 'Category not found':
         case 'Archived categories cannot be assigned to a product':
             return 'Die gewählte Kategorie ist nicht verfügbar. Aktualisiere die Übersicht und wähle eine verfügbare Kategorie.';
+        case 'Allergen not found':
+            return 'Ein ausgewähltes Allergen ist nicht verfügbar. Aktualisiere die Übersicht und prüfe deine Auswahl.';
         case 'Product not found':
             return 'Das Produkt wurde nicht gefunden. Bitte aktualisiere die Übersicht.';
         case 'Product cannot be created or updated in archived state':

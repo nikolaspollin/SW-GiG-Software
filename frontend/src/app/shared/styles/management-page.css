@@ -60,6 +60,7 @@ h3 {
 .menu-list,
 .category-list,
 .product-list,
+.allergen-list,
 .station-list {
     min-width: 0;
 }
@@ -95,6 +96,7 @@ h3 {
 .menu-card,
 .category-card,
 .product-card,
+.allergen-card,
 .station-card {
     padding: 1.25rem;
     border: 1px solid #c2ccc4;
@@ -161,6 +163,7 @@ dd {
     .with-editor app-menu-editor,
     .with-editor app-category-editor,
     .with-editor app-product-editor,
+    .with-editor app-allergen-editor,
     .with-editor app-preparation-station-editor {
         grid-row: 1;
     }
@@ -175,6 +178,7 @@ dd {
     .menu-card,
     .category-card,
     .product-card,
+    .allergen-card,
     .station-card {
         padding: 1rem;
     }

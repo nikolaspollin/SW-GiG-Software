@@ -42,6 +42,9 @@
         } @else if (categories() && !hasAssignableCategory()) {
             <p class="muted feedback">Lege zuerst eine Kategorie an, um neue Produkte zu erstellen.</p>
         }
+        @if (allergenLoadError()) {
+            <p class="error feedback" role="alert">{{ allergenLoadError() }}</p>
+        }
     }
 
     <div class="workspace" [class.with-editor]="!!editor()">
@@ -121,6 +124,12 @@
                                     <dd>{{ product.description }}</dd>
                                 </div>
                             }
+                            @if (product.allergens.length > 0) {
+                                <div class="product-allergens">
+                                    <dt>Allergene</dt>
+                                    <dd><app-allergen-pills [allergens]="product.allergens" /></dd>
+                                </div>
+                            }
                         </dl>
                         @if (product.lifecycleStatus === 'ARCHIVED') {
                             <p class="muted archived-note">
@@ -194,6 +203,7 @@
                 <app-product-editor
                     [initial]="current.entity"
                     [categories]="options"
+                    [allergens]="allergens()"
                     [busy]="busy()"
                     [serverError]="error()"
                     (saved)="save($event)"

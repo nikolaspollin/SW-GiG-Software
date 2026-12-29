@@ -18,10 +18,13 @@ describe('ProductEditor', () => {
         lifecycleStatus: 'ARCHIVED',
     };
 
+    const milk = { id: 'milk', name: 'Milch' };
+
     function editor(initial: ProductResponse | null = null) {
         const fixture = TestBed.createComponent(ProductEditor);
         fixture.componentRef.setInput('initial', initial);
         fixture.componentRef.setInput('categories', [drinks, archived]);
+        fixture.componentRef.setInput('allergens', [milk]);
         fixture.detectChanges();
 
         const component = fixture.componentInstance;
@@ -30,8 +33,8 @@ describe('ProductEditor', () => {
         return { fixture, component, saved, element: fixture.nativeElement as HTMLElement };
     }
 
-    // The form sends one category ID, a numeric price and boolean availability.
-    it('saves the selected category and availability', () => {
+    // The form sends IDs for the category and selected allergens.
+    it('saves the selected category, availability and allergen', () => {
         const { component, element, saved } = editor();
         // Directly set name value without using ui fields
         component.values.update((values) => ({ ...values, name: ' Cappuccino ' }));
@@ -49,6 +52,8 @@ describe('ProductEditor', () => {
         availability.value = 'false';
         availability.dispatchEvent(new Event('input'));
 
+        element.querySelector<HTMLInputElement>('.allergen-option input')!.click();
+
         component.submit(new Event('submit'));
 
         expect(saved).toHaveBeenCalledWith({
@@ -58,6 +63,7 @@ describe('ProductEditor', () => {
             lifecycleStatus: 'DRAFT',
             available: false,
             categoryId: drinks.id,
+            allergenIds: [milk.id],
         });
     });
 
@@ -100,12 +106,20 @@ describe('ProductEditor', () => {
             lifecycleStatus: 'ACTIVE',
             available: false,
             category: archived,
+            allergens: [milk],
         } satisfies ProductResponse);
         fixture.detectChanges();
         await fixture.whenStable();
 
         expect(category.value).toBe(archived.id);
+        const allergen = element.querySelector<HTMLInputElement>('.allergen-option input')!;
+        expect(allergen.checked).toBe(true);
+
+        // An explicit empty selection removes the last assignment.
+        allergen.click();
         component.submit(new Event('submit'));
-        expect(saved).toHaveBeenCalledWith(expect.objectContaining({ categoryId: archived.id }));
+        expect(saved).toHaveBeenCalledWith(
+            expect.objectContaining({ categoryId: archived.id, allergenIds: [] }),
+        );
     });
 });

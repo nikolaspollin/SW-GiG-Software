@@ -1,0 +1,17 @@
+.allergen-options {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+    gap: 0.25rem 0.75rem;
+}
+
+.allergen-option {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: 44px;
+    overflow-wrap: anywhere;
+}
+
+.allergen-option input {
+    flex-shrink: 0;
+}
