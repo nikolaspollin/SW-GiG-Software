@@ -10,6 +10,7 @@ describe('OrderItemEditor', () => {
         active: true,
         available: true,
         extras: { cheese: { id: 'cheese', name: 'Cheese', surcharge: 1.5, maximumQuantity: 2 } },
+        allergens: [],
     };
 
     function createEditor() {

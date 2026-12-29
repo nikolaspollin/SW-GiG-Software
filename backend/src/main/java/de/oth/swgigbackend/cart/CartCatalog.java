@@ -1,5 +1,7 @@
 package de.oth.swgigbackend.cart;
 
+import de.oth.swgigbackend.allergen.api.AllergenResponse;
+
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
@@ -15,9 +17,10 @@ public interface CartCatalog {
     record Extra(UUID id, String name, BigDecimal surcharge, int maximumQuantity) {}
 
     record Product(UUID id, String name, BigDecimal price, boolean active, boolean available,
-                   Map<UUID, Extra> extras) {
+                   Map<UUID, Extra> extras, List<AllergenResponse> allergens) {
         public Product {
             extras = Map.copyOf(extras);
+            allergens = List.copyOf(allergens);
         }
     }
 }

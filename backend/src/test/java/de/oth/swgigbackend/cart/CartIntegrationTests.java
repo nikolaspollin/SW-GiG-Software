@@ -65,8 +65,10 @@ class CartIntegrationTests {
         drafts.deleteAll();
 
         var cheese = new CartCatalog.Extra(CHEESE, "Parmesan", new BigDecimal("1.50"), 2);
-        pasta = new CartCatalog.Product(PASTA, "Pasta", new BigDecimal("12.50"), true, true, Map.of(CHEESE, cheese));
-        var water = new CartCatalog.Product(WATER, "Water", new BigDecimal("3.20"), true, true, Map.of());
+        pasta = new CartCatalog.Product(PASTA, "Pasta", new BigDecimal("12.50"), true, true,
+                Map.of(CHEESE, cheese), List.of());
+        var water = new CartCatalog.Product(WATER, "Water", new BigDecimal("3.20"), true, true,
+                Map.of(), List.of());
         when(catalog.products()).thenReturn(List.of(pasta, water));
         when(guestMenuService.isOnCurrentMenu(any())).thenReturn(true);
     }
@@ -214,12 +216,13 @@ class CartIntegrationTests {
         String body = addPasta(2, 1).andReturn().getResponse().getContentAsString();
         String itemId = JsonPath.read(body, "$.items[0].id");
 
-        menuContains(new CartCatalog.Product(PASTA, "Pasta", new BigDecimal("13.00"), true, true, pasta.extras()));
+        menuContains(new CartCatalog.Product(PASTA, "Pasta", new BigDecimal("13.00"), true, true,
+                pasta.extras(), List.of()));
         validateCart()
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.total").value(29));
 
-        menuContains(new CartCatalog.Product(PASTA, "Pasta", pasta.price(), true, false, pasta.extras()));
+        menuContains(new CartCatalog.Product(PASTA, "Pasta", pasta.price(), true, false, pasta.extras(), List.of()));
         mvc.perform(get(ROOT + "/current").header("Authorization", TABLE_ONE))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.canSubmit").value(false))
@@ -235,7 +238,7 @@ class CartIntegrationTests {
     void removedExtraOrProductInvalidatesTheCart() throws Exception {
         addPasta(1, 1);
 
-        menuContains(new CartCatalog.Product(PASTA, "Pasta", pasta.price(), true, true, Map.of()));
+        menuContains(new CartCatalog.Product(PASTA, "Pasta", pasta.price(), true, true, Map.of(), List.of()));
         validateCart().andExpect(status().isUnprocessableEntity());
 
         when(catalog.products()).thenReturn(List.of());
@@ -245,7 +248,7 @@ class CartIntegrationTests {
     @Test
     void inactiveAndSoldOutProductsCannotBeAdded() throws Exception {
         for (boolean active : List.of(false, true)) {
-            menuContains(new CartCatalog.Product(PASTA, "Pasta", pasta.price(), active, false, Map.of()));
+            menuContains(new CartCatalog.Product(PASTA, "Pasta", pasta.price(), active, false, Map.of(), List.of()));
             postItem(input(PASTA, 1, "", "[]")).andExpect(status().isUnprocessableEntity());
         }
     }

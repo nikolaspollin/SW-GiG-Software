@@ -106,7 +106,10 @@
                     <ul class="products">
                         @for (product of result.content; track product.id) {
                             <li>
-                                <span>{{ product.name }}</span>
+                                <div>
+                                    <span>{{ product.name }}</span>
+                                    <app-allergen-pills [allergens]="product.allergens" />
+                                </div>
                                 <span>{{ formatPrice(product.price) }}</span>
                                 <button
                                     type="button"

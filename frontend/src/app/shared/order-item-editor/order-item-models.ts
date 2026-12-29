@@ -1,3 +1,5 @@
+import type { Allergen } from '../../allergens/api/allergen-models';
+
 export interface Extra {
     id: string;
     name: string;
@@ -12,6 +14,7 @@ export interface Product {
     active: boolean;
     available: boolean;
     extras: Record<string, Extra>;
+    allergens: Allergen[];
 }
 
 export interface ItemInput {

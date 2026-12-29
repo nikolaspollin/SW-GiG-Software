@@ -74,6 +74,7 @@ const pasta: Product = {
     active: true,
     available: true,
     extras: {},
+    allergens: [],
 };
 
 describe('CartPage', () => {

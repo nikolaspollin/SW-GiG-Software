@@ -19,6 +19,7 @@ const pasta: Product = {
     active: true,
     available: true,
     extras: { parmesan: { id: 'parmesan', name: 'Parmesan', surcharge: 1.5, maximumQuantity: 2 } },
+    allergens: [{ id: 'wheat', name: 'Weizen' }],
 };
 const menu: GuestMenuResponse = {
     menu: { id: 'menu-1', name: 'Mittagskarte' },
@@ -33,7 +34,7 @@ const menu: GuestMenuResponse = {
                     description: 'Mit Tomatensauce',
                     price: 12,
                     available: true,
-                    allergens: [{ id: 'wheat', name: 'Weizen' }],
+                    allergens: pasta.allergens,
                 },
                 {
                     id: 'pizza',

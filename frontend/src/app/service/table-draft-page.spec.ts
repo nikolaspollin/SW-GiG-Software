@@ -3,7 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 import type { Product } from '../shared/order-item-editor/order-item-models';
-import { TableDraft } from './service-draft-api';
+import type { TableDraft } from './service-draft-api';
 import { ServiceOrder } from './service-order-api';
 import { TableDraftPage } from './table-draft-page';
 
@@ -17,6 +17,7 @@ const pasta: Product = {
     price: 12.5,
     active: true,
     available: true,
+    allergens: [{ id: 'wheat', name: 'Weizen' }],
     extras: {},
 };
 
@@ -107,6 +108,9 @@ describe('TableDraftPage', () => {
     it('adds a product to the draft without sending prices', () => {
         const { fixture, element, click, page } = open(emptyDraft);
         expect(element.textContent).toContain('Noch keine Positionen');
+        expect(element.querySelector('.products app-allergen-pills')?.textContent).toContain(
+            'Weizen',
+        );
 
         click('Pasta hinzufügen');
         expect(element.querySelector('app-order-item-editor h2')?.textContent).toContain(

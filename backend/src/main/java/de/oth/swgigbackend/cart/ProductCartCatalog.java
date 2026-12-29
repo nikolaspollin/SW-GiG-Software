@@ -19,7 +19,7 @@ class ProductCartCatalog implements CartCatalog {
     public List<Product> products() {
         return productService.getCatalogProducts().stream()
                 .map(product -> new Product(product.id(), product.name(), product.price(),
-                        product.active(), product.available(), Map.of()))
+                        product.active(), product.available(), Map.of(), product.allergens()))
                 .toList();
     }
 }

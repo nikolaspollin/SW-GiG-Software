@@ -1,6 +1,7 @@
 package de.oth.swgigbackend.cart;
 
 import com.jayway.jsonpath.JsonPath;
+import de.oth.swgigbackend.allergen.api.AllergenResponse;
 import de.oth.swgigbackend.menu.application.GuestMenuService;
 import de.oth.swgigbackend.security.WithManagerSession;
 import org.junit.jupiter.api.BeforeEach;
@@ -46,6 +47,7 @@ class ServiceDraftIntegrationTests {
     private static final UUID SOLD_OUT = UUID.fromString("10000000-0000-0000-0000-000000000002");
     private static final UUID INACTIVE = UUID.fromString("10000000-0000-0000-0000-000000000003");
     private static final UUID CHEESE = UUID.fromString("20000000-0000-0000-0000-000000000001");
+    private static final UUID WHEAT = UUID.fromString("30000000-0000-0000-0000-000000000001");
 
     @Autowired
     MockMvc mvc;
@@ -67,9 +69,12 @@ class ServiceDraftIntegrationTests {
         drafts.deleteAll();
         var cheese = new CartCatalog.Extra(CHEESE, "Parmesan", new BigDecimal("1.50"), 2);
         when(catalog.products()).thenReturn(List.of(
-                new CartCatalog.Product(PASTA, "Pasta", new BigDecimal("12.50"), true, true, Map.of(CHEESE, cheese)),
-                new CartCatalog.Product(SOLD_OUT, "Pasta Trüffel", new BigDecimal("19.00"), true, false, Map.of()),
-                new CartCatalog.Product(INACTIVE, "Pasta Alt", new BigDecimal("9.00"), false, true, Map.of())));
+                new CartCatalog.Product(PASTA, "Pasta", new BigDecimal("12.50"), true, true,
+                        Map.of(CHEESE, cheese), List.of(new AllergenResponse(WHEAT, "Weizen"))),
+                new CartCatalog.Product(SOLD_OUT, "Pasta Trüffel", new BigDecimal("19.00"), true, false,
+                        Map.of(), List.of()),
+                new CartCatalog.Product(INACTIVE, "Pasta Alt", new BigDecimal("9.00"), false, true,
+                        Map.of(), List.of())));
         when(guestMenuService.isOnCurrentMenu(PASTA)).thenReturn(true);
         // Session 1 is the one the guest token demo-table-1 belongs to.
         when(openTables.findAll()).thenReturn(IntStream.of(10, 2, 1)
@@ -207,6 +212,7 @@ class ServiceDraftIntegrationTests {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content[*].name", contains("Pasta")))
                 .andExpect(jsonPath("$.content[0].extras['" + CHEESE + "'].maximumQuantity").value(2))
+                .andExpect(jsonPath("$.content[0].allergens[0].name").value("Weizen"))
                 .andExpect(jsonPath("$.page.totalElements").value(1));
         mvc.perform(get("/service/products").param("name", "Pizza")).andExpect(jsonPath("$.content").isEmpty());
 
