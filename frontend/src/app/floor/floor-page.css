@@ -1,5 +1,6 @@
 .lists {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 2rem;
     min-width: 0;
 }
@@ -22,8 +23,11 @@
     margin-bottom: 1rem;
 }
 
+/* Lets the room choice shrink; otherwise a long room name makes the page wider than a phone. */
 .filters label {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    min-width: 0;
     gap: 0.25rem;
 }
 
