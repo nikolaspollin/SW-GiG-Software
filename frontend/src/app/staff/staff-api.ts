@@ -14,6 +14,7 @@ export interface StaffFields {
     name: string;
     email: string;
     active: boolean;
+    procurementContact: boolean;
     roles: StaffRole[];
 }
 

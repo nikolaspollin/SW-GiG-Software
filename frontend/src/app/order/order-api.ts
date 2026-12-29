@@ -1,6 +1,6 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Service } from '@angular/core';
-import { withGuestToken } from '../cart/guest-access';
+import { withGuestToken } from '../shared/guest-access';
 
 export interface OrderedExtra {
     extraId: string;

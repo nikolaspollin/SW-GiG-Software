@@ -1,6 +1,7 @@
 package de.oth.swgigbackend.menu.application;
 
-import de.oth.swgigbackend.menu.api.MenuRequest;
+import de.oth.swgigbackend.menu.api.dto.MenuRequest;
+import de.oth.swgigbackend.menu.application.exception.ServingWindowOverlapException;
 import de.oth.swgigbackend.menu.domain.FixedDateServingDays;
 import de.oth.swgigbackend.menu.domain.LifecycleStatus;
 import de.oth.swgigbackend.menu.domain.Menu;
@@ -27,6 +28,38 @@ import static org.mockito.Mockito.when;
 class MenuServiceTests {
     private final MenuRepository repository = mock(MenuRepository.class);
     private final MenuService service = new MenuService(repository, mock(MenuCategoryService.class));
+
+    // A fixed-date menu still has priority after midnight, until its window ends.
+    @Test
+    void selectsThePreviousDaysFixedMenuUntilItsEnd() {
+        var today = LocalDate.of(2026, 12, 26);
+        var yesterday = today.minusDays(1);
+        var fixed = new Menu("Festtagskarte", LifecycleStatus.ACTIVE,
+                new FixedDateServingDays(Set.of(yesterday)), window("22:00", "01:00"));
+        var regular = new Menu("Reguläre Karte", LifecycleStatus.ACTIVE,
+                new RegularServingDays(Set.of(today.getDayOfWeek())), window("00:00", "02:00"));
+
+        when(repository.findAllByLifecycleStatus(LifecycleStatus.ACTIVE)).thenReturn(List.of(regular, fixed));
+
+        assertThat(service.findActiveMenu(today.atTime(0, 59)))
+                .contains(new MenuService.ServingMenu(fixed, yesterday));
+        assertThat(service.findActiveMenu(today.atTime(1, 0)))
+                .contains(new MenuService.ServingMenu(regular, today));
+        assertThat(service.findActiveMenu(today.atTime(2, 0))).isEmpty();
+    }
+
+    // A regular overnight menu belongs to the weekday it starts on.
+    @Test
+    void selectsRegularMenuFromPreviousDay() {
+        var servingDay = LocalDate.of(2026, 12, 21);
+        var menu = new Menu("Nachtkarte", LifecycleStatus.ACTIVE,
+                new RegularServingDays(Set.of(servingDay.getDayOfWeek())), window("22:00", "02:00"));
+        when(repository.findAllByLifecycleStatus(LifecycleStatus.ACTIVE)).thenReturn(List.of(menu));
+
+        assertThat(service.findActiveMenu(servingDay.plusDays(1).atTime(0, 30)))
+                .contains(new MenuService.ServingMenu(menu, servingDay));
+        assertThat(service.findActiveMenu(servingDay.plusDays(2).atTime(0, 30))).isEmpty();
+    }
 
     // Compare windows with the same start day, including midnight crossings and 24-hour windows
     @ParameterizedTest

@@ -12,6 +12,7 @@ export interface Station {
 }
 
 export interface GuestMenu {
+    id: string;
     pasta: string;
     water: string;
     kitchen: Station;
@@ -81,7 +82,28 @@ export async function createGuestMenu(request: APIRequestContext): Promise<Guest
         });
     }
 
-    return { pasta: pasta.id, water: water.id, kitchen, bar };
+    // A fixed-date menu can coexist with the weekly menus used in management tests.
+    const servingDate = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Berlin' })
+        .format(new Date());
+    const menu = await create(request, '/api/menus', {
+        name: `Gäste-Speisekarte ${suffix}`,
+        lifecycleStatus: 'ACTIVE',
+        servingDays: { fixedDates: [servingDate] },
+        servingTimeWindow: { startTime: '00:00', endTime: '00:00' },
+    });
+    const assignments = await request.post(`/api/menus/${menu.id}/categories`, {
+        data: [
+            { categoryId: mains.id, displayOrder: 1 },
+            { categoryId: drinks.id, displayOrder: 2 },
+        ],
+    });
+    await expect(assignments).toBeOK();
+
+    return { id: menu.id, pasta: pasta.id, water: water.id, kitchen, bar };
+}
+
+export async function archiveGuestMenu(request: APIRequestContext, menu: GuestMenu | undefined) {
+    if (menu) await expect(await request.delete(`/api/menus/${menu.id}`)).toBeOK();
 }
 
 export async function setAcceptingOrders(
@@ -101,8 +123,7 @@ export async function setAcceptingOrders(
     expect(response.ok()).toBe(true);
 }
 
-// Items are added from the menu page, which is not connected to the cart yet,
-// so the tests put them into the cart through the API.
+// Set up carts directly for tests focused on editing or submitting orders.
 export async function addItem(request: APIRequestContext, table: string, item: NewItem) {
     const response = await request.post('/api/order-drafts/current/items', {
         headers: { Authorization: `Bearer ${table}` },

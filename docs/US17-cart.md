@@ -2,7 +2,7 @@
 
 Alle Gäste an einem Tisch teilen sich einen Warenkorb. Sie können bei einer Position Portionen, Extras und Notiz ändern oder die Position entfernen. Preise kommen immer vom Server und werden bei jeder Anfrage mit dem aktuellen Menü neu berechnet. Ist ein Produkt oder Extra nicht mehr verfügbar, zeigt die Position einen Fehler und der Warenkorb hat keine Summe, bis sie angepasst oder entfernt wird.
 
-Positionen werden über die Menüseite (US10) hinzugefügt. Der Editor (`frontend/src/app/cart/item-editor.ts`) funktioniert auch ohne bestehende Position und kann dort zum Hinzufügen eingebunden werden.
+Positionen werden über die Menüseite (US10) hinzugefügt. Der Editor (`frontend/src/app/shared/order-item-editor/order-item-editor.ts`) funktioniert auch ohne bestehende Position und kann dort zum Hinzufügen eingebunden werden.
 
 Domänenmodell: [cart_domain.mmd](cart_domain.mmd)
 
@@ -23,9 +23,9 @@ npm start
 
 Danach `http://localhost:4200/cart#access=demo-table-1` öffnen. `demo-table-2` ist ein zweiter Tisch, `demo-closed-table` eine geschlossene Sitzung. Diese Zugänge gibt es nur im Profil `cart-demo`. Ohne das Profil antworten alle Warenkorb-Routen mit 503, bis der Gast-Login angebunden ist.
 
-Die Produkte kommen aus der Produktverwaltung (US11). Bestellbar sind aktive Produkte in aktiven Kategorien. Mit dem zusätzlichen Profil `demo-data` (`-Dspring-boot.run.profiles=cart-demo,demo-data`) gibt es Pasta und Mineralwasser samt Stationen, siehe [US19](US19-order.md).
+Die Produkte kommen aus der Produktverwaltung (US11). Gäste können aktive, verfügbare Produkte aus den gerade sichtbaren Kategorien der aktuellen Speisekarte hinzufügen. Mit dem zusätzlichen Profil `demo-data` (`-Dspring-boot.run.profiles=cart-demo,demo-data`) gibt es Pasta und Mineralwasser samt Stationen, siehe [US19](US19-order.md).
 
-Solange es die Menüseite noch nicht gibt, lassen sich Positionen über die API anlegen. Die Produkt-ID liefert `GET /api/products?name=Pasta`:
+Positionen lassen sich auch direkt über die API anlegen. Die Produkt-ID liefert `GET /api/guest/menu`:
 
 ```bash
 curl -X POST http://localhost:8080/api/order-drafts/current/items \
@@ -54,7 +54,6 @@ Fehler kommen als Problem Details: 400 ungültige Eingabe, 401 ungültiger Zugan
 
 - Gast-Login (F03/T01): `guestSessionAccess` in `CartDependencies` ersetzen.
 - Extras (F07/US13): `ProductCartCatalog` liefert noch keine Extras. Die Browsertests geben dem Editor deshalb ein Extra vor.
-- Menüseite (US10): Positionen über den Editor hinzufügen.
 
 ## Tests
 

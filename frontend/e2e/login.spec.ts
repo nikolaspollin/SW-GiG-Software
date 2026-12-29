@@ -32,7 +32,7 @@ test('staff sign in, reach the requested page and sign out again', async ({ page
 
 test('staff without manager role cannot open management pages', async ({ page }) => {
     await page.goto('/login');
-    await page.getByLabel('E-Mail-Adresse', { exact: true }).fill('service@gig.local');
+    await page.getByLabel('E-Mail-Adresse', { exact: true }).fill('kitchen@gig.local');
     await page.getByLabel('Passwort', { exact: true }).fill('gig-demo');
     await page.getByRole('button', { name: 'Anmelden', exact: true }).click();
 
@@ -40,6 +40,12 @@ test('staff without manager role cannot open management pages', async ({ page })
     await expect(page.getByRole('heading', { name: 'Keine Berechtigung', exact: true })).toBeVisible();
     await expect(page.getByRole('link', { name: 'Kategorien', exact: true })).toHaveCount(0);
     expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+
+    // Kitchen staff can reach product availability from their own navigation.
+    await page.getByRole('link', { name: 'Produkt-Verfügbarkeit', exact: true }).click();
+    await expect(page).toHaveURL(/\/service\/products$/);
+    await expect(page.getByRole('heading', { name: 'Produktverfügbarkeit', exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Neues Produkt', exact: true })).toHaveCount(0);
 
     // Typing a management URL directly is blocked as well, not only the hidden navigation link.
     await page.goto('/admin/products');

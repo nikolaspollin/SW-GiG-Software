@@ -14,6 +14,7 @@ interface StaffFormValues {
     email: string;
     initialPassword: string;
     active: boolean;
+    procurementContact: boolean;
     // Checkboxes need one boolean per role; the request gets a plain list again.
     roles: Record<StaffRole, boolean>;
 }
@@ -26,6 +27,7 @@ function toFormValues(member: StaffMember | null): StaffFormValues {
         email: member?.email ?? '',
         initialPassword: '',
         active: member?.active ?? true,
+        procurementContact: member?.procurementContact ?? false,
         roles,
     };
 }
@@ -84,6 +86,7 @@ export class StaffEditor {
             name: values.name.trim(),
             email: values.email.trim(),
             active: values.active,
+            procurementContact: values.procurementContact,
             roles: this.roles.filter((role) => values.roles[role]),
         };
         if (this.initial()) this.updated.emit(fields);

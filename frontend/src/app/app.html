@@ -1,6 +1,17 @@
 <header class="site-header">
-    <a class="brand" routerLink="/" aria-label="GIG Startseite">GIG</a><span>Verwaltung</span>
-    @if (auth.currentUser(); as user) {
+    @let guestTitle = guestHeaderTitle();
+    @let authUser = auth.currentUser();
+
+    <a
+        class="brand"
+        [routerLink]="guestTitle ? '/menu' : staffHome()"
+        [attr.aria-label]="guestTitle ? 'GIG Speisekarte' : 'GIG Startseite'"
+        >GIG</a
+    >
+    <span>{{ guestTitle ?? 'Verwaltung' }}</span>
+    @if (guestTitle && authUser) {
+        <a class="button-link admin-link" [routerLink]="staffHome()">Verwaltung</a>
+    } @else if (!guestTitle && authUser) {
         <nav aria-label="Verwaltung">
             @if (auth.hasAnyRole(['MANAGER'])) {
                 <a routerLink="/admin/menus" routerLinkActive="active" ariaCurrentWhenActive="page">Menüs</a>
@@ -11,16 +22,19 @@
                 <a routerLink="/admin/floor" routerLinkActive="active" ariaCurrentWhenActive="page">Räume</a>
                 <a routerLink="/admin/feedback" routerLinkActive="active" ariaCurrentWhenActive="page">Feedback</a>
                 <a routerLink="/admin/reports" routerLinkActive="active" ariaCurrentWhenActive="page">Auswertungen</a>
+            } @else {
+                <a routerLink="/service/products" routerLinkActive="active" ariaCurrentWhenActive="page">Produkt-Verfügbarkeit</a>
             }
             @if (auth.hasAnyRole(['SERVICE', 'MANAGER'])) {
                 <a routerLink="/service/tables" routerLinkActive="active" ariaCurrentWhenActive="page">Bestellaufnahme</a>
                 <a routerLink="/service/amendments" routerLinkActive="active" ariaCurrentWhenActive="page">Korrekturen</a>
                 <a routerLink="/service/follow-ups" routerLinkActive="active" ariaCurrentWhenActive="page">Maßnahmen</a>
+                <a routerLink="/service/clarifications" routerLinkActive="active" ariaCurrentWhenActive="page">Rückfragen</a>
             }
             <a routerLink="/preparation-tickets" routerLinkActive="active" ariaCurrentWhenActive="page">Aufträge</a>
         </nav>
         <div class="account">
-            <span>{{ user.name }}</span>
+            <span>{{ authUser.name }}</span>
             <button type="button" class="logout" (click)="logout()">Abmelden</button>
         </div>
     }

@@ -7,6 +7,8 @@ import jakarta.persistence.Column;
 import jakarta.persistence.Embeddable;
 import org.hibernate.annotations.DiscriminatorFormula;
 
+import java.time.LocalDate;
+
 // JSON Mapping
 // Allows Jackson to deduce the type of the serving days, depending on which data is provided in the request
 // MenuRequest only needs to know the common base type
@@ -29,4 +31,6 @@ public abstract class ServingDays {
     protected ServingDays(String type) {
         this.type = type;
     }
+
+    public abstract boolean includes(LocalDate date);
 }

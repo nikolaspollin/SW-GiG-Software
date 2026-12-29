@@ -41,4 +41,9 @@ public class FixedDateServingDays extends ServingDays {
     public void setFixedDates(Set<LocalDate> fixedDates) {
         this.fixedDates = fixedDates == null ? null : new HashSet<>(fixedDates);
     }
+
+    @Override
+    public boolean includes(LocalDate date) {
+        return fixedDates.contains(date);
+    }
 }

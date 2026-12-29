@@ -36,7 +36,7 @@ class StaffServiceTests {
         when(staffRepository.existsByEmail("anna@test.local")).thenReturn(true);
 
         assertThatThrownBy(() -> staffService.createStaff(new StaffCreateRequest(
-                "Anna", "Anna@Test.Local", "secret-pass", true, Set.of(Role.Name.SERVICE))))
+                "Anna", "Anna@Test.Local", "secret-pass", true, Set.of(Role.Name.SERVICE), null)))
                 .isInstanceOf(DuplicateStaffEmailException.class);
 
         verify(staffRepository, never()).save(any());
@@ -61,7 +61,7 @@ class StaffServiceTests {
         when(staffRepository.countActiveWithRole(Role.Name.MANAGER)).thenReturn(1L);
 
         assertThatThrownBy(() -> staffService.updateStaff(staffId, new StaffUpdateRequest(
-                "Boss", "boss@test.local", true, Set.of(Role.Name.SERVICE))))
+                "Boss", "boss@test.local", true, Set.of(Role.Name.SERVICE), null)))
                 .isInstanceOf(LastManagerException.class);
         assertThat(member.getRoles()).containsExactly(manager);
     }

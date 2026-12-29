@@ -19,6 +19,9 @@ public interface StaffRepository extends JpaRepository<Staff, UUID> {
 
     boolean existsByEmailAndIdNot(String email, UUID id);
 
+    @Query("select s.email from Staff s where s.active = true and s.procurementContact = true")
+    List<String> findActiveProcurementEmails();
+
     @Query("""
             select count(s) from Staff s join s.roles r
             where s.active = true and r.name = :role

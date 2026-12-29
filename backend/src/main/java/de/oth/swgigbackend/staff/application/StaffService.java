@@ -15,6 +15,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.nio.charset.StandardCharsets;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 
@@ -47,6 +48,11 @@ public class StaffService {
         return StaffResponse.from(requireStaff(staffId));
     }
 
+    @Transactional(readOnly = true)
+    public List<String> getActiveProcurementEmails() {
+        return staffRepository.findActiveProcurementEmails();
+    }
+
     @Transactional
     public StaffResponse createStaff(StaffCreateRequest request) {
         var email = Staff.normalizeEmail(request.email());
@@ -59,6 +65,7 @@ public class StaffService {
         var staff = new Staff(request.name().strip(), email,
                 passwordEncoder.encode(request.initialPassword()), loadRoles(request.roles()));
         staff.setActive(request.active());
+        staff.setProcurementContact(Boolean.TRUE.equals(request.procurementContact()));
         return StaffResponse.from(staffRepository.save(staff));
     }
 
@@ -76,6 +83,11 @@ public class StaffService {
         staff.setEmail(email);
         staff.setActive(request.active());
         staff.setRoles(loadRoles(request.roles()));
+
+        // Clients that omit the new field keep the existing notification setting.
+        if (request.procurementContact() != null)
+            staff.setProcurementContact(request.procurementContact());
+
         return StaffResponse.from(staff);
     }
 

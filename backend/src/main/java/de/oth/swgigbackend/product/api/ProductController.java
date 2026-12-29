@@ -59,6 +59,14 @@ public class ProductController {
         return productService.updateProduct(productId, request);
     }
 
+    @PutMapping("/{productId}/availability")
+    @PreAuthorize("isAuthenticated()")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void changeAvailability(@PathVariable UUID productId,
+                                   @Valid @RequestBody ProductRequest.Availability request) {
+        productService.changeAvailability(productId, request.available());
+    }
+
     @DeleteMapping("/{productId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void deleteProduct(@PathVariable UUID productId) {

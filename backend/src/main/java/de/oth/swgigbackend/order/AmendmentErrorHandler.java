@@ -7,7 +7,8 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.server.ResponseStatusException;
 
-@RestControllerAdvice(assignableTypes = {AmendmentController.class, StationAmendmentController.class})
+@RestControllerAdvice(assignableTypes = {AmendmentController.class, StationAmendmentController.class,
+        ClarificationController.class})
 class AmendmentErrorHandler {
     @ExceptionHandler(ResponseStatusException.class)
     ProblemDetail handleStatus(ResponseStatusException exception) {

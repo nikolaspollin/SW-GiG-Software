@@ -19,15 +19,17 @@ public class ServiceOrderService {
     private final OrderNotificationService notifications;
     private final OrderReceiptRepository receipts;
     private final AmendmentRepository amendments;
+    private final ClarificationRepository clarifications;
 
     public ServiceOrderService(ServiceDraftService drafts, OrderService orderService,
                                OrderNotificationService notifications, OrderReceiptRepository receipts,
-                               AmendmentRepository amendments) {
+                               AmendmentRepository amendments, ClarificationRepository clarifications) {
         this.drafts = drafts;
         this.orderService = orderService;
         this.notifications = notifications;
         this.receipts = receipts;
         this.amendments = amendments;
+        this.clarifications = clarifications;
     }
 
     public record Submission(ServiceOrderView order, boolean created) {}
@@ -58,9 +60,13 @@ public class ServiceOrderService {
         var amendmentsByOrder = amendments.findByOrderIds(orderIds).stream()
                 .map(AmendmentDtos.AmendmentView::from)
                 .collect(Collectors.groupingBy(AmendmentDtos.AmendmentView::orderId));
+        var clarificationsByOrder = clarifications.findByOrderIds(orderIds).stream()
+                .map(ClarificationDtos.ClarificationView::from)
+                .collect(Collectors.groupingBy(ClarificationDtos.ClarificationView::orderId));
         return orders.stream()
                 .map(order -> new ServiceOrderView(order, view(receiptByOrder.get(order.id())),
-                        amendmentsByOrder.getOrDefault(order.id(), List.of())))
+                        amendmentsByOrder.getOrDefault(order.id(), List.of()),
+                        clarificationsByOrder.getOrDefault(order.id(), List.of())))
                 .toList();
     }
 

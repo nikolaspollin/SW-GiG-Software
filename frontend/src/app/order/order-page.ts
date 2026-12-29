@@ -13,7 +13,7 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { catchError, map, of, switchMap, tap } from 'rxjs';
-import { readGuestAccess } from '../cart/guest-access';
+import { readGuestAccess } from '../shared/guest-access';
 import { Order, OrderApi } from './order-api';
 
 // Confirmation shown after placing an order. Reloading the page loads the order again.

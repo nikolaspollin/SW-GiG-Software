@@ -1,8 +1,14 @@
 import { randomUUID } from 'node:crypto';
 import { expect, test } from '@playwright/test';
-import { addItem, createGuestMenu } from './guest-menu';
+import { addItem, archiveGuestMenu, createGuestMenu, type GuestMenu } from './guest-menu';
 
 test.skip(process.env['GIG_DEMO_TABLES'] !== '20', 'Run US44 separately with 20 demo tables.');
+
+let menu: GuestMenu | undefined;
+
+test.afterAll(async ({ request }) => {
+    await archiveGuestMenu(request, menu);
+});
 
 test('kitchen and bar update within three seconds with 200 open items', async ({
     browser,
@@ -14,7 +20,8 @@ test('kitchen and bar update within three seconds with 200 open items', async ({
     const anonymous = { baseURL, storageState: { cookies: [], origins: [] }, extraHTTPHeaders: {} };
     const guest = await playwright.request.newContext(anonymous);
     expect((await guest.get('/api/auth/me')).status()).toBe(401);
-    const { pasta, water } = await createGuestMenu(request);
+    menu = await createGuestMenu(request);
+    const { pasta, water } = menu;
     const tables = Array.from({ length: 20 }, (_, i) => 'demo-table-' + (i + 1));
 
     async function addPair(table: string, note: string) {

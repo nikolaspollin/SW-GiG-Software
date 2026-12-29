@@ -16,6 +16,14 @@ public interface MenuCategoryRepository extends JpaRepository<MenuCategory, UUID
     @EntityGraph(attributePaths = "category")
     List<MenuCategory> findAllByMenuIdOrderByDisplayOrder(UUID menuId);
 
+    @EntityGraph(attributePaths = "category")
+    @Query("""
+            select link from MenuCategory link
+            where link.menu.id = :menuId
+                and link.category.id = (select p.category.id from Product p where p.id = :productId)
+            """)
+    Optional<MenuCategory> findByMenuIdAndProductId(@Param("menuId") UUID menuId, @Param("productId") UUID productId);
+
     // Finds MenuCategory by its id and additionally checks menu assignment
     Optional<MenuCategory> findByMenuIdAndId(UUID menuId, UUID id);
 

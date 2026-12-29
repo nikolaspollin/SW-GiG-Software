@@ -119,6 +119,10 @@ export class ReportApi {
     delete(id: string) {
         return this.http.delete<void>(`${this.url}/${id}`);
     }
+
+    send({ id, version }: ReportSummary, recipient: string) {
+        return this.http.post<void>(`${this.url}/${id}/send`, { recipient, version });
+    }
 }
 
 function requestBody(fields: ReportFields) {

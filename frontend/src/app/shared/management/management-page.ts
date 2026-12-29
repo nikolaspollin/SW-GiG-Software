@@ -102,14 +102,7 @@ export abstract class ManagementPage<TEntity extends { id: string }, TRequest> i
 
         this.editor.set(null);
         this.error.set('');
-
-        afterNextRender(
-            () => {
-                if (this.editorTrigger?.isConnected) this.editorTrigger.focus();
-                else this.focusHeading();
-            },
-            { injector: this.injector },
-        );
+        this.focusAfterRender(this.editorTrigger);
     }
 
     // Send actual request to either update or create entity.
@@ -132,7 +125,7 @@ export abstract class ManagementPage<TEntity extends { id: string }, TRequest> i
 
                     this.editor.set(null);
                     this.message.set(this.saveSuccessMessage(entity));
-                    this.focusHeadingAfterRender();
+                    this.focusAfterRender();
                 },
                 this.saveFailedError,
             ),
@@ -179,7 +172,7 @@ export abstract class ManagementPage<TEntity extends { id: string }, TRequest> i
 
                     this.pendingDelete.set(null);
                     this.message.set(this.deleteSuccessMessage(entity));
-                    this.focusHeadingAfterRender();
+                    this.focusAfterRender();
                 },
                 this.deleteFailedError,
                 this.deleteError,
@@ -238,8 +231,14 @@ export abstract class ManagementPage<TEntity extends { id: string }, TRequest> i
         }
     }
 
-    private focusHeadingAfterRender() {
-        // The dialog closes in the write phase, before this callback restores page focus.
-        afterNextRender(() => this.focusHeading(), { injector: this.injector });
+    protected focusAfterRender(trigger: HTMLElement | null = null) {
+        // A refresh can remove the button that started the action.
+        afterNextRender(
+            () => {
+                if (trigger?.isConnected) trigger.focus();
+                else this.focusHeading();
+            },
+            { injector: this.injector },
+        );
     }
 }

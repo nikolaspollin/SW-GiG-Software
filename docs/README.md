@@ -1,6 +1,7 @@
 # Projektdokumentation
 
 - [Stationen, Aufträge und Auslieferung (US25–US30, US44)](US29-US30-preparation-stations.md)
+- [Gruppenplanung für Küche und Schänke (US31, US32)](US31-US32-batches.md)
 - [Anmeldung und Rollen (T01 / US41)](T01-US41-login.md)
 - [Warenkorb (US17)](US17-cart.md)
 - [Personal und Rollen verwalten (F01 / US01)](F01-US01-staff.md)
@@ -9,8 +10,10 @@
 - [Bestellung durch den Service und Bestätigung per E-Mail (US20)](US20-service-order.md)
 - [Bestellungen korrigieren (US21)](US21-amendments.md)
 - [Korrekturen durch die Station freigeben (US22)](US22-amendment-approval.md)
+- [Rückfragen zu unklaren Notizen (US23)](US23-clarifications.md)
 - [Bestellung sicher wiederholen (US43)](US43-retry.md)
 - [Gäste-Feedback (US35)](US35-feedback.md)
 - [Feedback-Suche und Maßnahmen (US36)](US36-feedback-follow-ups.md)
 - [Auswertungen (US33)](US33-reports.md)
 - [Räume und Tische verwalten (F02 / US03)](F02-US03-rooms-tables.md)
+- [Auswertung per E-Mail senden (US34)](US34-report-email.md)

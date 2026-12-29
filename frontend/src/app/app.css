@@ -43,7 +43,13 @@ nav a.active {
 nav + .account {
     margin-left: 0;
 }
-.logout {
+.admin-link {
+    min-height: 2.25rem;
+    margin-left: auto;
+    padding: 0.25rem 0.75rem;
+}
+.logout,
+.admin-link {
     border-color: white;
     background: transparent;
     color: white;

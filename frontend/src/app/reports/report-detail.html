@@ -4,7 +4,10 @@
             <p class="eyebrow">Auswertung</p>
             <h2 id="report-detail-title" #heading tabindex="-1">{{ detail().report.name }}</h2>
         </div>
-        <button type="button" (click)="closed.emit()">Schließen</button>
+        <div class="header-actions">
+            <button type="button" (click)="sendRequested.emit()">Per E-Mail senden</button>
+            <button type="button" (click)="closed.emit()">Schließen</button>
+        </div>
     </header>
 
     <dl class="meta">

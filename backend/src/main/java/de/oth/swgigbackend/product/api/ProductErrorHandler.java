@@ -3,6 +3,7 @@ package de.oth.swgigbackend.product.api;
 import de.oth.swgigbackend.category.application.ArchivedCategoryException;
 import de.oth.swgigbackend.category.application.CategoryNotFoundException;
 import de.oth.swgigbackend.product.application.ArchivedProductException;
+import de.oth.swgigbackend.product.application.InactiveProductException;
 import de.oth.swgigbackend.product.application.ProductNotFoundException;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpStatus;
@@ -17,7 +18,7 @@ public class ProductErrorHandler {
         return ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, exception.getMessage());
     }
 
-    @ExceptionHandler({ArchivedProductException.class, ArchivedCategoryException.class})
+    @ExceptionHandler({ArchivedProductException.class, ArchivedCategoryException.class, InactiveProductException.class})
     public ProblemDetail handleConflict(RuntimeException exception) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, exception.getMessage());
     }

@@ -30,6 +30,7 @@ export interface Ticket {
     cancellationReason: string | null;
     items: {
         orderItemId: string;
+        productId: string;
         productName: string;
         quantity: number;
         extras: string | null;
