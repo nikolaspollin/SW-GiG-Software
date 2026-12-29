@@ -9,6 +9,7 @@ import de.oth.swgigbackend.report.api.ReportDtos.ReportSummary;
 import de.oth.swgigbackend.report.domain.ReportFilter;
 import de.oth.swgigbackend.report.domain.ReportFilter.Field;
 import de.oth.swgigbackend.report.domain.SavedReport;
+import de.oth.swgigbackend.report.persistence.ReportAiSummaryRepository;
 import de.oth.swgigbackend.report.persistence.SavedReportRepository;
 import de.oth.swgigbackend.staff.persistence.StaffRepository;
 import org.springframework.data.domain.Page;
@@ -34,11 +35,14 @@ public class ReportService {
     private static final int MAX_PAGE_SIZE = 50;
 
     private final SavedReportRepository reports;
+    private final ReportAiSummaryRepository summaries;
     private final StaffRepository staff;
     private final ReportMetricsService metrics;
 
-    public ReportService(SavedReportRepository reports, StaffRepository staff, ReportMetricsService metrics) {
+    public ReportService(SavedReportRepository reports, ReportAiSummaryRepository summaries, StaffRepository staff,
+                         ReportMetricsService metrics) {
         this.reports = reports;
+        this.summaries = summaries;
         this.staff = staff;
         this.metrics = metrics;
     }
@@ -85,7 +89,12 @@ public class ReportService {
 
     @Transactional
     public void delete(UUID id) {
-        reports.delete(requireReport(id));
+        var report = requireReport(id);
+        // Saved summaries point to this report and would block its deletion.
+        var existingSummaries = summaries.findAllByReportId(id);
+        summaries.deleteAll(existingSummaries);
+        summaries.flush();
+        reports.delete(report);
         reports.flush();
     }
 
