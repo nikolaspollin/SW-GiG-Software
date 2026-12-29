@@ -221,6 +221,17 @@ class ReportSummaryIntegrationTests {
     }
 
     @Test
+    void datePartsAreNotOrderCounts() throws Exception {
+        String reportId = createReport("Leer", "2020-12-01", "2020-12-31", "[]");
+        aiResponse = answer("Im Zeitraum 01.12.2020 bis 31.12.2020 gab es 12 Bestellungen.");
+        String summaryId = id(generate(reportId).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.snapshot.metrics.orderCount").value(0)));
+
+        approve(summaryId, 0).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail", containsString("12")));
+    }
+
+    @Test
     void editsDraftChecksNumbersAndApproves() throws Exception {
         seedOrders();
         String reportId = createReport("Prüfung", "2026-12-10", "2026-12-10",

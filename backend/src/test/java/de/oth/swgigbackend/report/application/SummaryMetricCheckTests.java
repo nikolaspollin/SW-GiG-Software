@@ -49,6 +49,15 @@ class SummaryMetricCheckTests {
     }
 
     @Test
+    void rejectsSwappedOrderCounts() {
+        assertThat(check.mismatches("4 QR-Bestellungen und 2 Service-Bestellungen.",
+                metrics, from, until)).isEmpty();
+        assertThat(check.mismatches("Es gab 4 Bestellungen.", metrics, from, until)).containsExactly("4");
+        assertThat(check.mismatches("6 Bestellungen, davon 2 per QR-Code und 4 durch den Service.",
+                metrics, from, until)).containsExactly("2", "4");
+    }
+
+    @Test
     void rejectsPercentagesAndTimesWhenTheReportHasNoDataForThem() {
         var empty = new ReportMetrics(0, 0, 0, null, 0, null, List.of(), 0, List.of());
         assertThat(check.mismatches("Im Zeitraum 01.12.2026 bis 07.12.2026 gab es 0 Bestellungen.",
@@ -60,12 +69,12 @@ class SummaryMetricCheckTests {
     }
 
     @Test
-    void allowsDatePartsAndRejectsAnotherDate() {
+    void acceptsOnlyDatesAtTheStartAndEndOfTheReport() {
         assertThat(check.mismatches("Vom 1.12. bis 7.12.", metrics, from, until)).isEmpty();
         assertThat(check.mismatches("Am 01.12.2026 und 2026-12-07 war es gut.", metrics, from, until)).isEmpty();
-        assertThat(check.mismatches("Am 24.12.2026 waren es 4 Bestellungen.", metrics, from, until))
+        assertThat(check.mismatches("Am 24.12.2026 waren es 6 Bestellungen.", metrics, from, until))
                 .containsExactly("24.12.2026");
-        assertThat(check.mismatches("Am 2026-12-24 waren es 4 Bestellungen.", metrics, from, until))
+        assertThat(check.mismatches("Am 2026-12-24 waren es 6 Bestellungen.", metrics, from, until))
                 .containsExactly("2026-12-24");
     }
 }

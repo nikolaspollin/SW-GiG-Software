@@ -33,11 +33,11 @@ Der Prompt fordert einen kurzen deutschen Management-Entwurf mit 2 bis 5 Sätzen
 
 `SummaryMetricCheck` liest vor der Freigabe alle Zahlen aus dem Text und vergleicht sie mit dem Snapshot:
 
-- Anzahlen müssen zu Bestellungen, QR/Service, getimten Bestellungen, Korrekturen, Status-Werten und Extras (Menge/Bestellungen) passen.
+- Angaben wie „6 Bestellungen“, „4 per QR-Code“, „2 durch den Service“ und „3 Korrekturen“ werden mit der jeweiligen Kennzahl verglichen. Bei anderen Formulierungen muss die Zahl unter den gespeicherten Anzahlen vorkommen.
 - Prozentangaben müssen zum gerundeten QR-Anteil passen (ganzzahlig oder mit einer Nachkommastelle, Komma oder Punkt).
 - Zeiten in Sekunden müssen zur auf eine Nachkommastelle gerundeten durchschnittlichen Zeit passen; ohne Messwerte sind keine Zeitangaben erlaubt.
 - Mengen mit `×`/`x`/`mal` müssen zur Menge eines Extras passen.
-- Datumsangaben müssen zum Zeitraum des Snapshots gehören (z. B. `10.12.2026`, `10.12.` oder `2026-12-10`).
+- Datumsangaben müssen dem Anfang oder Ende des Zeitraums entsprechen (z. B. `10.12.2026`, `10.12.` oder `2026-12-10`). Einzelne Teile des Datums gelten nicht als Anzahlen.
 - Wörter wie „zwei“ statt Ziffern werden nicht geprüft; der Prompt verlangt Ziffern.
 
 Abweichungen werden als `409` mit den betroffenen Angaben gemeldet, z. B. „Die Zusammenfassung passt nicht zu den Kennzahlen (99 %). Bitte korrigiere den Entwurf.“

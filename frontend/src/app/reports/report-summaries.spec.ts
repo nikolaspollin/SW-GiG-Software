@@ -84,12 +84,19 @@ describe('ReportSummaries', () => {
     ) {
         const request = await vi.waitFor(() =>
             http.expectOne((candidate) => {
-                if (candidate.url !== '/api/report-summaries' || candidate.method !== 'GET') return false;
+                if (candidate.url !== '/api/report-summaries' || candidate.method !== 'GET')
+                    return false;
                 if (candidate.params.get('reportId') !== 'report-1') return false;
-                if (expected.query !== undefined && candidate.params.get('query') !== expected.query) {
+                if (
+                    expected.query !== undefined &&
+                    candidate.params.get('query') !== expected.query
+                ) {
                     return false;
                 }
-                if (expected.status !== undefined && candidate.params.get('status') !== expected.status) {
+                if (
+                    expected.status !== undefined &&
+                    candidate.params.get('status') !== expected.status
+                ) {
                     return false;
                 }
                 return candidate.params.get('page') === String(expected.page ?? 0);
@@ -101,7 +108,8 @@ describe('ReportSummaries', () => {
 
     function button(label: string, scope: ParentNode = root): HTMLButtonElement {
         const found = [...scope.querySelectorAll('button')].find(
-            (item) => item.textContent?.trim() === label || item.getAttribute('aria-label') === label,
+            (item) =>
+                item.textContent?.trim() === label || item.getAttribute('aria-label') === label,
         );
         if (!found) throw new Error(`Missing button: ${label}`);
         return found;
@@ -110,6 +118,18 @@ describe('ReportSummaries', () => {
     function card(): HTMLElement {
         return root.querySelector<HTMLElement>('article.summary-card')!;
     }
+
+    it('ignores a late response after switching reports', async () => {
+        const first = http.expectOne((req) => req.params.get('reportId') === 'report-1');
+        fixture.componentRef.setInput('reportId', 'report-2');
+        fixture.detectChanges();
+        const second = http.expectOne((req) => req.params.get('reportId') === 'report-2');
+        second.flush(page([]));
+        await settle();
+        first.flush(page([summary()]));
+        await settle();
+        expect(root.querySelector('article.summary-card')).toBeNull();
+    });
 
     it('lists summaries with status, snapshot range and filters', async () => {
         await answerList(
@@ -159,7 +179,9 @@ describe('ReportSummaries', () => {
         button('Zusammenfassung vorschlagen').click();
         fixture.detectChanges();
         http.expectOne('/api/reports/report-1/summaries').flush(
-            { detail: 'Die KI-Zusammenfassung ist derzeit nicht verfügbar. Die Auswertung bleibt unverändert.' },
+            {
+                detail: 'Die KI-Zusammenfassung ist derzeit nicht verfügbar. Die Auswertung bleibt unverändert.',
+            },
             { status: 503, statusText: 'Service Unavailable' },
         );
         await settle();
@@ -192,7 +214,9 @@ describe('ReportSummaries', () => {
             text: 'Korrigierter Text mit 2 Bestellungen.',
         });
         request.flush({ ...summary(), version: 1, text: 'Korrigierter Text mit 2 Bestellungen.' });
-        await answerList(page([{ ...summary(), version: 1, text: 'Korrigierter Text mit 2 Bestellungen.' }]));
+        await answerList(
+            page([{ ...summary(), version: 1, text: 'Korrigierter Text mit 2 Bestellungen.' }]),
+        );
         expect(root.textContent).toContain('Zusammenfassung gespeichert.');
         expect(root.textContent).toContain('Korrigierter Text mit 2 Bestellungen.');
     });
@@ -205,17 +229,26 @@ describe('ReportSummaries', () => {
         expect(request.request.method).toBe('POST');
         expect(request.request.body).toEqual({ version: 0 });
         request.flush(
-            { detail: 'Die Zusammenfassung passt nicht zu den Kennzahlen (99 %). Bitte korrigiere den Entwurf.' },
+            {
+                detail: 'Die Zusammenfassung passt nicht zu den Kennzahlen (99 %). Bitte korrigiere den Entwurf.',
+            },
             { status: 409, statusText: 'Conflict' },
         );
         await settle();
-        expect(root.querySelector('[role=alert]')?.textContent).toContain('passt nicht zu den Kennzahlen');
+        expect(root.querySelector('[role=alert]')?.textContent).toContain(
+            'passt nicht zu den Kennzahlen',
+        );
         expect(card().textContent).toContain('Entwurf');
 
         button('Freigeben').click();
         fixture.detectChanges();
         request = http.expectOne('/api/report-summaries/summary-1/approve');
-        request.flush({ ...summary(), status: 'APPROVED', version: 1, approvedAt: '2026-12-29T11:00:00Z' });
+        request.flush({
+            ...summary(),
+            status: 'APPROVED',
+            version: 1,
+            approvedAt: '2026-12-29T11:00:00Z',
+        });
         await answerList(page([{ ...summary(), status: 'APPROVED', version: 1 }]));
         expect(root.textContent).toContain('Zusammenfassung freigegeben.');
         expect(card().querySelector('.badge')?.textContent?.trim()).toBe('Freigegeben');
@@ -237,7 +270,9 @@ describe('ReportSummaries', () => {
         fixture.detectChanges();
         await fixture.whenStable();
         button('Löschen', dialog).click();
-        const request = http.expectOne((candidate) => candidate.url === '/api/report-summaries/summary-1');
+        const request = http.expectOne(
+            (candidate) => candidate.url === '/api/report-summaries/summary-1',
+        );
         expect(request.request.method).toBe('DELETE');
         expect(request.request.params.get('version')).toBe('0');
         request.flush(null);

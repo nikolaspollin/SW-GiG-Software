@@ -45,6 +45,7 @@ export class ReportSummaries {
     private readonly element = inject(ElementRef) as ElementRef<HTMLElement>;
     private readonly editField = viewChild<ElementRef<HTMLTextAreaElement>>('summaryEdit');
     private appliedSearch: SummarySearch = EMPTY_SEARCH;
+    private reportRevision = 0;
 
     readonly summaries = signal<ReportSummaryPage | null>(null);
     readonly busy = signal(false);
@@ -82,7 +83,7 @@ export class ReportSummaries {
         });
     }
 
-    async load(page = 0, search = this.appliedSearch) {
+    async load(page = 0, search = this.appliedSearch): Promise<boolean> {
         const reportId = this.reportId();
         const done = await this.run(
             this.api.listSummaries(reportId, search, page),
@@ -93,8 +94,9 @@ export class ReportSummaries {
             'Die Zusammenfassungen konnten nicht geladen werden.',
         );
         if (done && page > 0 && this.summaries()?.content.length === 0) {
-            await this.load(page - 1, search);
+            return this.load(page - 1, search);
         }
+        return done;
     }
 
     submitSearch(event: Event) {
@@ -110,8 +112,8 @@ export class ReportSummaries {
             'Zusammenfassung wird erstellt …',
         );
         if (!done) return;
-        await this.load(0);
-        if (!this.destroyRef.destroyed) {
+        this.search.set(EMPTY_SEARCH);
+        if (await this.load(0, EMPTY_SEARCH)) {
             this.message.set('KI-Zusammenfassung erstellt.');
             this.focusHeading();
         }
@@ -161,8 +163,7 @@ export class ReportSummaries {
             this.editError,
         );
         if (!done) return;
-        await this.load(this.summaries()?.page.number ?? 0);
-        if (!this.destroyRef.destroyed) {
+        if (await this.load(this.summaries()?.page.number ?? 0)) {
             this.message.set('Zusammenfassung gespeichert.');
             this.focusHeading();
         }
@@ -176,8 +177,7 @@ export class ReportSummaries {
             'Bitte warten …',
         );
         if (!done) return;
-        await this.load(this.summaries()?.page.number ?? 0);
-        if (!this.destroyRef.destroyed) {
+        if (await this.load(this.summaries()?.page.number ?? 0)) {
             this.message.set('Zusammenfassung freigegeben.');
             this.focusHeading();
         }
@@ -206,8 +206,7 @@ export class ReportSummaries {
             this.deleteError,
         );
         if (!done) return;
-        await this.load(this.summaries()?.page.number ?? 0);
-        if (!this.destroyRef.destroyed) {
+        if (await this.load(this.summaries()?.page.number ?? 0)) {
             this.message.set('Zusammenfassung gelöscht.');
             this.focusHeading();
         }
@@ -226,6 +225,8 @@ export class ReportSummaries {
     }
 
     private startReport() {
+        this.reportRevision++;
+        this.busy.set(false);
         this.editingId.set(null);
         this.editingText.set('');
         this.pendingDelete.set(null);
@@ -241,7 +242,10 @@ export class ReportSummaries {
 
     private focusHeading() {
         afterNextRender(
-            () => this.element.nativeElement.querySelector<HTMLElement>('#report-summaries-title')?.focus(),
+            () =>
+                this.element.nativeElement
+                    .querySelector<HTMLElement>('#report-summaries-title')
+                    ?.focus(),
             { injector: this.injector },
         );
     }
@@ -254,20 +258,22 @@ export class ReportSummaries {
         target = this.error,
     ) {
         if (this.busy()) return false;
+        const revision = this.reportRevision;
+        const isCurrent = () => revision === this.reportRevision && !this.destroyRef.destroyed;
         this.busyLabel.set(label);
         this.busy.set(true);
         target.set('');
         this.message.set('');
         try {
             const result = await firstValueFrom(request.pipe(takeUntilDestroyed(this.destroyRef)));
-            if (this.destroyRef.destroyed) return false;
+            if (!isCurrent()) return false;
             apply(result);
             return true;
         } catch (error: unknown) {
-            if (!this.destroyRef.destroyed) target.set(reportErrorMessage(error, fallback));
+            if (isCurrent()) target.set(reportErrorMessage(error, fallback));
             return false;
         } finally {
-            if (!this.destroyRef.destroyed) this.busy.set(false);
+            if (isCurrent()) this.busy.set(false);
         }
     }
 }

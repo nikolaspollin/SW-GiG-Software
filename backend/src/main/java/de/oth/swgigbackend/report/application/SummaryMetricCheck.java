@@ -11,6 +11,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /** Checks that the numbers in a summary text match the frozen report snapshot (US39). */
@@ -19,7 +20,9 @@ public class SummaryMetricCheck {
     private static final Pattern GERMAN_DATE = Pattern.compile("(?<!\\d)(\\d{1,2})\\.(\\d{1,2})\\.(\\d{2,4})?(?!\\d)");
     private static final Pattern ISO_DATE = Pattern.compile("\\b(\\d{4})-(\\d{2})-(\\d{2})\\b");
     private static final Pattern CLAIMS = Pattern.compile(
-            "(?iu)(\\d+(?:[.,]\\d+)?)(?:\\s*(%|sekunden?|sek\\.?|s(?![a-zäöüß])|×|x(?![a-zäöüß])|mal(?![a-zäöüß])))?");
+            "(?iu)(-?\\d+(?:[.,]\\d+)?)(?:\\s*(%|prozent\\b|sekunden?|sek\\.?|s(?![a-zäöüß])|×|x(?![a-zäöüß])|mal(?![a-zäöüß])))?");
+    private static final Pattern ORDER_SOURCE = Pattern.compile(
+            "(?:bestellung(?:en)? )?(?:(?:per|über|via|durch|vom|im) (?:den )?)?(qr|service)(?:bestellungen)?\\b");
     private static final BigDecimal HUNDRED = BigDecimal.valueOf(100);
 
     /** Returns every numeric claim that does not fit the metrics. An empty list means it fits. */
@@ -35,8 +38,6 @@ public class SummaryMetricCheck {
             counts.add(value(extra.orders()));
         });
         metrics.amendmentsByStatus().forEach(total -> counts.add(value(total.count())));
-        addDateParts(counts, fromDate);
-        addDateParts(counts, untilDate);
 
         var percents = new HashSet<BigDecimal>();
         if (metrics.qrShare() != null) {
@@ -50,21 +51,22 @@ public class SummaryMetricCheck {
         metrics.commonExtras().forEach(extra -> quantities.add(value(extra.quantity())));
 
         var wrong = new ArrayList<String>();
-        var withoutDates = removeDates(text, fromDate, untilDate, wrong);
+        var withoutDates = removeDates(text, fromDate, untilDate, wrong)
+                .replace('−', '-').replaceAll("(?U)\\s+", " ");
         var matcher = CLAIMS.matcher(withoutDates);
         while (matcher.find()) {
             var raw = matcher.group(1);
             var unit = matcher.group(2) == null ? "" : matcher.group(2).toLowerCase(Locale.ROOT);
             var number = new BigDecimal(raw.replace(',', '.'));
             boolean fits;
-            if (unit.equals("%")) {
+            if (unit.equals("%") || unit.equals("prozent")) {
                 fits = contains(percents, number);
             } else if (unit.startsWith("s")) {
                 fits = averageSeconds != null && averageSeconds.compareTo(number) == 0;
             } else if (unit.equals("×") || unit.equals("x") || unit.equals("mal")) {
                 fits = contains(quantities, number);
             } else {
-                fits = contains(counts, number);
+                fits = matchesCount(number, withoutDates, matcher, metrics, counts);
             }
             if (!fits) {
                 var claim = unit.isEmpty() ? raw : raw + " " + matcher.group(2);
@@ -120,9 +122,22 @@ public class SummaryMetricCheck {
         return BigDecimal.valueOf(number);
     }
 
-    private static void addDateParts(Set<BigDecimal> counts, LocalDate date) {
-        counts.add(value(date.getDayOfMonth()));
-        counts.add(value(date.getMonthValue()));
-        counts.add(value(date.getYear()));
+    private static boolean matchesCount(BigDecimal number, String text, Matcher claim,
+                                        ReportMetrics metrics, Set<BigDecimal> counts) {
+        var suffix = text.substring(claim.end()).stripLeading().toLowerCase(Locale.ROOT);
+        var source = ORDER_SOURCE.matcher(suffix);
+        if (source.lookingAt()) {
+            long orders = source.group(1).equals("qr") ? metrics.qrOrders() : metrics.serviceOrders();
+            return number.compareTo(value(orders)) == 0;
+        }
+        if (suffix.startsWith("korrektur")) return number.compareTo(value(metrics.amendmentCount())) == 0;
+        if (suffix.startsWith("bestellung")) {
+            // Extras and measured times can refer to a subset of orders.
+            var before = text.substring(0, claim.start()).toLowerCase(Locale.ROOT);
+            if (!before.endsWith("in ") && !before.endsWith("bei ")) {
+                return number.compareTo(value(metrics.orderCount())) == 0;
+            }
+        }
+        return contains(counts, number);
     }
 }
