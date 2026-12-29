@@ -36,6 +36,12 @@ export const routes: AppRoute[] = [
         loadComponent: () => import('./products/product-page').then((m) => m.ProductPage),
     },
     {
+        path: 'admin/allergens',
+        title: 'Allergene verwalten | GIG',
+        canActivate: [roleGuard('MANAGER')],
+        loadComponent: () => import('./allergens/allergen-page').then((m) => m.AllergenPage),
+    },
+    {
         path: 'admin/preparation-stations',
         title: 'Stationen verwalten | GIG',
         canActivate: [roleGuard('MANAGER')],
