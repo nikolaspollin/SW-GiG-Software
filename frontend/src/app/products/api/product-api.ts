@@ -39,6 +39,12 @@ export class ProductApi implements CrudApi<ProductResponse, ProductRequest> {
         return this.http.put<ProductResponse>(`${this.root}/${encodeURIComponent(id)}`, product);
     }
 
+    changeAvailability(id: string, available: boolean) {
+        return this.http.put<void>(`${this.root}/${encodeURIComponent(id)}/availability`, {
+            available,
+        });
+    }
+
     delete(id: string) {
         return this.http.delete<void>(`${this.root}/${encodeURIComponent(id)}`);
     }
@@ -65,6 +71,8 @@ export function productErrorMessage(error: unknown, fallback: string): string {
             return 'Das Produkt wurde nicht gefunden. Bitte aktualisiere die Übersicht.';
         case 'Product cannot be created or updated in archived state':
             return 'Archivierte Produkte können nicht mehr bearbeitet oder aktiviert werden.';
+        case 'Availability can only be changed for active products':
+            return 'Die Verfügbarkeit kann nur für aktive Produkte geändert werden.';
         case 'Product was changed by another request':
             return 'Das Produkt wurde inzwischen geändert. Bitte aktualisiere die Übersicht.';
         default:

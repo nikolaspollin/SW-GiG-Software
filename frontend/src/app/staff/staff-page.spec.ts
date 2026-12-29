@@ -9,6 +9,7 @@ const anna: StaffMember = {
     name: 'Anna Service',
     email: 'anna@gig.local',
     active: true,
+    procurementContact: false,
     roles: ['SERVICE', 'BAR'],
 };
 

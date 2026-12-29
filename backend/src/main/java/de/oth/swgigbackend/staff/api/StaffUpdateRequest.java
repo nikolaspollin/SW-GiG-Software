@@ -13,4 +13,5 @@ import java.util.Set;
 public record StaffUpdateRequest(@NotBlank @Size(max = 120) String name,
                                  @NotBlank @Email @Size(max = 255) String email,
                                  @NotNull Boolean active,
-                                 @NotEmpty Set<@NotNull Name> roles) {}
+                                 @NotEmpty Set<@NotNull Name> roles,
+                                 Boolean procurementContact) {}

@@ -1,5 +1,5 @@
 import type { Route } from '@angular/router';
-import { roleGuard } from './auth/auth-guard';
+import { roleGuard, signedInGuard } from './auth/auth-guard';
 
 // Angular exposes Route.data on the active route snapshot.
 // guestHeaderTitle is our own key for configuring the shared header.
@@ -80,6 +80,12 @@ export const routes: AppRoute[] = [
         title: 'Bestellentwurf | GIG',
         canActivate: [roleGuard('SERVICE', 'MANAGER')],
         loadComponent: () => import('./service/table-draft-page').then((m) => m.TableDraftPage),
+    },
+    {
+        path: 'service/products',
+        title: 'Produktverfügbarkeit | GIG',
+        canActivate: [signedInGuard],
+        loadComponent: () => import('./products/product-page').then((m) => m.ProductPage),
     },
     {
         path: 'service/amendments',

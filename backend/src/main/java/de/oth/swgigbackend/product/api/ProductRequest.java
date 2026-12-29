@@ -16,4 +16,5 @@ public record ProductRequest(@NotBlank @Size(max = 255) String name,
                              @NotNull LifecycleStatus lifecycleStatus,
                              @NotNull Boolean available,
                              @NotNull UUID categoryId) {
+    public record Availability(@NotNull Boolean available) {}
 }

@@ -19,13 +19,7 @@ Leere Daten stehen als „Keine Daten“ bzw. „Keine Extras bestellt“ in der
 
 `ReportNotificationService` lädt die Auswertung über `ReportService.get` (inklusive Kennzahlen) und schickt sie über `EmailClient` an die REST-API des E-Mail-Dienstes. Der HTTP-Aufruf läuft außerhalb der Datenbanktransaktion.
 
-Die Einstellungen sind dieselben wie für Bestellbestätigungen ([US20](US20-service-order.md)):
-
-| Einstellung | Umgebungsvariable | Bedeutung |
-| --- | --- | --- |
-| `gig.email.token` | `GIG_EMAIL_TOKEN` | API-Schlüssel. Nicht einchecken |
-| `gig.email.sender` | `GIG_EMAIL_SENDER` | Bestätigte Absenderadresse |
-| `gig.email.url` | `GIG_EMAIL_URL` | Anderer Endpunkt, Standard ist Brevo |
+Für den Versand über Resend gelten dieselben [Einstellungen wie für Bestellbestätigungen](US20-service-order.md).
 
 Ohne Schlüssel oder Absender antwortet der Endpunkt mit `503` („Der E-Mail-Versand ist nicht eingerichtet.“), bei einem Fehler des Dienstes mit `502` („Die E-Mail konnte nicht gesendet werden. Bitte erneut versuchen.“). Der Grund wird nur geloggt (z. B. `HTTP 503`), nicht an den Client gegeben und nie mit Adresse oder Nachrichtentext.
 
@@ -56,7 +50,7 @@ In der Detailansicht gibt es neben „Schließen“ den Button „Per E-Mail sen
 
 ## Lokal testen
 
-Backend und Frontend starten wie in [US33](US33-reports.md). Ohne `GIG_EMAIL_TOKEN` und `GIG_EMAIL_SENDER` zeigt der Versand die 503-Meldung. Für einen echten Versand die beiden Werte setzen (siehe US20). Gegen einen lokalen HTTP-Server geht es z. B. mit `GIG_EMAIL_URL=http://localhost:9000/mail GIG_EMAIL_TOKEN=test GIG_EMAIL_SENDER=gig@example.com`.
+Backend und Frontend starten wie in [US33](US33-reports.md). Ohne `GIG_EMAIL_TOKEN` zeigt der Versand die 503-Meldung. Für den lokalen Test kann ein HTTP-Server den Versand übernehmen. Dazu `GIG_EMAIL_URL=http://localhost:9000/mail GIG_EMAIL_TOKEN=test GIG_EMAIL_SENDER=gig@example.com` setzen.
 
 ## Tests
 

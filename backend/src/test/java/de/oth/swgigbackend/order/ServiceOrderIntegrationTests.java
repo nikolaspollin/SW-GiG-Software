@@ -60,7 +60,7 @@ class ServiceOrderIntegrationTests {
 
     // Stands in for the external email service.
     private static final List<String> mails = new CopyOnWriteArrayList<>();
-    private static final List<String> tokens = new CopyOnWriteArrayList<>();
+    private static final List<String> mailAuthorizations = new CopyOnWriteArrayList<>();
     private static volatile int mailStatus;
     private static final HttpServer mailServer = startMailServer();
 
@@ -89,7 +89,7 @@ class ServiceOrderIntegrationTests {
             var server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
             server.createContext("/mail", exchange -> {
                 try (exchange) {
-                    tokens.add(exchange.getRequestHeaders().getFirst("api-key"));
+                    mailAuthorizations.add(exchange.getRequestHeaders().getFirst("Authorization"));
                     mails.add(new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
                     exchange.sendResponseHeaders(mailStatus, -1);
                 }
@@ -120,8 +120,8 @@ class ServiceOrderIntegrationTests {
         products.deleteAllInBatch();
         categories.deleteAllInBatch();
         mails.clear();
-        tokens.clear();
-        mailStatus = 201;
+        mailAuthorizations.clear();
+        mailStatus = 200;
 
         var mains = categories.save(new Category("Hauptgerichte", "mains", ACTIVE));
         var drinks = categories.save(new Category("Getränke", "drinks", ACTIVE));
@@ -191,12 +191,12 @@ class ServiceOrderIntegrationTests {
         assertThat(orders.count()).isOne();
         assertThat(tickets.count()).isOne();
         await().during(Duration.ofMillis(300)).until(() -> mails.size() == 1);
-        assertThat(tokens).containsExactly("test-token");
+        assertThat(mailAuthorizations).containsExactly("Bearer test-token");
         String mail = mails.getFirst();
-        assertThat((String) JsonPath.read(mail, "$.sender.email")).isEqualTo("gig@example.com");
-        assertThat((String) JsonPath.read(mail, "$.to[0].email")).isEqualTo(EMAIL);
+        assertThat((String) JsonPath.read(mail, "$.from")).isEqualTo("GIG <gig@example.com>");
+        assertThat((String) JsonPath.read(mail, "$.to[0]")).isEqualTo(EMAIL);
         assertThat((String) JsonPath.read(mail, "$.subject")).isEqualTo("Bestellbestätigung – Tisch 1");
-        assertThat(JsonPath.<String>read(mail, "$.textContent").replace('\u00a0', ' '))
+        assertThat(JsonPath.<String>read(mail, "$.text").replace('\u00a0', ' '))
                 .contains("2 × Pasta – 25,00 €", "Notiz: Ohne Salz", "Summe: 25,00 €");
 
         String guestView = mvc.perform(get("/orders").header("Authorization", GUEST))

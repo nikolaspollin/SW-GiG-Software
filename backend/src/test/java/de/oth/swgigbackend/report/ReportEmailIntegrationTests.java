@@ -59,7 +59,7 @@ class ReportEmailIntegrationTests {
 
     // Stands in for the external email service.
     private static final List<String> mails = new CopyOnWriteArrayList<>();
-    private static final List<String> tokens = new CopyOnWriteArrayList<>();
+    private static final List<String> mailAuthorizations = new CopyOnWriteArrayList<>();
     private static volatile int mailStatus;
     private static final HttpServer mailServer = startMailServer();
 
@@ -79,7 +79,7 @@ class ReportEmailIntegrationTests {
             var server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
             server.createContext("/mail", exchange -> {
                 try (exchange) {
-                    tokens.add(exchange.getRequestHeaders().getFirst("api-key"));
+                    mailAuthorizations.add(exchange.getRequestHeaders().getFirst("Authorization"));
                     mails.add(new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
                     exchange.sendResponseHeaders(mailStatus, -1);
                 }
@@ -101,8 +101,8 @@ class ReportEmailIntegrationTests {
         reports.deleteAll();
         transaction.executeWithoutResult(_ -> OrderTestData.deleteAllOrders(entityManager));
         mails.clear();
-        tokens.clear();
-        mailStatus = 201;
+        mailAuthorizations.clear();
+        mailStatus = 200;
     }
 
     @Test
@@ -129,13 +129,13 @@ class ReportEmailIntegrationTests {
                 .andExpect(header().string(HttpHeaders.CACHE_CONTROL, containsString("no-store")));
 
         assertThat(mails).hasSize(1);
-        assertThat(tokens).containsExactly("test-token");
+        assertThat(mailAuthorizations).containsExactly("Bearer test-token");
         String mail = mails.getFirst();
-        assertThat((String) JsonPath.read(mail, "$.sender.email")).isEqualTo("gig@example.com");
-        assertThat((String) JsonPath.read(mail, "$.to[0].email")).isEqualTo("manager@example.com");
+        assertThat((String) JsonPath.read(mail, "$.from")).isEqualTo("GIG <gig@example.com>");
+        assertThat((String) JsonPath.read(mail, "$.to[0]")).isEqualTo("manager@example.com");
         assertThat((String) JsonPath.read(mail, "$.subject"))
                 .isEqualTo("Auswertung – Abendvergleich (10.12.2026 – 11.12.2026)");
-        assertThat(JsonPath.<String>read(mail, "$.textContent").replace('\u00a0', ' ')).contains(
+        assertThat(JsonPath.<String>read(mail, "$.text").replace('\u00a0', ' ')).contains(
                 "Auswertung: Abendvergleich",
                 "Zeitraum: 10.12.2026 – 11.12.2026",
                 "Filter: Tisch: Tisch 1",
@@ -173,7 +173,7 @@ class ReportEmailIntegrationTests {
 
         String mail = mails.getFirst();
         assertThat((String) JsonPath.read(mail, "$.subject")).isEqualTo("Auswertung – Leer Zeile (31.01.2020)");
-        assertThat(JsonPath.<String>read(mail, "$.textContent"))
+        assertThat(JsonPath.<String>read(mail, "$.text"))
                 .contains("Auswertung: Leer Zeile", "Zeitraum: 31.01.2020", "Filter: Alle Bestellungen",
                         "Keine Daten im gewählten Zeitraum.")
                 .doesNotContain("QR-Anteil", "Bestellungen: 0", "0 %", "0,0 s");
@@ -195,10 +195,10 @@ class ReportEmailIntegrationTests {
         assertThat(JsonPath.<Integer>read(afterFailure, "$.report.version"))
                 .isEqualTo(JsonPath.<Integer>read(before, "$.report.version"));
 
-        mailStatus = 201;
+        mailStatus = 200;
         send(id, "manager@example.com").andExpect(status().isNoContent());
         assertThat(mails).hasSize(2);
-        assertThat((String) JsonPath.read(mails.get(1), "$.to[0].email")).isEqualTo("manager@example.com");
+        assertThat((String) JsonPath.read(mails.get(1), "$.to[0]")).isEqualTo("manager@example.com");
     }
 
     @Test

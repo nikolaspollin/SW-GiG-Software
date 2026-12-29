@@ -21,6 +21,8 @@
                 <a routerLink="/admin/staff" routerLinkActive="active" ariaCurrentWhenActive="page">Personal</a>
                 <a routerLink="/admin/feedback" routerLinkActive="active" ariaCurrentWhenActive="page">Feedback</a>
                 <a routerLink="/admin/reports" routerLinkActive="active" ariaCurrentWhenActive="page">Auswertungen</a>
+            } @else {
+                <a routerLink="/service/products" routerLinkActive="active" ariaCurrentWhenActive="page">Produkt-Verfügbarkeit</a>
             }
             @if (auth.hasAnyRole(['SERVICE', 'MANAGER'])) {
                 <a routerLink="/service/tables" routerLinkActive="active" ariaCurrentWhenActive="page">Bestellaufnahme</a>
