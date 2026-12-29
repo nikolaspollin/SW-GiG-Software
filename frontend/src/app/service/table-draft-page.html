@@ -42,6 +42,7 @@
                                 <strong>{{ formatPrice(item.total) }}</strong>
                             }
                         </div>
+                        <app-allergen-pills [allergens]="item.allergens" />
                         @for (extra of item.extras; track extra.extraId) {
                             <p>{{ extra.quantity }} × {{ extra.name }} pro Portion</p>
                         }

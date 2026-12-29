@@ -127,6 +127,11 @@ describe('TableDraftPage', () => {
 
         expect(page.editor()).toBeNull();
         expect(element.textContent).toContain('2 × Pasta');
+
+        // Check the draft item separately from the product search result.
+        const draftItem = element.querySelector('[aria-labelledby="draft-title"] article');
+        expect(draftItem?.querySelector('app-allergen-pills li')?.textContent).toBe('Weizen');
+
         expect(element.querySelector('.total')?.textContent).toContain('25,00');
         expect(element.querySelector('[role=status]')?.textContent).toContain(
             'noch nichts bestellt',
