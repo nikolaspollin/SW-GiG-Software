@@ -1,5 +1,9 @@
 package de.oth.swgigbackend.product.application;
 
+import de.oth.swgigbackend.allergen.api.AllergenResponse;
+import de.oth.swgigbackend.allergen.application.AllergenNotFoundException;
+import de.oth.swgigbackend.allergen.domain.Allergen;
+import de.oth.swgigbackend.allergen.persistence.AllergenRepository;
 import de.oth.swgigbackend.category.application.ArchivedCategoryException;
 import de.oth.swgigbackend.category.application.CategoryNotFoundException;
 import de.oth.swgigbackend.category.domain.Category;
@@ -19,18 +23,21 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.util.Collection;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 @Service
 public class ProductService {
     private final ProductRepository productRepository;
     private final CategoryRepository categoryRepository;
+    private final AllergenRepository allergenRepository;
     private final ApplicationEventPublisher events;
 
     public ProductService(ProductRepository productRepository, CategoryRepository categoryRepository,
-                          ApplicationEventPublisher events) {
+                          AllergenRepository allergenRepository, ApplicationEventPublisher events) {
         this.productRepository = productRepository;
         this.categoryRepository = categoryRepository;
+        this.allergenRepository = allergenRepository;
         this.events = events;
     }
 
@@ -72,7 +79,7 @@ public class ProductService {
                     boolean active = product.getLifecycleStatus() == LifecycleStatus.ACTIVE
                             && product.getCategory().getLifecycleStatus() == LifecycleStatus.ACTIVE;
                     return new CatalogProduct(product.getId(), product.getName(), product.getPrice(),
-                            active, product.isAvailable());
+                            active, product.isAvailable(), AllergenResponse.fromAll(product.getAllergens()));
                 })
                 .toList();
     }
@@ -91,6 +98,8 @@ public class ProductService {
 
         var product = new Product(request.name(), request.description(), request.price(),
                 request.lifecycleStatus(), request.available(), category);
+        // Check if allergenIds are valid
+        product.setAllergens(requireAllergens(request.allergenIds()));
 
         return ProductResponse.from(productRepository.save(product));
     }
@@ -108,6 +117,10 @@ public class ProductService {
             category = requireAssignableCategory(request.categoryId());
 
         boolean wasAvailableForSale = product.isAvailable() && product.getLifecycleStatus() == LifecycleStatus.ACTIVE;
+
+        // An omitted list preserves assignments. An explicit empty list removes them.
+        if (request.allergenIds() != null)
+            product.setAllergens(requireAllergens(request.allergenIds()));
 
         // Database entry stays up to date as JPA object is requested through requireProduct
         product.update(request.name(), request.description(), request.price(),
@@ -152,5 +165,17 @@ public class ProductService {
         return category;
     }
 
-    public record CatalogProduct(UUID id, String name, BigDecimal price, boolean active, boolean available) {}
+    // Require all selected allergens to exist and lock them against deletion during assignment.
+    private List<Allergen> requireAllergens(Set<UUID> allergenIds) {
+        if (allergenIds == null || allergenIds.isEmpty()) return List.of();
+
+        var allergens = allergenRepository.findAllByIdForUpdate(allergenIds);
+        if (allergens.size() != allergenIds.size())
+            throw new AllergenNotFoundException();
+
+        return allergens;
+    }
+
+    public record CatalogProduct(UUID id, String name, BigDecimal price, boolean active, boolean available,
+                                 List<AllergenResponse> allergens) {}
 }

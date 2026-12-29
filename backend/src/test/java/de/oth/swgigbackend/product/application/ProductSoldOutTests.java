@@ -36,7 +36,7 @@ class ProductSoldOutTests {
     void notifiesActiveProcurementContactsDespiteDeliveryFailure() {
         var category = categories.save(new Category("Getränke", "drinks", LifecycleStatus.ACTIVE));
         var product = products.createProduct(new ProductRequest("Cappuccino", null, new BigDecimal("3.20"),
-                LifecycleStatus.ACTIVE, true, category.getId()));
+                LifecycleStatus.ACTIVE, true, category.getId(), null));
 
         createAccount("buyer-one@test.local", true, true);
         createAccount("buyer-two@test.local", true, true);

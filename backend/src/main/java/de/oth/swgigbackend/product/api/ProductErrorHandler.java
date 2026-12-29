@@ -1,5 +1,6 @@
 package de.oth.swgigbackend.product.api;
 
+import de.oth.swgigbackend.allergen.application.AllergenNotFoundException;
 import de.oth.swgigbackend.category.application.ArchivedCategoryException;
 import de.oth.swgigbackend.category.application.CategoryNotFoundException;
 import de.oth.swgigbackend.product.application.ArchivedProductException;
@@ -13,7 +14,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 
 @RestControllerAdvice(assignableTypes = ProductController.class)
 public class ProductErrorHandler {
-    @ExceptionHandler({ProductNotFoundException.class, CategoryNotFoundException.class})
+    @ExceptionHandler({ProductNotFoundException.class, CategoryNotFoundException.class, AllergenNotFoundException.class})
     public ProblemDetail handleNotFound(RuntimeException exception) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, exception.getMessage());
     }

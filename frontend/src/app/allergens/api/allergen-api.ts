@@ -37,8 +37,17 @@ export function allergenErrorMessage(error: unknown, fallback: string): string {
         return 'Das Allergen wurde nicht gefunden. Bitte aktualisiere die Übersicht.';
     }
     if (error.status === 400) return 'Bitte gib einen Namen mit 1 bis 100 Zeichen ein.';
+    if (error.status !== 409) return fallback;
 
     const body: unknown = error.error;
     const detail = body && typeof body === 'object' && 'detail' in body ? body.detail : null;
-    return error.status === 409 && typeof detail === 'string' ? detail : fallback;
+
+    switch (detail) {
+        case 'Allergen is still assigned to a product':
+            return 'Dieses Allergen ist noch einem Produkt zugeordnet.';
+        case 'An allergen with this name already exists':
+            return 'Ein Allergen mit diesem Namen existiert bereits.';
+        default:
+            return fallback;
+    }
 }

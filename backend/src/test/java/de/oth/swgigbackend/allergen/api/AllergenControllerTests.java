@@ -81,7 +81,7 @@ class AllergenControllerTests {
 
         mvc.perform(delete("/allergens/{id}", allergen.getId()))
                 .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.detail").value("Dieses Allergen ist noch einem Produkt zugeordnet."));
+                .andExpect(jsonPath("$.detail").value("Allergen is still assigned to a product"));
         mvc.perform(get("/products/{id}", product.getId()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.allergens[0].name").value("Milch"));

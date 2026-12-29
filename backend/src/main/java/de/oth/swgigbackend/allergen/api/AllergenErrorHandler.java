@@ -22,6 +22,6 @@ public class AllergenErrorHandler {
 
     @ExceptionHandler(DataIntegrityViolationException.class)
     public ProblemDetail handleDataConflict() {
-        return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, "Ein Allergen mit diesem Namen existiert bereits.");
+        return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, "An allergen with this name already exists");
     }
 }

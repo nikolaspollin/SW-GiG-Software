@@ -78,17 +78,18 @@ describe('AllergenPage integration', () => {
         fixture.detectChanges();
 
         const dialog = root.querySelector('dialog')!;
-        const detail = 'Dieses Allergen ist noch einem Produkt zugeordnet.';
         button('Allergen löschen', dialog).click();
 
         http.expectOne({ method: 'DELETE', url: '/api/allergens/milk' }).flush(
-            { detail },
+            { detail: 'Allergen is still assigned to a product' },
             { status: 409, statusText: 'Conflict' },
         );
         await settle();
 
         expect(dialog.open).toBe(true);
-        expect(dialog.querySelector('[role="alert"]')?.textContent).toContain(detail);
+        expect(dialog.querySelector('[role="alert"]')?.textContent).toContain(
+            'Dieses Allergen ist noch einem Produkt zugeordnet.',
+        );
         expect(root.querySelector('article h3')?.textContent?.trim()).toBe('Milch');
 
         button('Allergen löschen', dialog).click();
