@@ -12,7 +12,7 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { form, FormField, max, min } from '@angular/forms/signals';
-import { firstValueFrom, forkJoin, type Observable } from 'rxjs';
+import { firstValueFrom, forkJoin, of, switchMap, type Observable } from 'rxjs';
 import { DeleteDialog } from '../shared/management/delete-dialog/delete-dialog';
 import {
     FloorApi,
@@ -96,7 +96,7 @@ export class FloorPage implements OnInit {
 
     async loadTables(page = 0, filters = this.appliedFilters) {
         await this.run(
-            this.api.searchTables(filters, page),
+            this.fetchTables(filters, page),
             (result) => {
                 this.appliedFilters = filters;
                 this.tables.set(result);
@@ -205,12 +205,23 @@ export class FloorPage implements OnInit {
 
     private async reload(page: number) {
         await this.run(
-            forkJoin([this.api.listRooms(), this.api.searchTables(this.appliedFilters, page)]),
+            forkJoin([this.api.listRooms(), this.fetchTables(this.appliedFilters, page)]),
             ([rooms, tables]) => {
                 this.rooms.set(rooms);
                 this.tables.set(tables);
             },
             'Räume und Tische konnten nicht geladen werden.',
+        );
+    }
+
+    private fetchTables(filters: TableFilters, page: number): Observable<TablePage> {
+        return this.api.searchTables(filters, page).pipe(
+            // Retiring or editing a table can remove the last entry of a page, so the requested page can be gone.
+            switchMap((result) =>
+                page > 0 && page >= result.page.totalPages
+                    ? this.api.searchTables(filters, Math.max(0, result.page.totalPages - 1))
+                    : of(result),
+            ),
         );
     }
 

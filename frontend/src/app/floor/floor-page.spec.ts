@@ -183,4 +183,36 @@ describe('FloorPage', () => {
         await answerReload([{ ...hall, activeTables: 1 }], page([{ ...t1, active: false }]));
         expect(root.querySelector('[role="status"]')?.textContent).toContain('„T1“ wurde stillgelegt.');
     });
+
+    it('goes back to the last remaining page when the only table on a page disappears', async () => {
+        const t51 = { ...t1, id: 'table-51', label: 'T51' };
+        const t26 = { ...t1, id: 'table-26', label: 'T26' };
+        await answerReload([hall], page([t1], 0, 3));
+        setValue('#table-filter-active', 'true');
+        root.querySelector('form.filters')!.dispatchEvent(new Event('submit', { cancelable: true }));
+        await answerTables(page([t1], 0, 3), 'page=0&active=true');
+        button('Weiter').click();
+        await answerTables(page([t26], 1, 3), 'page=1&active=true');
+        button('Weiter').click();
+        await answerTables(page([t51], 2, 3), 'page=2&active=true');
+
+        button('T51 in Saal stilllegen').click();
+        fixture.detectChanges();
+        button('Stilllegen', root.querySelector('dialog')!).click();
+        (await vi.waitFor(() => http.expectOne('/api/rooms/room-1/tables/table-51'))).flush(null);
+
+        // The third page is empty now, so the page loads the second one with the same filters.
+        const [roomRequest, tableRequest] = await vi.waitFor(() => [
+            http.expectOne('/api/rooms'),
+            http.expectOne('/api/tables?page=2&active=true'),
+        ]);
+        roomRequest.flush([hall]);
+        tableRequest.flush(page([], 2, 2));
+        await answerTables(page([t26], 1, 2), 'page=1&active=true');
+
+        expect(root.textContent).toContain('T26');
+        expect(root.textContent).toContain('Seite 2 von 2');
+        expect(root.textContent).not.toContain('Keine Tische gefunden.');
+        expect(root.querySelector('[role="status"]')?.textContent).toContain('„T51“ wurde stillgelegt.');
+    });
 });
