@@ -85,6 +85,14 @@ describe('ReportPage', () => {
         await vi.waitFor(() => expect(fixture.componentInstance.busy()).toBe(false));
         fixture.detectChanges();
         await fixture.whenStable();
+        // Opening the detail also loads its AI summaries.
+        for (const request of http.match(
+            (candidate) => candidate.url === '/api/report-summaries' && candidate.method === 'GET',
+        )) {
+            request.flush({ content: [], page: { number: 0, totalPages: 0, totalElements: 0 } });
+        }
+        fixture.detectChanges();
+        await fixture.whenStable();
     }
 
     async function answerList(

@@ -131,11 +131,14 @@
                 (cancelled)="closeEditor()"
             />
         } @else if (detail(); as current) {
-            <app-report-detail
-                [detail]="current"
-                (closed)="closeDetail()"
-                (sendRequested)="openSend()"
-            />
+            <div class="detail-stack">
+                <app-report-detail
+                    [detail]="current"
+                    (closed)="closeDetail()"
+                    (sendRequested)="openSend()"
+                />
+                <app-report-summaries [reportId]="current.report.id" />
+            </div>
         }
     </div>
 
@@ -154,7 +157,7 @@
         [description]="
             '„' +
             (pendingDelete()?.name ?? '') +
-            '“ wird dauerhaft gelöscht. Die gespeicherten Bestellungen bleiben erhalten.'
+            '“ und alle zugehörigen KI-Zusammenfassungen werden dauerhaft gelöscht. Die Bestellungen bleiben erhalten.'
         "
         confirmLabel="Löschen"
         busyLabel="Wird gelöscht …"

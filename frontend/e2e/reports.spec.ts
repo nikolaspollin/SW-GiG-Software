@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { APIRequestContext, expect, test } from '@playwright/test';
+import { createServer, type Server } from 'node:http';
 import {
     addItem,
     archiveGuestMenu,
@@ -39,8 +40,26 @@ async function placeGuestOrder(request: APIRequestContext, table: string, produc
     expect(response.status()).toBe(201);
 }
 
-async function placeServiceOrder(request: APIRequestContext, productId: string) {
-    const url = `/api/service/tables/${TABLE_TWO}`;
+async function startAiServer(answer: () => string): Promise<Server> {
+    const ai = createServer((request, response) => {
+        request.resume();
+        response.setHeader('Content-Type', 'application/json');
+        response.end(
+            JSON.stringify({
+                choices: [{ message: { role: 'assistant', content: answer() } }],
+            }),
+        );
+    });
+    await new Promise<void>((resolve) => ai.listen(18081, '127.0.0.1', resolve));
+    return ai;
+}
+
+async function stopAiServer(ai: Server) {
+    ai.closeAllConnections();
+    await new Promise<void>((resolve, reject) => ai.close((error) => (error ? reject(error) : resolve())));
+}
+
+async function placeServiceOrder(request: APIRequestContext, productId: string) {    const url = `/api/service/tables/${TABLE_TWO}`;
     const added = await request.post(`${url}/draft/items`, {
         data: { productId, quantity: 1, note: '', extras: [] },
     });
@@ -288,6 +307,196 @@ test('reports list, detail and editor fit phones, tablets and desktops', async (
         expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
         expect(await smallTargets()).toBe(0);
     } finally {
+        await request.delete(`/api/reports/${report.id}`);
+    }
+});
+
+test('manager creates, edits, approves, searches and deletes AI summaries', async ({
+    page,
+    request,
+}) => {
+    const name = `KI-Bericht ${Date.now()}`;
+    const created = await request.post('/api/reports', {
+        data: { name, fromDate: today(), untilDate: today(), filters: [] },
+    });
+    expect(created.status()).toBe(201);
+    const report = await created.json();
+    let aiAnswer = 'Im Zeitraum gab es keine Beschwerden und einen ruhigen Ablauf.';
+    const ai = await startAiServer(() => aiAnswer);
+    try {
+        await page.goto('/admin/reports');
+        await page
+            .getByRole('article')
+            .filter({ hasText: name })
+            .getByRole('button', { name: `${name} anzeigen` })
+            .click();
+        const summaries = page.locator('app-report-summaries');
+        await expect(summaries.getByRole('heading', { name: 'KI-Zusammenfassungen' })).toBeVisible();
+        await expect(summaries).toContainText('Noch keine KI-Zusammenfassung');
+        await expectNoAccessibilityViolations(page);
+
+        // Generate a draft and check the busy and success feedback.
+        await summaries.getByRole('button', { name: 'Zusammenfassung vorschlagen' }).click();
+        const first = summaries.getByRole('article').first();
+        await expect(first).toContainText(aiAnswer);
+        await expect(first).toContainText('Entwurf');
+        await expect(summaries.getByText('KI-Zusammenfassung erstellt.')).toBeVisible();
+        await expect(summaries.getByRole('heading', { name: 'KI-Zusammenfassungen' })).toBeFocused();
+
+        // Edit the draft and save the shown version.
+        await first.getByRole('button', { name: 'Zusammenfassung bearbeiten' }).click();
+        const textarea = first.getByLabel('Text');
+        await expect(textarea).toBeFocused();
+        await textarea.fill('Der Abend verlief ruhig ohne Beschwerden.');
+        await first.getByRole('button', { name: 'Speichern' }).click();
+        await expect(first).toContainText('Der Abend verlief ruhig ohne Beschwerden.');
+        await expect(summaries.getByText('Zusammenfassung gespeichert.')).toBeVisible();
+
+        // Approve the corrected draft and then find it by text and status.
+        await first.getByRole('button', { name: 'Freigeben' }).click();
+        await expect(first).toContainText('Freigegeben');
+        await expect(summaries.getByText('Zusammenfassung freigegeben.')).toBeVisible();
+        await expect(first.getByRole('button', { name: 'Freigeben' })).toHaveCount(0);
+        await summaries.getByRole('searchbox', { name: 'Suchbegriff' }).fill('Beschwerden');
+        await summaries.getByRole('combobox', { name: 'Status' }).selectOption('APPROVED');
+        await summaries.getByRole('button', { name: 'Suchen', exact: true }).click();
+        await expect(summaries.getByRole('article').filter({ hasText: 'ruhig ohne Beschwerden' })).toBeVisible();
+        await summaries.getByRole('searchbox', { name: 'Suchbegriff' }).fill('');
+        await summaries.getByRole('combobox', { name: 'Status' }).selectOption('');
+        await summaries.getByRole('button', { name: 'Suchen', exact: true }).click();
+
+        // A summary with a wrong number is rejected until the manager corrects it.
+        aiAnswer = 'Im Zeitraum gab es 99 Bestellungen und es war sehr voll.';
+        await summaries.getByRole('button', { name: 'Zusammenfassung vorschlagen' }).click();
+        const wrong = summaries.getByRole('article').filter({ hasText: '99 Bestellungen' });
+        await expect(wrong).toContainText('Entwurf');
+        await wrong.getByRole('button', { name: 'Freigeben' }).click();
+        await expect(summaries.getByRole('alert')).toContainText('passt nicht zu den Kennzahlen');
+        await expect(wrong).toContainText('Entwurf');
+        await wrong.getByRole('button', { name: 'Zusammenfassung bearbeiten' }).click();
+        const editText = summaries.getByLabel('Text');
+        await expect(editText).toBeFocused();
+        await editText.fill('Der Abend war sehr voll.');
+        await summaries.getByRole('button', { name: 'Speichern' }).click();
+        const fixed = summaries.getByRole('article').filter({ hasText: 'Der Abend war sehr voll.' });
+        await expect(fixed).toContainText('Entwurf');
+        await fixed.getByRole('button', { name: 'Freigeben' }).click();
+        await expect(fixed).toContainText('Freigegeben');
+
+        // Delete the second summary after confirming the dialog.
+        await fixed.getByRole('button', { name: 'Löschen' }).click();
+        const dialog = page.getByRole('dialog', { name: 'Zusammenfassung löschen?' });
+        await expect(dialog).toBeVisible();
+        await expectNoAccessibilityViolations(page);
+        await dialog.getByRole('button', { name: 'Löschen' }).click();
+        await expect(dialog).toBeHidden();
+        await expect(summaries.getByText('Zusammenfassung gelöscht.')).toBeVisible();
+        await expect(summaries.getByRole('article').filter({ hasText: 'Der Abend war sehr voll.' })).toHaveCount(0);
+        await expect(summaries.getByRole('article').filter({ hasText: 'ruhig ohne Beschwerden' })).toBeVisible();
+        await expectNoAccessibilityViolations(page);
+    } finally {
+        await stopAiServer(ai);
+        await request.delete(`/api/reports/${report.id}`);
+    }
+});
+
+test('an AI failure keeps the report and its summaries usable', async ({ page, request }) => {
+    const name = `KI-Fehler ${Date.now()}`;
+    const created = await request.post('/api/reports', {
+        data: { name, fromDate: today(), untilDate: today(), filters: [] },
+    });
+    expect(created.status()).toBe(201);
+    const report = await created.json();
+    try {
+        await page.goto('/admin/reports');
+        await page
+            .getByRole('article')
+            .filter({ hasText: name })
+            .getByRole('button', { name: `${name} anzeigen` })
+            .click();
+        const summaries = page.locator('app-report-summaries');
+        await expect(summaries).toContainText('Noch keine KI-Zusammenfassung');
+
+        await summaries.getByRole('button', { name: 'Zusammenfassung vorschlagen' }).click();
+        await expect(summaries.getByRole('alert')).toContainText(
+            'Die KI-Zusammenfassung ist derzeit nicht verfügbar. Die Auswertung bleibt unverändert.',
+        );
+        await expect(summaries).toContainText('Noch keine KI-Zusammenfassung');
+        const detail = page.locator('app-report-detail');
+        await expect(detail).toContainText(name);
+        await expect(detail.getByRole('button', { name: 'Per E-Mail senden' })).toBeEnabled();
+        await expectNoAccessibilityViolations(page);
+    } finally {
+        await request.delete(`/api/reports/${report.id}`);
+    }
+});
+
+test('the AI summary section fits phones, tablets and desktops', async ({ page, request }) => {
+    const name = `KI-Layout ${Date.now()} mit sehr langem Namen`;
+    const created = await request.post('/api/reports', {
+        data: { name, fromDate: today(), untilDate: today(), filters: [] },
+    });
+    expect(created.status()).toBe(201);
+    const report = await created.json();
+    const ai = await startAiServer(
+        () =>
+            'Im Zeitraum gab es keine Bestellungen. Der Ablauf war ruhig und ohne Auffälligkeiten, die Auswertung zeigt keine Beschwerden.',
+    );
+    try {
+        await page.goto('/admin/reports');
+        await page
+            .getByRole('article')
+            .filter({ hasText: name })
+            .getByRole('button', { name: `${name} anzeigen` })
+            .click();
+        const summaries = page.locator('app-report-summaries');
+        await summaries.getByRole('button', { name: 'Zusammenfassung vorschlagen' }).click();
+        await expect(summaries.getByRole('article').first()).toContainText('Der Ablauf war ruhig');
+
+        for (const size of [
+            { width: 1280, height: 800 },
+            { width: 1024, height: 768 },
+            { width: 768, height: 1024 },
+            { width: 390, height: 844 },
+            { width: 360, height: 740 },
+            { width: 320, height: 640 },
+        ]) {
+            await page.setViewportSize(size);
+            await expectToFitScreen(page);
+            if (size.width === 1280 || size.width === 320) {
+                expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+            }
+        }
+
+        // Editing and deleting fit and stay accessible on a phone.
+        await page.setViewportSize({ width: 390, height: 844 });
+        const card = summaries.getByRole('article').first();
+        const smallTargets = () =>
+            page.evaluate(
+                () =>
+                    [...document.querySelectorAll('main button')].filter((button) => {
+                        const height = button.getBoundingClientRect().height;
+                        return height > 0 && height < 44;
+                    }).length,
+            );
+        expect(await smallTargets()).toBe(0);
+        await card.getByRole('button', { name: 'Zusammenfassung bearbeiten' }).click();
+        await expect(card.getByLabel('Text')).toBeVisible();
+        await expectToFitScreen(page);
+        expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+        expect(await smallTargets()).toBe(0);
+        await card.getByRole('button', { name: 'Bearbeiten abbrechen' }).click();
+
+        await card.getByRole('button', { name: 'Löschen' }).click();
+        const dialog = page.getByRole('dialog', { name: 'Zusammenfassung löschen?' });
+        await expect(dialog).toBeVisible();
+        await expectToFitScreen(page);
+        expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+        expect(await smallTargets()).toBe(0);
+        await dialog.getByRole('button', { name: 'Abbrechen' }).click();
+        await expect(dialog).toBeHidden();
+    } finally {
+        await stopAiServer(ai);
         await request.delete(`/api/reports/${report.id}`);
     }
 });

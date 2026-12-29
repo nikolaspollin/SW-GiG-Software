@@ -16,3 +16,4 @@
 - [Feedback-Suche und Maßnahmen (US36)](US36-feedback-follow-ups.md)
 - [Auswertungen (US33)](US33-reports.md)
 - [Auswertung per E-Mail senden (US34)](US34-report-email.md)
+- [KI-Zusammenfassungen gespeicherter Auswertungen (US39)](US39-report-summaries.md)

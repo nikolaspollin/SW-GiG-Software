@@ -15,12 +15,19 @@
     grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
 }
 
+.detail-stack {
+    display: grid;
+    gap: 1rem;
+    align-content: start;
+    min-width: 0;
+}
+
 @media (max-width: 56rem) {
     .workspace.with-panel {
         grid-template-columns: minmax(0, 1fr);
     }
     .with-panel app-report-editor,
-    .with-panel app-report-detail {
+    .with-panel .detail-stack {
         grid-row: 1;
     }
 }

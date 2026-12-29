@@ -87,6 +87,42 @@ export interface ReportSearch {
     sort: ReportSort;
 }
 
+export type SummaryStatus = 'DRAFT' | 'APPROVED';
+
+export interface ReportSnapshot {
+    id: string;
+    reportVersion: number;
+    fromDate: string;
+    untilDate: string;
+    filters: ReportFilter[];
+    metrics: ReportMetrics;
+    createdAt: string;
+}
+
+export interface ReportAiSummary {
+    id: string;
+    version: number;
+    reportId: string;
+    reportName: string;
+    status: SummaryStatus;
+    promptVersion: string;
+    text: string;
+    snapshot: ReportSnapshot;
+    createdAt: string;
+    updatedAt: string;
+    approvedAt: string | null;
+}
+
+export interface ReportSummaryPage {
+    content: ReportAiSummary[];
+    page: { number: number; totalPages: number; totalElements: number };
+}
+
+export interface SummarySearch {
+    query: string;
+    status: '' | SummaryStatus;
+}
+
 /** Calls the reports REST API that only managers may use. */
 @Service()
 export class ReportApi {
@@ -122,6 +158,38 @@ export class ReportApi {
 
     send({ id, version }: ReportSummary, recipient: string) {
         return this.http.post<void>(`${this.url}/${id}/send`, { recipient, version });
+    }
+
+    listSummaries(reportId: string, search: SummarySearch, page: number) {
+        let params = new HttpParams()
+            .set('reportId', reportId)
+            .set('query', search.query.trim())
+            .set('page', page);
+        if (search.status) params = params.set('status', search.status);
+        return this.http.get<ReportSummaryPage>('/api/report-summaries', { params });
+    }
+
+    generateSummary(reportId: string) {
+        return this.http.post<ReportAiSummary>(`${this.url}/${reportId}/summaries`, {});
+    }
+
+    updateSummary(summary: ReportAiSummary, text: string) {
+        return this.http.put<ReportAiSummary>(`/api/report-summaries/${summary.id}`, {
+            version: summary.version,
+            text: text.trim(),
+        });
+    }
+
+    approveSummary(summary: ReportAiSummary) {
+        return this.http.post<ReportAiSummary>(`/api/report-summaries/${summary.id}/approve`, {
+            version: summary.version,
+        });
+    }
+
+    deleteSummary(summary: ReportAiSummary) {
+        return this.http.delete<void>(`/api/report-summaries/${summary.id}`, {
+            params: new HttpParams().set('version', summary.version),
+        });
     }
 }
 

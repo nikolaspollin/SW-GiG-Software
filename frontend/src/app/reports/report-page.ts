@@ -28,13 +28,14 @@ import {
 import { ReportDetailPanel } from './report-detail';
 import { ReportEditor } from './report-editor';
 import { ReportSendDialog } from './report-send-dialog';
+import { ReportSummaries } from './report-summaries';
 
 const EMPTY_SEARCH: ReportSearch = { name: '', sort: 'createdAt,desc' };
 
 /** Manager page to search, create, view, edit, delete and send saved operational reports. */
 @Component({
     selector: 'app-report-page',
-    imports: [FormField, ReportEditor, ReportDetailPanel, ReportSendDialog, DeleteDialog],
+    imports: [FormField, ReportEditor, ReportDetailPanel, ReportSendDialog, ReportSummaries, DeleteDialog],
     templateUrl: './report-page.html',
     styleUrls: ['../shared/styles/management-page.css', './report-page.css'],
 })
