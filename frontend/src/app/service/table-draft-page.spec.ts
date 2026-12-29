@@ -39,6 +39,7 @@ const pastaDraft: TableDraft = {
                 quantity: 2,
                 note: 'Ohne Salz',
                 extras: [],
+                allergens: pasta.allergens,
                 unitPrice: 12.5,
                 total: 25,
                 errors: [],
