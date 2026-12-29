@@ -11,14 +11,21 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.hamcrest.Matchers.endsWith;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.doReturn;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.anonymous;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
@@ -36,8 +43,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class FloorControllerTests {
     @Autowired MockMvc mvc;
     @Autowired JsonMapper json;
-    @Autowired RoomRepository rooms;
-    @Autowired DiningTableRepository tables;
+    @Autowired JdbcTemplate jdbc;
+    @Autowired PlatformTransactionManager transactions;
+    // Real repositories; the spies only let single tests simulate a second request at the right moment.
+    @MockitoSpyBean RoomRepository rooms;
+    @MockitoSpyBean DiningTableRepository tables;
 
     @AfterEach
     void cleanUp() {
@@ -73,6 +83,52 @@ class FloorControllerTests {
                 .isInstanceOf(DataIntegrityViolationException.class);
         bar.update("SAAL", null);
         assertThatThrownBy(() -> rooms.saveAndFlush(bar)).isInstanceOf(DataIntegrityViolationException.class);
+    }
+
+    @Test
+    void answersConflictWhenAnotherRequestTakesTheRoomNameFirst() throws Exception {
+        roomId("Saal");
+        // The other room was saved right after this check, so only the database notices the duplicate.
+        doReturn(false).when(rooms).existsByNameIgnoreCase("saal");
+
+        createRoom(new RoomRequest("saal", null, true))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail").value("Der Name oder die Bezeichnung wurde gerade schon vergeben."));
+    }
+
+    @Test
+    void answersConflictWhenTheTableChangesDuringTheRequest() throws Exception {
+        var hall = roomId("Saal");
+        var table = tableId(hall, "T1", 4);
+        var otherRequest = new TransactionTemplate(transactions);
+        otherRequest.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+        // Another request changes the table after this one has read it.
+        doAnswer(invocation -> {
+            var read = tables.findById(table);
+            otherRequest.executeWithoutResult(status -> jdbc.update(
+                    "update dining_tables set capacity = 6, version = version + 1 where id = ?", table));
+            return read;
+        }).when(tables).findByIdAndRoomId(table, hall);
+
+        mvc.perform(delete("/rooms/{roomId}/tables/{tableId}", hall, table))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail").value(
+                        "Der Eintrag wurde gerade von jemand anderem geändert. Bitte neu laden."));
+        mvc.perform(get("/rooms/{roomId}/tables", hall))
+                .andExpect(jsonPath("$[0].active").value(true))
+                .andExpect(jsonPath("$[0].capacity").value(6));
+    }
+
+    @Test
+    void acceptsValuesUpToTheLimitsAndRejectsLongerOnes() throws Exception {
+        var hall = idOf(createRoom(new RoomRequest("n".repeat(80), "d".repeat(255), true))
+                .andExpect(status().isCreated()));
+        createRoom(new RoomRequest("n".repeat(81), null, true)).andExpect(status().isBadRequest());
+        createRoom(new RoomRequest("Saal", "d".repeat(256), true)).andExpect(status().isBadRequest());
+
+        createTable(hall, new TableRequest("t".repeat(20), 20, true)).andExpect(status().isCreated());
+        createTable(hall, new TableRequest("T1", 1, true)).andExpect(status().isCreated());
+        createTable(hall, new TableRequest("t".repeat(21), 2, true)).andExpect(status().isBadRequest());
     }
 
     @Test
