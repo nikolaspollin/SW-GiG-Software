@@ -77,7 +77,9 @@ Fehler kommen als `ProblemDetail` mit deutschem `detail`-Text.
 
 **Stilllegen statt löschen:** Später hängen Sitzungen, Bestellungen und Rechnungen an einem Tisch. Ein stillgelegter Tisch bleibt deshalb in der Datenbank und kann über `PUT` mit `"active": true` wieder aktiviert werden. Ein Raum lässt sich erst stilllegen, wenn keiner seiner Tische mehr aktiv ist, damit kein Gast an einem Tisch in einem geschlossenen Raum landet.
 
-**Gleichzeitige Änderungen:** Anlegen, Reaktivieren und Stilllegen sperren vorher die Zeile des Raums (`PESSIMISTIC_WRITE`). „Raum stilllegen“ und „Tisch im selben Raum anlegen“ laufen dadurch nacheinander, und es entsteht kein aktiver Tisch in einem stillgelegten Raum. Die Unique-Constraints (`uk_room_name`, `uk_dining_table_room_label`) fangen zusätzlich zwei gleichzeitige Anlagen mit demselben Namen ab.
+**Gleichzeitige Änderungen:** Anlegen, Reaktivieren und Stilllegen sperren vorher die Zeile des Raums (`PESSIMISTIC_WRITE`). „Raum stilllegen“ und „Tisch im selben Raum anlegen“ laufen dadurch nacheinander, und es entsteht kein aktiver Tisch in einem stillgelegten Raum. Das gilt auch für zwei gleiche Bezeichnungen im selben Raum: Die zweite Anfrage wartet und bekommt dann `409`.
+
+Beim Anlegen eines Raums gibt es noch keine Zeile zum Sperren. Deshalb speichert `Room` den Namen zusätzlich in Kleinbuchstaben (`name_key`), und darauf liegt der Unique-Constraint `uk_room_name`. So lehnt die Datenbank auch „saal“ neben „Saal“ ab, wenn beide Anfragen gleichzeitig kommen (`409`).
 
 **Für US06 (Sitzungen):** `DiningTableService.hasOpenSession` gibt im Moment immer `false` zurück. Dort wird die Prüfung „Tisch hat eine offene Sitzung“ ergänzt, dann greift die Regel beim Stilllegen automatisch.
 

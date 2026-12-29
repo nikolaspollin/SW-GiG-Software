@@ -13,11 +13,12 @@ import jakarta.persistence.Version;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.UUID;
 
 /** A dining room of the restaurant that groups its tables, e.g. the main room or the terrace. */
 @Entity
-@Table(name = "rooms", uniqueConstraints = @UniqueConstraint(name = "uk_room_name", columnNames = "name"))
+@Table(name = "rooms", uniqueConstraints = @UniqueConstraint(name = "uk_room_name", columnNames = "name_key"))
 public class Room {
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
@@ -25,6 +26,11 @@ public class Room {
 
     @Column(nullable = false, length = 80)
     private String name;
+
+    // Lower-case copy of the name, so the unique constraint also rejects "saal" next to "Saal".
+    // Twice as long as the name, because a few letters become two characters in lower case.
+    @Column(name = "name_key", nullable = false, length = 160)
+    private String nameKey;
 
     @Column(length = 255)
     private String description;
@@ -48,6 +54,7 @@ public class Room {
 
     public void update(String name, String description) {
         this.name = name;
+        this.nameKey = name.toLowerCase(Locale.ROOT);
         this.description = description;
     }
 

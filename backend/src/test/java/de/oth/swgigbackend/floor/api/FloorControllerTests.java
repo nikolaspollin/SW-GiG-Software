@@ -1,5 +1,6 @@
 package de.oth.swgigbackend.floor.api;
 
+import de.oth.swgigbackend.floor.domain.Room;
 import de.oth.swgigbackend.floor.persistence.DiningTableRepository;
 import de.oth.swgigbackend.floor.persistence.RoomRepository;
 import de.oth.swgigbackend.security.WithManagerSession;
@@ -8,6 +9,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
@@ -15,6 +17,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 import java.util.UUID;
 
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.hamcrest.Matchers.endsWith;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.anonymous;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
@@ -58,6 +61,18 @@ class FloorControllerTests {
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.detail").value("Es gibt schon einen Raum mit diesem Namen."));
         createRoom(new RoomRequest(" ", null, true)).andExpect(status().isBadRequest());
+    }
+
+    // Skips the service check, like two simultaneous requests that both passed it.
+    @Test
+    void databaseRejectsRoomNamesThatDifferOnlyInCase() {
+        rooms.saveAndFlush(new Room("Saal", null));
+        var bar = rooms.saveAndFlush(new Room("Bar", null));
+
+        assertThatThrownBy(() -> rooms.saveAndFlush(new Room("saal", null)))
+                .isInstanceOf(DataIntegrityViolationException.class);
+        bar.update("SAAL", null);
+        assertThatThrownBy(() -> rooms.saveAndFlush(bar)).isInstanceOf(DataIntegrityViolationException.class);
     }
 
     @Test
