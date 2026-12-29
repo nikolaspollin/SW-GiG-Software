@@ -131,11 +131,14 @@
                 (cancelled)="closeEditor()"
             />
         } @else if (detail(); as current) {
-            <app-report-detail
-                [detail]="current"
-                (closed)="closeDetail()"
-                (sendRequested)="openSend()"
-            />
+            <div class="detail-stack">
+                <app-report-detail
+                    [detail]="current"
+                    (closed)="closeDetail()"
+                    (sendRequested)="openSend()"
+                />
+                <app-report-summaries [reportId]="current.report.id" />
+            </div>
         }
     </div>
 
