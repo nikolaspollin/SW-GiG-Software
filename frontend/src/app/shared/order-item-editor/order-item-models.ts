@@ -31,6 +31,7 @@ export interface CartItem {
     quantity: number;
     note: string;
     extras: { extraId: string; name: string; quantity: number; surcharge: number | null }[];
+    allergens: Allergen[];
     unitPrice: number | null;
     total: number | null;
     errors: string[];

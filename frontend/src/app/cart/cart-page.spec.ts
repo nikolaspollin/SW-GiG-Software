@@ -30,6 +30,7 @@ const cartWithPasta: Cart = {
             quantity: 1,
             note: '',
             extras: [],
+            allergens: [{ id: 'wheat', name: 'Wheat' }],
             unitPrice: 12.5,
             total: 12.5,
             errors: [],
@@ -49,6 +50,7 @@ const cartWithWater: Cart = {
             id: 'item-2',
             productId: 'water',
             name: 'Mineralwasser',
+            allergens: [],
             unitPrice: 3.2,
             total: 3.2,
         },
@@ -135,6 +137,19 @@ describe('CartPage', () => {
         expect(element.textContent).toContain('Your cart is empty');
         expect(button(element, 'Check cart')?.disabled).toBe(true);
         expect(button(element, 'Place order')?.disabled).toBe(true);
+    });
+
+    it('shows the allergens for each cart item', async () => {
+        // The cart response already carries the allergens for each product.
+        const fixture = await openCart('table-1', {
+            ...cartWithPasta,
+            items: [...cartWithPasta.items, ...cartWithWater.items],
+        });
+        const element = fixture.nativeElement as HTMLElement;
+        const [pastaItem, waterItem] = element.querySelectorAll('article');
+
+        expect(pastaItem.querySelector('[aria-label="Allergens"] li')?.textContent).toBe('Wheat');
+        expect(waterItem.querySelector('[aria-label="Allergens"]')).toBeNull();
     });
 
     it('edits an item with the current product options', async () => {

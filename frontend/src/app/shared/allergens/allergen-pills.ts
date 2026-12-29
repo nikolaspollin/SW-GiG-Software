@@ -5,7 +5,7 @@ import type { Allergen } from '../../allergens/api/allergen-models';
     selector: 'app-allergen-pills',
     template: `
         @if (allergens().length > 0) {
-            <ul role="list" aria-label="Allergene">
+            <ul role="list" [attr.aria-label]="label()">
                 @for (allergen of allergens(); track allergen.id) {
                     <li>{{ allergen.name }}</li>
                 }
@@ -38,4 +38,5 @@ import type { Allergen } from '../../allergens/api/allergen-models';
 })
 export class AllergenPills {
     readonly allergens = input<readonly Allergen[]>([]);
+    readonly label = input('Allergene');
 }

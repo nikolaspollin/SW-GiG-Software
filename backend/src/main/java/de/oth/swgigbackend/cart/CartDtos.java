@@ -1,5 +1,6 @@
 package de.oth.swgigbackend.cart;
 
+import de.oth.swgigbackend.allergen.api.AllergenResponse;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -25,8 +26,8 @@ public final class CartDtos {
     public record ExtraView(UUID extraId, String name, int quantity, BigDecimal surcharge) {}
 
     public record ItemView(UUID id, UUID productId, String name, int quantity, String note,
-                           List<ExtraView> extras, BigDecimal unitPrice, BigDecimal total,
-                           List<String> errors) {}
+                           List<ExtraView> extras, List<AllergenResponse> allergens,
+                           BigDecimal unitPrice, BigDecimal total, List<String> errors) {}
 
     // version changes whenever anything shown in the cart changes, including prices from the menu.
     // An order is only placed for the version the guest confirmed.

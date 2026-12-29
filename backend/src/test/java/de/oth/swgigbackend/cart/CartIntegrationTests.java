@@ -1,6 +1,7 @@
 package de.oth.swgigbackend.cart;
 
 import com.jayway.jsonpath.JsonPath;
+import de.oth.swgigbackend.allergen.api.AllergenResponse;
 import de.oth.swgigbackend.menu.application.GuestMenuService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -45,6 +46,7 @@ class CartIntegrationTests {
     private static final UUID PASTA = UUID.fromString("10000000-0000-0000-0000-000000000001");
     private static final UUID WATER = UUID.fromString("10000000-0000-0000-0000-000000000002");
     private static final UUID CHEESE = UUID.fromString("20000000-0000-0000-0000-000000000001");
+    private static final UUID WHEAT = UUID.fromString("30000000-0000-0000-0000-000000000001");
 
     @Autowired
     MockMvc mvc;
@@ -66,7 +68,7 @@ class CartIntegrationTests {
 
         var cheese = new CartCatalog.Extra(CHEESE, "Parmesan", new BigDecimal("1.50"), 2);
         pasta = new CartCatalog.Product(PASTA, "Pasta", new BigDecimal("12.50"), true, true,
-                Map.of(CHEESE, cheese), List.of());
+                Map.of(CHEESE, cheese), List.of(new AllergenResponse(WHEAT, "Wheat")));
         var water = new CartCatalog.Product(WATER, "Water", new BigDecimal("3.20"), true, true,
                 Map.of(), List.of());
         when(catalog.products()).thenReturn(List.of(pasta, water));
@@ -97,6 +99,8 @@ class CartIntegrationTests {
 
         mvc.perform(get(ROOT + "/current").header("Authorization", TABLE_ONE))
                 .andExpect(jsonPath("$.items[0].note").value("No salt"))
+                .andExpect(jsonPath("$.items[0].allergens[0].id").value(WHEAT.toString()))
+                .andExpect(jsonPath("$.items[0].allergens[0].name").value("Wheat"))
                 .andExpect(jsonPath("$.total").value(31.00));
 
         mvc.perform(put(ROOT + "/current/items/" + itemId)
@@ -217,12 +221,13 @@ class CartIntegrationTests {
         String itemId = JsonPath.read(body, "$.items[0].id");
 
         menuContains(new CartCatalog.Product(PASTA, "Pasta", new BigDecimal("13.00"), true, true,
-                pasta.extras(), List.of()));
+                pasta.extras(), pasta.allergens()));
         validateCart()
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.total").value(29));
 
-        menuContains(new CartCatalog.Product(PASTA, "Pasta", pasta.price(), true, false, pasta.extras(), List.of()));
+        menuContains(new CartCatalog.Product(PASTA, "Pasta", pasta.price(), true, false,
+                pasta.extras(), pasta.allergens()));
         mvc.perform(get(ROOT + "/current").header("Authorization", TABLE_ONE))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.canSubmit").value(false))
