@@ -62,6 +62,11 @@ classDiagram
         -boolean available
     }
 
+    class Allergen {
+        -UUID id
+        -String name
+    }
+
     class LifecycleStatus {
         <<enumeration>>
 
@@ -83,3 +88,4 @@ classDiagram
     MenuCategory "1" --> "0..1" ServingTimeWindow : (optional)
 
     Product "0..*" --o "1" Category
+    Product "0..*" --> "0..*" Allergen

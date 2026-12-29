@@ -110,6 +110,7 @@ Ein lauffähiges Beispiel mit Tests steht in `SecurityIntegrationTests` (`RolePr
 | `MenuController` | `/menus/**` | `GET` angemeldet, Änderungen `MANAGER` |
 | `CategoryController` | `/categories/**` | `GET` angemeldet, Änderungen `MANAGER` |
 | `ProductController` | `/products/**` | `GET` angemeldet, Änderungen `MANAGER` |
+| `AllergenController` | `/allergens/**` | `MANAGER` |
 | `GuestMenuController` | `GET /guest/menu` | `permitAll()` (nur die aktuelle Speisekarte) |
 | `CartController` | `/order-drafts/**` | `permitAll()` (Gäste, siehe Grundregel) |
 | `OrderController` | `/orders/**` | `permitAll()` (Gäste, nur Bestellungen der eigenen Tischsitzung) |
