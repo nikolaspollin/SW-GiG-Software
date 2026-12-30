@@ -11,6 +11,7 @@ const category: CategoryResponse = {
     displayName: 'Getränke',
     internalName: 'drinks',
     lifecycleStatus: 'ACTIVE',
+    extras: [],
 };
 
 // Keep the real API service, editor and dialog
@@ -81,6 +82,7 @@ describe('CategoryPage integration', () => {
                 displayName: 'Desserts',
                 internalName: 'desserts',
                 lifecycleStatus: 'ARCHIVED',
+                extras: [],
             },
         ]);
 
@@ -101,6 +103,7 @@ describe('CategoryPage integration', () => {
             displayName: 'Desserts',
             internalName: 'desserts',
             lifecycleStatus: 'ARCHIVED',
+            extras: [],
         };
         await load([category, archivedCategory]);
 
@@ -165,6 +168,7 @@ describe('CategoryPage integration', () => {
             displayName: 'Desserts',
             internalName: 'desserts',
             lifecycleStatus: 'ACTIVE',
+            extras: [],
         };
         await load([category, desserts]);
         const [dessertCard, drinksCard] = root.querySelectorAll('article');
@@ -286,6 +290,7 @@ describe('CategoryPage integration', () => {
             displayName: 'Getränke',
             internalName: 'drinks',
             lifecycleStatus: 'DRAFT',
+            extras: [],
         });
         // Mock server failure
         create.flush(

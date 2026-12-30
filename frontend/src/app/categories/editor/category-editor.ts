@@ -7,14 +7,20 @@ import {
     output,
     viewChild,
 } from '@angular/core';
-import { form, FormField, maxLength, required, validate } from '@angular/forms/signals';
+import { applyEach, form, FormField, maxLength, required, validate } from '@angular/forms/signals';
+import { ExtraFields } from '../../shared/extras/extra-fields';
+import { extraRequests, extraSchema } from '../../shared/extras/extra-form';
+import type { ExtraFormValues } from '../../shared/extras/extra-models';
 import { CategoryRequest, CategoryResponse } from '../api/category-models';
 
-// Form values match the category request
-// Menu schedules and assignments are independent features.
+/** Uses the category request shape with editable form values for its extras. */
+interface CategoryEditorValues extends Omit<CategoryRequest, 'extras'> {
+    extras: ExtraFormValues[];
+}
+
 @Component({
     selector: 'app-category-editor',
-    imports: [FormField],
+    imports: [ExtraFields, FormField],
     templateUrl: './category-editor.html',
     styleUrl: '../../shared/styles/management-editor.css',
 })
@@ -29,13 +35,15 @@ export class CategoryEditor {
     readonly attempted = linkedSignal({ source: this.initial, computation: () => false });
 
     // Reinitialize when a different category is selected
-    readonly values = linkedSignal<CategoryRequest>(() => {
+    readonly values = linkedSignal<CategoryEditorValues>(() => {
         const category = this.initial();
 
         return {
             displayName: category?.displayName ?? '',
             internalName: category?.internalName ?? '',
             lifecycleStatus: category?.lifecycleStatus === 'ACTIVE' ? 'ACTIVE' : 'DRAFT',
+            // Form needs to work with extra array copy
+            extras: category?.extras.map((extra) => ({ ...extra })) ?? [],
         };
     });
 
@@ -52,6 +60,8 @@ export class CategoryEditor {
         validate(path.lifecycleStatus, ({ value }) =>
             ['DRAFT', 'ACTIVE'].includes(value()) ? null : { kind: 'status' },
         );
+
+        applyEach(path.extras, extraSchema);
     });
 
     constructor() {
@@ -80,6 +90,7 @@ export class CategoryEditor {
             displayName: values.displayName.trim(),
             internalName: values.internalName.trim(),
             lifecycleStatus: values.lifecycleStatus,
+            extras: extraRequests(values.extras),
         });
     }
 }

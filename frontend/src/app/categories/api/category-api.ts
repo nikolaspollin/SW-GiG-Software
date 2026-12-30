@@ -55,13 +55,16 @@ export function categoryErrorMessage(error: unknown, fallback: string): string {
         return 'Die Kategorie wurde nicht gefunden. Bitte aktualisiere die Übersicht.';
     }
     if (error.status === 400) {
-        return 'Bitte prüfe Anzeigename, internen Namen und Status. Die Namen dürfen jeweils höchstens 255 Zeichen enthalten.';
+        return 'Bitte prüfe Anzeigename, internen Namen, Status und Extras. Anzeigename und interner Name dürfen höchstens 255 Zeichen lang sein, Extra-Namen höchstens 100.';
     }
 
     const body: unknown = error.error;
     const detail = body && typeof body === 'object' && 'detail' in body ? body.detail : null;
 
     if (error.status === 409) {
+        if (typeof detail === 'string' && detail.startsWith('Extra IDs must be unique')) {
+            return 'Die Extras passen nicht zur Kategorie. Aktualisiere die Übersicht und prüfe deine Eingaben.';
+        }
         if (typeof detail === 'string' && detail.includes('internal name already exists')) {
             return 'Der interne Name ist bereits vergeben. Auch archivierte Kategorien behalten ihren Namen. Bitte wähle einen anderen internen Namen.';
         }

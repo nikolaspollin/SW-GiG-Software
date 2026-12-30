@@ -69,6 +69,13 @@
             </div>
         </fieldset>
 
+        <app-extra-fields
+            title="Extras für alle Produkte der Kategorie"
+            [fields]="fields.extras"
+            [busy]="busy()"
+            [attempted]="attempted()"
+        />
+
         @if (attempted() && fields().invalid()) {
             <p class="error" role="alert">Bitte vervollständige die markierten Angaben.</p>
         }
