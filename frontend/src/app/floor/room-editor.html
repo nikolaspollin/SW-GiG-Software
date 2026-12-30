@@ -1,0 +1,37 @@
+<section class="editor" aria-labelledby="room-editor-title" [attr.aria-busy]="busy()">
+    <header>
+        <h2 id="room-editor-title" #heading tabindex="-1">
+            {{ initial() ? 'Raum bearbeiten' : 'Raum anlegen' }}
+        </h2>
+    </header>
+    @if (serverError()) {
+        <p role="alert" class="error feedback">{{ serverError() }}</p>
+    }
+    <form aria-label="Raumdaten" (submit)="save($event)">
+        <fieldset [disabled]="busy()">
+            <div class="field">
+                <label for="room-name">Name</label>
+                <input id="room-name" autocomplete="off" [formField]="roomForm.name" />
+                @if (roomForm.name().touched() && roomForm.name().invalid()) {
+                    <p class="error">Gib einen Namen mit höchstens 80 Zeichen ein.</p>
+                }
+            </div>
+            <div class="field">
+                <label for="room-description">Beschreibung (optional)</label>
+                <textarea id="room-description" rows="2" [formField]="roomForm.description"></textarea>
+                @if (roomForm.description().invalid()) {
+                    <p class="error">Die Beschreibung darf höchstens 255 Zeichen lang sein.</p>
+                }
+            </div>
+            <label class="check">
+                <input type="checkbox" [formField]="roomForm.active" /> Raum aktiv
+            </label>
+            <div class="form-actions">
+                <button type="submit" class="primary" [disabled]="roomForm().invalid()">
+                    Raum speichern
+                </button>
+                <button type="button" (click)="cancelled.emit()">Schließen</button>
+            </div>
+        </fieldset>
+    </form>
+</section>

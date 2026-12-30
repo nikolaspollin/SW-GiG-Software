@@ -106,6 +106,7 @@ Ein lauffähiges Beispiel mit Tests steht in `SecurityIntegrationTests` (`RolePr
 |------------|------|-------|
 | `AuthController` | `/auth/me` | angemeldet |
 | `StaffController` | `/staff/**` | `MANAGER` |
+| `RoomController`, `DiningTableController` | `/rooms/**`, `/tables` | `GET` angemeldet, Änderungen `MANAGER` |
 | `MenuController` | `/menus/**` | `GET` angemeldet, Änderungen `MANAGER` |
 | `CategoryController` | `/categories/**` | `GET` angemeldet, Änderungen `MANAGER` |
 | `ProductController` | `/products/**` | `GET` angemeldet, Änderungen `MANAGER` |

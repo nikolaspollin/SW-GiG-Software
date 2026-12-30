@@ -1,0 +1,74 @@
+.lists {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2rem;
+    min-width: 0;
+}
+
+.room-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));
+    gap: 1rem;
+}
+
+.room-grid .floor-card {
+    margin-bottom: 0;
+}
+
+.filters {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+    gap: 0.5rem;
+    margin-bottom: 1rem;
+}
+
+/* Lets the room choice shrink; otherwise a long room name makes the page wider than a phone. */
+.filters label {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    min-width: 0;
+    gap: 0.25rem;
+}
+
+.filters input {
+    width: 8rem;
+}
+
+.pagination {
+    align-items: center;
+}
+
+dd {
+    overflow-wrap: anywhere;
+}
+
+/* Same look as the other management pages; the shared stylesheet only names their own cards. */
+.floor-card {
+    padding: 1.25rem;
+    border: 1px solid #c2ccc4;
+    border-radius: 0.6rem;
+    background: white;
+    margin-bottom: 1rem;
+}
+
+.floor-card.archived {
+    background: #f0f2ed;
+}
+
+.floor-card > p {
+    margin: 0.5rem 0;
+}
+
+@media (max-width: 56rem) {
+    .with-editor app-room-editor,
+    .with-editor app-table-editor {
+        grid-row: 1;
+    }
+}
+
+@media (max-width: 30rem) {
+    .floor-card {
+        padding: 1rem;
+    }
+}
