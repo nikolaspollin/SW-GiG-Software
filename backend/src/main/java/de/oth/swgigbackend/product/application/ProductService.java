@@ -8,6 +8,8 @@ import de.oth.swgigbackend.category.application.ArchivedCategoryException;
 import de.oth.swgigbackend.category.application.CategoryNotFoundException;
 import de.oth.swgigbackend.category.domain.Category;
 import de.oth.swgigbackend.category.persistence.CategoryRepository;
+import de.oth.swgigbackend.extra.api.ExtraDetails;
+import de.oth.swgigbackend.extra.domain.Extra;
 import de.oth.swgigbackend.menu.domain.LifecycleStatus;
 import de.oth.swgigbackend.product.api.CategoryProductResponse;
 import de.oth.swgigbackend.product.api.ProductRequest;
@@ -25,6 +27,7 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Stream;
 
 @Service
 public class ProductService {
@@ -76,10 +79,16 @@ public class ProductService {
     public List<CatalogProduct> getCatalogProducts() {
         return productRepository.findAllWithCategory().stream()
                 .map(product -> {
+                    var category = product.getCategory();
                     boolean active = product.getLifecycleStatus() == LifecycleStatus.ACTIVE
-                            && product.getCategory().getLifecycleStatus() == LifecycleStatus.ACTIVE;
+                            && category.getLifecycleStatus() == LifecycleStatus.ACTIVE;
+
+                    // Every product offers its category's extras alongside its own.
+                    var extras = Stream.concat(category.getExtras().stream(), product.getExtras().stream())
+                            .map(Extra::values)
+                            .toList();
                     return new CatalogProduct(product.getId(), product.getName(), product.getPrice(),
-                            active, product.isAvailable(), AllergenResponse.fromAll(product.getAllergens()));
+                            active, product.isAvailable(), extras, AllergenResponse.fromAll(product.getAllergens()));
                 })
                 .toList();
     }
@@ -100,13 +109,15 @@ public class ProductService {
                 request.lifecycleStatus(), request.available(), category);
         // Check if allergenIds are valid
         product.setAllergens(requireAllergens(request.allergenIds()));
+        product.replaceExtras(ExtraDetails.toDomainList(request.extras()));
 
         return ProductResponse.from(productRepository.save(product));
     }
 
     @Transactional
     public ProductResponse updateProduct(UUID productId, ProductRequest request) {
-        var product = requireProduct(productId);
+        var product = productRepository.findByIdForUpdate(productId).orElseThrow(ProductNotFoundException::new);
+
         // Archived state should only be created through delete call
         if (product.getLifecycleStatus() == LifecycleStatus.ARCHIVED || request.lifecycleStatus() == LifecycleStatus.ARCHIVED)
             throw new ArchivedProductException();
@@ -121,6 +132,7 @@ public class ProductService {
         // An omitted list preserves assignments. An explicit empty list removes them.
         if (request.allergenIds() != null)
             product.setAllergens(requireAllergens(request.allergenIds()));
+        product.replaceExtras(ExtraDetails.toDomainList(request.extras()));
 
         // Database entry stays up to date as JPA object is requested through requireProduct
         product.update(request.name(), request.description(), request.price(),
@@ -177,5 +189,5 @@ public class ProductService {
     }
 
     public record CatalogProduct(UUID id, String name, BigDecimal price, boolean active, boolean available,
-                                 List<AllergenResponse> allergens) {}
+                                 List<Extra.Values> extras, List<AllergenResponse> allergens) {}
 }

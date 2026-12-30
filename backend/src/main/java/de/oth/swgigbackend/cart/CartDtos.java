@@ -1,6 +1,7 @@
 package de.oth.swgigbackend.cart;
 
 import de.oth.swgigbackend.allergen.api.AllergenResponse;
+import de.oth.swgigbackend.extra.domain.Extra;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -15,7 +16,7 @@ public final class CartDtos {
     private CartDtos() {
     }
 
-    public record ExtraInput(@NotNull UUID extraId, @Min(1) @Max(99) int quantity) {}
+    public record ExtraInput(@NotNull UUID extraId, @Min(1) @Max(Extra.MAXIMUM_QUANTITY) int quantity) {}
 
     // Prices are never accepted from the client, they are always looked up on the server.
     public record ItemInput(@NotNull UUID productId,

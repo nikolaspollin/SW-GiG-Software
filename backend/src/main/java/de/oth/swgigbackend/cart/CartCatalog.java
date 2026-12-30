@@ -7,10 +7,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-/**
- * Current products, prices and extras the cart is checked against.
- * Will be backed by the product module once the menu is connected.
- */
+/** Current products, prices and extras the cart is checked against. */
 public interface CartCatalog {
     List<Product> products();
 

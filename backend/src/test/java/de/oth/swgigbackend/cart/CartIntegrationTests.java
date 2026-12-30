@@ -182,7 +182,7 @@ class CartIntegrationTests {
         postItem(input(PASTA, 1, "", "[null]")).andExpect(status().isBadRequest());
         postItem("{\"productId\":\"invalid\",\"quantity\":1,\"extras\":[]}").andExpect(status().isBadRequest());
         postItem(input(PASTA, 1, "", extras(0))).andExpect(status().isBadRequest());
-        postItem(input(PASTA, 1, "", extras(100))).andExpect(status().isBadRequest());
+        postItem(input(PASTA, 1, "", extras(11))).andExpect(status().isBadRequest());
 
         assertThat(drafts.count()).isZero();
     }
