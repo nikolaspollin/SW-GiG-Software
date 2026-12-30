@@ -2,6 +2,7 @@ package de.oth.swgigbackend.dining.application;
 
 import de.oth.swgigbackend.dining.api.SessionOpenRequest;
 import de.oth.swgigbackend.dining.api.SessionResponse;
+import de.oth.swgigbackend.dining.api.SessionUpdateRequest;
 import de.oth.swgigbackend.dining.domain.DiningSession;
 import de.oth.swgigbackend.dining.domain.DiningSession.Status;
 import de.oth.swgigbackend.dining.persistence.DiningSessionRepository;
@@ -63,16 +64,20 @@ public class DiningSessionService {
     }
 
     @Transactional
-    public SessionResponse changeGuestCount(UUID id, int guestCount) {
+    public SessionResponse changeGuestCount(UUID id, SessionUpdateRequest request) {
         // Loads the session without its table, so the seats are read only after the table is locked.
         var session = sessionRepository.findById(id).orElseThrow(SessionNotFoundException::new);
         if (!session.isOpen())
             throw new SessionEndedException();
+        if (session.getVersion() != request.version())
+            throw new SessionVersionConflictException();
         // The lock keeps a manager from removing seats between this check and the change.
         var table = tableRepository.findByIdForUpdate(session.getTable().getId())
                 .orElseThrow(TableNotFoundException::new);
-        requireSeats(table, guestCount);
-        session.changeGuestCount(guestCount);
+        requireSeats(table, request.guestCount());
+        session.changeGuestCount(request.guestCount());
+        // Flush now so the response carries the new version.
+        sessionRepository.flush();
         return SessionResponse.from(session);
     }
 

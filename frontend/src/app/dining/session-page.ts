@@ -114,11 +114,17 @@ export class SessionPage implements OnInit {
     }
 
     openSession(event: Event) {
-        this.openEditor(null, event);
+        this.openEditor(null, event.currentTarget as HTMLElement);
     }
 
-    editSession(session: DiningSession, event: Event) {
-        this.openEditor(session, event);
+    async editSession(session: DiningSession, event: Event) {
+        const trigger = event.currentTarget as HTMLElement;
+        // Reload the session so the form starts from the current guest count and version.
+        await this.run(
+            this.api.getSession(session.id),
+            (current) => this.openEditor(current, trigger),
+            'Die Sitzung konnte nicht geladen werden.',
+        );
     }
 
     closeEditor() {
@@ -130,7 +136,7 @@ export class SessionPage implements OnInit {
     async save({ tableId, guestCount }: SessionSave) {
         const session = this.editor()?.session;
         const request = session
-            ? this.api.changeGuestCount(session.id, guestCount)
+            ? this.api.changeGuestCount(session.id, session.version, guestCount)
             : this.api.openSession(tableId, guestCount);
         let opened: DiningSession | null = null;
         const saved = await this.run(
@@ -314,8 +320,8 @@ export class SessionPage implements OnInit {
             this.shownQr.set({ sessionId: session.id, token: null });
     }
 
-    private openEditor(session: DiningSession | null, event: Event) {
-        this.editorTrigger = event.currentTarget as HTMLElement;
+    private openEditor(session: DiningSession | null, trigger: HTMLElement) {
+        this.editorTrigger = trigger;
         this.message.set('');
         this.error.set('');
         this.editor.set({ session });

@@ -136,6 +136,24 @@ class DiningSessionControllerTests {
     }
 
     @Test
+    void rejectsGuestCountChangesWithAnOutdatedOrMissingVersion() throws Exception {
+        var id = idOf(open(tableId(roomId("Saal"), "T1", 4), 2));
+        var version = versionOf(id);
+
+        update(id, version, 3)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.version").value(version + 1));
+        update(id, version, 4)
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail").value(
+                        "Die Sitzung wurde gerade von jemand anderem geändert. Bitte neu laden."));
+        mvc.perform(get("/dining-sessions/{id}", id)).andExpect(jsonPath("$.guestCount").value(3));
+
+        mvc.perform(put("/dining-sessions/{id}", id).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"guestCount\":4}")).andExpect(status().isBadRequest());
+    }
+
+    @Test
     void closesOrCancelsSessionOnceAndFreesTheTable() throws Exception {
         var table = tableId(roomId("Saal"), "T1", 4);
         var first = idOf(open(table, 2));
@@ -241,8 +259,18 @@ class DiningSessionControllerTests {
     }
 
     private ResultActions update(UUID id, int guests) throws Exception {
+        return update(id, versionOf(id), guests);
+    }
+
+    private long versionOf(UUID id) throws Exception {
+        var body = mvc.perform(get("/dining-sessions/{id}", id)).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        return json.readTree(body).get("version").asLong();
+    }
+
+    private ResultActions update(UUID id, long version, int guests) throws Exception {
         return mvc.perform(put("/dining-sessions/{id}", id).contentType(MediaType.APPLICATION_JSON)
-                .content(json.writeValueAsString(new SessionUpdateRequest(guests))));
+                .content(json.writeValueAsString(new SessionUpdateRequest(version, guests))));
     }
 
     private ResultActions end(UUID id, String status) throws Exception {

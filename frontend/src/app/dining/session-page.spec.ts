@@ -25,6 +25,7 @@ const open: DiningSession = {
     status: 'OPEN',
     openedAt: '2026-12-20T18:30:00Z',
     endedAt: null,
+    version: 0,
 };
 
 const token: AccessToken = {
@@ -35,7 +36,7 @@ const token: AccessToken = {
     roomId: 'room-1',
     roomName: 'Saal',
     state: 'ACTIVE',
-    link: 'http://localhost:4200/cart#access=secret',
+    link: 'http://localhost:4200/menu#access=secret',
     createdAt: '2026-12-20T18:30:00Z',
     revokedAt: null,
 };
@@ -279,14 +280,29 @@ describe('SessionPage', () => {
         await answerReload(page([open]));
 
         button('Gäste ändern: T1').click();
-        fixture.detectChanges();
+        // The form starts from the current state, not from the list that may be a few seconds old.
+        const current = await vi.waitFor(() => http.expectOne('/api/dining-sessions/session-1'));
+        expect(current.request.method).toBe('GET');
+        current.flush({ ...open, version: 2 });
+        await settle();
         expect(root.querySelector('#session-table')).toBeNull();
         setValue('#session-guests', '4');
         submit('Sitzungsdaten');
         const update = await vi.waitFor(() => http.expectOne('/api/dining-sessions/session-1'));
         expect(update.request.method).toBe('PUT');
-        expect(update.request.body).toEqual({ guestCount: 4 });
-        update.flush({ ...open, guestCount: 4 });
+        expect(update.request.body).toEqual({ version: 2, guestCount: 4 });
+        update.flush(
+            { detail: 'Die Sitzung wurde gerade von jemand anderem geändert. Bitte neu laden.' },
+            { status: 409, statusText: 'Conflict' },
+        );
+        await settle();
+        expect(root.querySelector('app-session-editor [role="alert"]')?.textContent).toContain(
+            'von jemand anderem geändert',
+        );
+
+        submit('Sitzungsdaten');
+        const retry = await vi.waitFor(() => http.expectOne('/api/dining-sessions/session-1'));
+        retry.flush({ ...open, guestCount: 4, version: 3 });
 
         await answerReload(page([{ ...open, guestCount: 4 }]));
         expect(root.querySelector('[role="status"]')?.textContent).toContain(

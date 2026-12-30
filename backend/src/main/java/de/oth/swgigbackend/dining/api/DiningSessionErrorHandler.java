@@ -6,6 +6,7 @@ import de.oth.swgigbackend.dining.application.SessionEndedException;
 import de.oth.swgigbackend.dining.application.SessionHasOpenWorkException;
 import de.oth.swgigbackend.dining.application.SessionHasOrdersException;
 import de.oth.swgigbackend.dining.application.SessionNotFoundException;
+import de.oth.swgigbackend.dining.application.SessionVersionConflictException;
 import de.oth.swgigbackend.dining.application.TableNotAvailableException;
 import de.oth.swgigbackend.dining.application.TableOccupiedException;
 import de.oth.swgigbackend.dining.application.TooManyGuestsException;
@@ -31,7 +32,8 @@ public class DiningSessionErrorHandler {
     }
 
     @ExceptionHandler({TableNotAvailableException.class, TableOccupiedException.class, SessionEndedException.class,
-            SessionHasOpenWorkException.class, SessionHasOrdersException.class})
+            SessionHasOpenWorkException.class, SessionHasOrdersException.class,
+            SessionVersionConflictException.class})
     public ProblemDetail handleConflict(RuntimeException exception) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, exception.getMessage());
     }

@@ -16,6 +16,7 @@ export interface DiningSession {
     status: SessionStatus;
     openedAt: string;
     endedAt: string | null;
+    version: number;
 }
 
 export interface AccessToken {
@@ -106,8 +107,12 @@ export class DiningApi {
         return this.http.post<DiningSession>('/api/dining-sessions', { tableId, guestCount });
     }
 
-    changeGuestCount(id: string, guestCount: number) {
-        return this.http.put<DiningSession>(`/api/dining-sessions/${id}`, { guestCount });
+    getSession(id: string) {
+        return this.http.get<DiningSession>(`/api/dining-sessions/${id}`);
+    }
+
+    changeGuestCount(id: string, version: number, guestCount: number) {
+        return this.http.put<DiningSession>(`/api/dining-sessions/${id}`, { version, guestCount });
     }
 
     endSession(id: string, status: 'CLOSED' | 'CANCELLED') {

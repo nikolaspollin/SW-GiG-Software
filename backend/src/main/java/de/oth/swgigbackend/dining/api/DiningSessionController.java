@@ -66,7 +66,7 @@ public class DiningSessionController {
 
     @PutMapping("/{id}")
     public SessionResponse changeGuestCount(@PathVariable UUID id, @Valid @RequestBody SessionUpdateRequest request) {
-        return sessionService.changeGuestCount(id, request.guestCount());
+        return sessionService.changeGuestCount(id, request);
     }
 
     @PutMapping("/{id}/status")

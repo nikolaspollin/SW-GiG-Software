@@ -71,4 +71,5 @@ public class DiningSession {
     public Instant getOpenedAt() { return openedAt; }
     public Instant getEndedAt() { return endedAt; }
     public Status getStatus() { return status; }
+    public long getVersion() { return version; }
 }
