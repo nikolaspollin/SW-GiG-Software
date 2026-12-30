@@ -4,6 +4,8 @@ import de.oth.swgigbackend.allergen.domain.Allergen;
 import de.oth.swgigbackend.allergen.persistence.AllergenRepository;
 import de.oth.swgigbackend.category.domain.Category;
 import de.oth.swgigbackend.category.persistence.CategoryRepository;
+import de.oth.swgigbackend.extra.api.ExtraDetails;
+import de.oth.swgigbackend.extra.domain.Extra;
 import de.oth.swgigbackend.menu.domain.LifecycleStatus;
 import de.oth.swgigbackend.product.domain.Product;
 import de.oth.swgigbackend.product.persistence.ProductRepository;
@@ -60,8 +62,9 @@ class ProductControllerTests {
                 LifecycleStatus.ACTIVE, true, category));
 
         var milk = allergens.save(new Allergen("Milch"));
+        var cinnamon = new ExtraDetails(null, "Zimt", new BigDecimal("0.40"), 1);
         var request = new ProductRequest("Cappuccino", null, new BigDecimal("3.25"),
-                LifecycleStatus.DRAFT, true, category.getId(), Set.of(milk.getId()));
+                LifecycleStatus.DRAFT, true, category.getId(), Set.of(milk.getId()), List.of(cinnamon));
 
         var created = mvc.perform(post("/products")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -79,7 +82,8 @@ class ProductControllerTests {
                 .andExpect(jsonPath("$.price").value(3.25))
                 .andExpect(jsonPath("$.category.id").value(category.getId().toString()))
                 .andExpect(jsonPath("$.allergens[0].id").value(milk.getId().toString()))
-                .andExpect(jsonPath("$.allergens[0].name").value("Milch"));
+                .andExpect(jsonPath("$.allergens[0].name").value("Milch"))
+                .andExpect(jsonPath("$.extras[0].name").value("Zimt"));
 
         // The default page contains both products.
         mvc.perform(get("/products"))
@@ -154,7 +158,7 @@ class ProductControllerTests {
                 .andExpect(status().isNoContent());
 
         var fullEdit = new ProductRequest("Espresso", null, new BigDecimal("2.00"),
-                LifecycleStatus.ACTIVE, true, category.getId(), null);
+                LifecycleStatus.ACTIVE, true, category.getId(), null, null);
         mvc.perform(put("/products/{id}", product.getId()).with(staffUser)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(json.writeValueAsString(fullEdit)))
@@ -181,7 +185,7 @@ class ProductControllerTests {
     @Test
     void rejectsSubCentPrice() throws Exception {
         var request = new ProductRequest("Cappuccino", null, new BigDecimal("3.251"),
-                LifecycleStatus.DRAFT, true, UUID.randomUUID(), null);
+                LifecycleStatus.DRAFT, true, UUID.randomUUID(), null, null);
 
         mvc.perform(post("/products")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -193,7 +197,7 @@ class ProductControllerTests {
     @Test
     void rejectsUpdateWithoutCategory() throws Exception {
         var request = new ProductRequest("Cappuccino", null, new BigDecimal("3.25"),
-                LifecycleStatus.DRAFT, true, null, null);
+                LifecycleStatus.DRAFT, true, null, null, null);
 
         var result = mvc.perform(put("/products/{id}", UUID.randomUUID())
                         .contentType(MediaType.APPLICATION_JSON)
@@ -214,7 +218,7 @@ class ProductControllerTests {
         var categoryId = product.getCategory().getId();
 
         var updateWithoutAllergens = new ProductRequest(product.getName(), null, product.getPrice(),
-                LifecycleStatus.ACTIVE, true, categoryId, null);
+                LifecycleStatus.ACTIVE, true, categoryId, null, null);
         mvc.perform(put("/products/{id}", productId)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(json.writeValueAsString(updateWithoutAllergens)))
@@ -222,7 +226,7 @@ class ProductControllerTests {
                 .andExpect(jsonPath("$.allergens[0].name").value("Milch"));
 
         var updateWithEmptyAllergens = new ProductRequest(product.getName(), null, product.getPrice(),
-                LifecycleStatus.ACTIVE, true, categoryId, Set.of());
+                LifecycleStatus.ACTIVE, true, categoryId, Set.of(), null);
         mvc.perform(put("/products/{id}", productId)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(json.writeValueAsString(updateWithEmptyAllergens)))
@@ -240,7 +244,7 @@ class ProductControllerTests {
     void rejectsUpdateWithUnknownAllergen() throws Exception {
         var product = saveProductWithMilkAllergen();
         var request = new ProductRequest("Espresso", null, product.getPrice(),
-                LifecycleStatus.ACTIVE, true, product.getCategory().getId(), Set.of(UUID.randomUUID()));
+                LifecycleStatus.ACTIVE, true, product.getCategory().getId(), Set.of(UUID.randomUUID()), null);
 
         mvc.perform(put("/products/{id}", product.getId())
                         .contentType(MediaType.APPLICATION_JSON)
@@ -253,6 +257,44 @@ class ProductControllerTests {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.name").value("Cappuccino"))
                 .andExpect(jsonPath("$.allergens[0].name").value("Milch"));
+    }
+
+    // Product editing cannot take ownership of an inherited category extra.
+    @Test
+    void rejectsChangingCategoryExtraThroughProduct() throws Exception {
+        var category = new Category("Getränke", "drinks", LifecycleStatus.ACTIVE);
+        category.replaceExtras(List.of(new Extra.Values(null, "Zitrone", new BigDecimal("0.50"), 2)));
+        categories.saveAndFlush(category);
+
+        var product = products.save(new Product("Tee", null, new BigDecimal("2.50"),
+                LifecycleStatus.ACTIVE, true, category));
+
+        var extraId = category.getExtras().getFirst().values().id();
+        var changed = new ExtraDetails(extraId, "Zitronenscheibe", BigDecimal.ZERO, 1);
+        var request = new ProductRequest("Tee", null, product.getPrice(), LifecycleStatus.ACTIVE, true,
+                category.getId(), null, List.of(changed));
+        mvc.perform(put("/products/{id}", product.getId())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(request)))
+                .andExpect(status().isConflict());
+
+        mvc.perform(get("/products/{id}", product.getId()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.extras").isEmpty())
+                .andExpect(jsonPath("$.category.extras[0].name").value("Zitrone"));
+    }
+
+    // Bean Validation applies to each extra in the request, including the per-serving limit.
+    @Test
+    void rejectsExtraWithInvalidQuantityLimit() throws Exception {
+        var extra = new ExtraDetails(null, "Zimt", BigDecimal.ZERO, 0);
+        var request = new ProductRequest("Cappuccino", null, new BigDecimal("3.25"),
+                LifecycleStatus.DRAFT, true, UUID.randomUUID(), null, List.of(extra));
+
+        mvc.perform(post("/products")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(request)))
+                .andExpect(status().isBadRequest());
     }
 
     private Product saveProductWithMilkAllergen() {

@@ -3,6 +3,7 @@ package de.oth.swgigbackend.category.api;
 import de.oth.swgigbackend.category.application.ArchivedCategoryException;
 import de.oth.swgigbackend.category.application.CategoryNotFoundException;
 import de.oth.swgigbackend.category.application.DuplicateCategoryInternalNameException;
+import de.oth.swgigbackend.extra.domain.InvalidExtraAssignmentException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
@@ -16,7 +17,8 @@ public class CategoryErrorHandler {
         return ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, exception.getMessage());
     }
 
-    @ExceptionHandler({ArchivedCategoryException.class, DuplicateCategoryInternalNameException.class})
+    @ExceptionHandler({ArchivedCategoryException.class, DuplicateCategoryInternalNameException.class,
+            InvalidExtraAssignmentException.class})
     public ProblemDetail handleConflict(RuntimeException exception) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, exception.getMessage());
     }

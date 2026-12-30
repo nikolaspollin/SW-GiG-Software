@@ -2,7 +2,9 @@ package de.oth.swgigbackend.product.domain;
 
 import de.oth.swgigbackend.allergen.domain.Allergen;
 import de.oth.swgigbackend.category.domain.Category;
+import de.oth.swgigbackend.extra.domain.Extra;
 import de.oth.swgigbackend.menu.domain.LifecycleStatus;
+import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -15,6 +17,7 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.JoinTable;
 import jakarta.persistence.ManyToMany;
 import jakarta.persistence.ManyToOne;
+import jakarta.persistence.OneToMany;
 import jakarta.persistence.Table;
 import jakarta.persistence.Version;
 import jakarta.validation.constraints.Digits;
@@ -25,8 +28,10 @@ import jakarta.validation.constraints.Size;
 import org.hibernate.annotations.BatchSize;
 
 import java.math.BigDecimal;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 
@@ -74,6 +79,10 @@ public class Product {
             inverseJoinColumns = @JoinColumn(name = "allergen_id", nullable = false))
     private Set<Allergen> allergens = new HashSet<>();
 
+    @BatchSize(size = 32)
+    @OneToMany(mappedBy = "product", cascade = CascadeType.ALL, orphanRemoval = true)
+    private List<Extra> extras = new ArrayList<>();
+
     @Version
     private long version;
 
@@ -104,6 +113,10 @@ public class Product {
         this.allergens.addAll(allergens);
     }
 
+    public void replaceExtras(List<Extra.Values> values) {
+        Extra.replace(extras, values, extra -> new Extra(this, extra));
+    }
+
     public void archive() {
         lifecycleStatus = LifecycleStatus.ARCHIVED;
     }
@@ -116,4 +129,5 @@ public class Product {
     public boolean isAvailable() { return available; }
     public Category getCategory() { return category; }
     public Set<Allergen> getAllergens() { return Set.copyOf(allergens); }
+    public List<Extra> getExtras() { return List.copyOf(extras); }
 }

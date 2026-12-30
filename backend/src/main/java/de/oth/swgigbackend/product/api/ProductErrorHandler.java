@@ -3,6 +3,7 @@ package de.oth.swgigbackend.product.api;
 import de.oth.swgigbackend.allergen.application.AllergenNotFoundException;
 import de.oth.swgigbackend.category.application.ArchivedCategoryException;
 import de.oth.swgigbackend.category.application.CategoryNotFoundException;
+import de.oth.swgigbackend.extra.domain.InvalidExtraAssignmentException;
 import de.oth.swgigbackend.product.application.ArchivedProductException;
 import de.oth.swgigbackend.product.application.InactiveProductException;
 import de.oth.swgigbackend.product.application.ProductNotFoundException;
@@ -19,7 +20,8 @@ public class ProductErrorHandler {
         return ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, exception.getMessage());
     }
 
-    @ExceptionHandler({ArchivedProductException.class, ArchivedCategoryException.class, InactiveProductException.class})
+    @ExceptionHandler({ArchivedProductException.class, ArchivedCategoryException.class, InactiveProductException.class,
+            InvalidExtraAssignmentException.class})
     public ProblemDetail handleConflict(RuntimeException exception) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, exception.getMessage());
     }

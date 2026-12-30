@@ -31,7 +31,7 @@ class CategoryServiceTests {
         when(repository.existsByInternalName("drinks")).thenReturn(true);
 
         assertThatThrownBy(() -> service.createCategory(
-                new CategoryRequest("Getränke", "drinks", LifecycleStatus.DRAFT)))
+                new CategoryRequest("Getränke", "drinks", LifecycleStatus.DRAFT, null)))
                 .isInstanceOf(DuplicateCategoryInternalNameException.class);
 
         verify(repository, never()).save(any());
@@ -41,11 +41,11 @@ class CategoryServiceTests {
     @Test
     void rejectsDuplicateRenameWithoutChangingCategory() {
         var category = new Category("Desserts", "desserts", LifecycleStatus.DRAFT);
-        when(repository.findById(categoryId)).thenReturn(Optional.of(category));
+        when(repository.findByIdForUpdate(categoryId)).thenReturn(Optional.of(category));
         when(repository.existsByInternalNameAndIdNot("drinks", categoryId)).thenReturn(true);
 
         assertThatThrownBy(() -> service.updateCategory(categoryId,
-                new CategoryRequest("Changed", "drinks", LifecycleStatus.ACTIVE)))
+                new CategoryRequest("Changed", "drinks", LifecycleStatus.ACTIVE, null)))
                 .isInstanceOf(DuplicateCategoryInternalNameException.class);
 
         // Check that the loaded entity was not modified.
@@ -58,11 +58,11 @@ class CategoryServiceTests {
     @Test
     void updatesCategoryKeepingItsInternalName() {
         var category = new Category("Getränke", "drinks", LifecycleStatus.DRAFT);
-        when(repository.findById(categoryId)).thenReturn(Optional.of(category));
+        when(repository.findByIdForUpdate(categoryId)).thenReturn(Optional.of(category));
         when(repository.existsByInternalNameAndIdNot("drinks", categoryId)).thenReturn(false);
 
         var response = service.updateCategory(categoryId,
-                new CategoryRequest("Kalte Getränke", "drinks", LifecycleStatus.ACTIVE));
+                new CategoryRequest("Kalte Getränke", "drinks", LifecycleStatus.ACTIVE, null));
 
         verify(repository).existsByInternalNameAndIdNot("drinks", categoryId);
         assertThat(response.displayName()).isEqualTo("Kalte Getränke");
@@ -74,14 +74,14 @@ class CategoryServiceTests {
     @Test
     void rejectsArchivedStatusInCreateAndUpdate() {
         // Check category creation in archived state
-        var request = new CategoryRequest("Changed", "changed", LifecycleStatus.ARCHIVED);
+        var request = new CategoryRequest("Changed", "changed", LifecycleStatus.ARCHIVED, null);
         assertThatThrownBy(() -> service.createCategory(request))
                 .isInstanceOf(ArchivedCategoryException.class);
         verify(repository, never()).save(any());
 
         // Check category update to archived state
         var category = new Category("Getränke", "drinks", LifecycleStatus.ACTIVE);
-        when(repository.findById(categoryId)).thenReturn(Optional.of(category));
+        when(repository.findByIdForUpdate(categoryId)).thenReturn(Optional.of(category));
 
         assertThatThrownBy(() -> service.updateCategory(categoryId, request))
                 .isInstanceOf(ArchivedCategoryException.class);
@@ -94,10 +94,10 @@ class CategoryServiceTests {
     @Test
     void rejectsChangesToArchivedCategory() {
         var category = new Category("Getränke", "drinks", LifecycleStatus.ARCHIVED);
-        when(repository.findById(categoryId)).thenReturn(Optional.of(category));
+        when(repository.findByIdForUpdate(categoryId)).thenReturn(Optional.of(category));
 
         assertThatThrownBy(() -> service.updateCategory(categoryId,
-                new CategoryRequest("Changed", "changed", LifecycleStatus.ACTIVE))
+                new CategoryRequest("Changed", "changed", LifecycleStatus.ACTIVE, null))
                 ).isInstanceOf(ArchivedCategoryException.class);
 
         assertThat(category.getDisplayName()).isEqualTo("Getränke");
@@ -105,15 +105,16 @@ class CategoryServiceTests {
         assertThat(category.getLifecycleStatus()).isEqualTo(LifecycleStatus.ARCHIVED);
     }
 
-    // Read, update and delete all reject a missing category through the shared lookup.
+    // Both read and write operations report a missing category.
     @Test
     void rejectsMissingCategory() {
         when(repository.findById(categoryId)).thenReturn(Optional.empty());
+        when(repository.findByIdForUpdate(categoryId)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> service.getCategory(categoryId))
                 .isInstanceOf(CategoryNotFoundException.class);
         assertThatThrownBy(() -> service.updateCategory(categoryId,
-                new CategoryRequest("Getränke", "drinks", LifecycleStatus.DRAFT)))
+                new CategoryRequest("Getränke", "drinks", LifecycleStatus.DRAFT, null)))
                 .isInstanceOf(CategoryNotFoundException.class);
         assertThatThrownBy(() -> service.deleteCategory(categoryId))
                 .isInstanceOf(CategoryNotFoundException.class);
