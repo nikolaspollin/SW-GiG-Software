@@ -9,7 +9,7 @@ import {
 } from '@angular/core';
 import { applyEach, form, FormField, maxLength, required, validate } from '@angular/forms/signals';
 import { ExtraFields } from '../../shared/extras/extra-fields';
-import { extraRequests, extraSchema } from '../../shared/extras/extra-form';
+import { extraSchema, toExtraRequests } from '../../shared/extras/extra-form';
 import type { ExtraFormValues } from '../../shared/extras/extra-models';
 import { CategoryRequest, CategoryResponse } from '../api/category-models';
 
@@ -90,7 +90,7 @@ export class CategoryEditor {
             displayName: values.displayName.trim(),
             internalName: values.internalName.trim(),
             lifecycleStatus: values.lifecycleStatus,
-            extras: extraRequests(values.extras),
+            extras: toExtraRequests(values.extras),
         });
     }
 }

@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { CategoryRequest, CategoryResponse } from '../api/category-models';
 import { CategoryEditor } from './category-editor';
+import { Extra } from '../../shared/extras/extra-models';
 
 // Exercise form logic and emitted payloads without a page or HTTP backend
 describe('CategoryEditor', () => {
@@ -9,6 +10,7 @@ describe('CategoryEditor', () => {
         displayName: 'Getränke',
         internalName: 'drinks',
         lifecycleStatus: 'ACTIVE',
+        extras: [],
     };
 
     // Initialize through the Angular input and observe save events without replacing the output.
@@ -24,6 +26,11 @@ describe('CategoryEditor', () => {
         return { fixture, component: fixture.componentInstance, saved };
     }
 
+    function setValue(input: HTMLInputElement, value: string) {
+        input.value = value;
+        input.dispatchEvent(new Event('input'));
+    }
+
     // The payload contains only editable API fields, with surrounding whitespace removed.
     it('emits category data with trimmed names and no response ID', () => {
         const { component, saved } = editor();
@@ -32,6 +39,7 @@ describe('CategoryEditor', () => {
             displayName: ' Kalte Getränke ',
             internalName: ' cold-drinks ',
             lifecycleStatus: 'DRAFT',
+            extras: [],
         });
 
         component.submit(new Event('submit'));
@@ -40,6 +48,7 @@ describe('CategoryEditor', () => {
             displayName: 'Kalte Getränke',
             internalName: 'cold-drinks',
             lifecycleStatus: 'DRAFT',
+            extras: [],
         });
     });
 
@@ -51,6 +60,7 @@ describe('CategoryEditor', () => {
             displayName: 'Getränke',
             internalName: 'drinks',
             lifecycleStatus: 'DRAFT',
+            extras: [],
         };
         const invalidValues: Partial<CategoryRequest>[] = [
             { displayName: '' },
@@ -67,6 +77,41 @@ describe('CategoryEditor', () => {
         }
 
         expect(saved).not.toHaveBeenCalled();
+    });
+
+    // Keep an edited ID, omit removed extras and submit new ones without an ID.
+    it('saves the edited extra list with the category', () => {
+        const lemon: Extra = { id: 'lemon', name: 'Zitrone', surcharge: 0.5, maximumQuantity: 2 };
+        const ice: Extra = { id: 'ice', name: 'Eiswürfel', surcharge: 0, maximumQuantity: 1 };
+
+        const { fixture, component, saved } = editor({ ...category, extras: [lemon, ice] });
+        const element = fixture.nativeElement as HTMLElement;
+        const collectExtraRows = () => element.querySelectorAll('.extra-row');
+
+        // Rename Zitrone, remove Eiswürfel and add a blank row for Minze.
+        setValue(collectExtraRows()[0].querySelector('input')!, ' Zitronenscheibe ');
+        collectExtraRows()[1].querySelector('button')!.click();
+        element.querySelector<HTMLButtonElement>('app-extra-fields > fieldset > button')!.click();
+        fixture.detectChanges();
+
+        // A newly added row must be completed before the parent form can be saved.
+        component.submit(new Event('submit'));
+        expect(saved).not.toHaveBeenCalled();
+
+        const [name, surcharge, quantity] = collectExtraRows()[1].querySelectorAll('input');
+        setValue(name, 'Minze');
+        setValue(surcharge, '0.25');
+        setValue(quantity, '3');
+        component.submit(new Event('submit'));
+
+        expect(saved).toHaveBeenCalledWith(
+            expect.objectContaining({
+                extras: [
+                    { ...lemon, name: 'Zitronenscheibe' },
+                    { id: null, name: 'Minze', surcharge: 0.25, maximumQuantity: 3 },
+                ],
+            }),
+        );
     });
 
     // Keep the initial category active so the form validator handles the invalid status.

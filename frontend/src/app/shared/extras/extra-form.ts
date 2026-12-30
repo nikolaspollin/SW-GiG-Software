@@ -24,7 +24,8 @@ export const extraSchema = schema<ExtraFormValues>((path) => {
     );
 });
 
-export function extraRequests(extras: readonly ExtraFormValues[]): ExtraRequest[] {
+/** Converts validated form values to API requests, trimming names and preserving IDs. */
+export function toExtraRequests(extras: readonly ExtraFormValues[]): ExtraRequest[] {
     // Both numeric fields are required by the parent form before it submits the request.
     return extras.map(({ id, name, surcharge, maximumQuantity }) => ({
         id,
