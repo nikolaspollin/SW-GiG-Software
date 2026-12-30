@@ -7,6 +7,7 @@ import de.oth.swgigbackend.floor.application.RoomHasActiveTablesException;
 import de.oth.swgigbackend.floor.application.RoomNotFoundException;
 import de.oth.swgigbackend.floor.application.TableInUseException;
 import de.oth.swgigbackend.floor.application.TableNotFoundException;
+import de.oth.swgigbackend.floor.application.VersionConflictException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpStatus;
@@ -23,7 +24,8 @@ public class FloorErrorHandler {
     }
 
     @ExceptionHandler({DuplicateRoomNameException.class, DuplicateTableLabelException.class,
-            RoomHasActiveTablesException.class, RetiredRoomException.class, TableInUseException.class})
+            RoomHasActiveTablesException.class, RetiredRoomException.class, TableInUseException.class,
+            VersionConflictException.class})
     public ProblemDetail handleConflict(RuntimeException exception) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, exception.getMessage());
     }

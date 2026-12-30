@@ -2,6 +2,7 @@ package de.oth.swgigbackend.floor.application;
 
 import de.oth.swgigbackend.floor.api.TableRequest;
 import de.oth.swgigbackend.floor.api.TableResponse;
+import de.oth.swgigbackend.floor.api.TableUpdateRequest;
 import de.oth.swgigbackend.floor.domain.DiningTable;
 import de.oth.swgigbackend.floor.domain.Room;
 import de.oth.swgigbackend.floor.persistence.DiningTableRepository;
@@ -59,10 +60,12 @@ public class DiningTableService {
     }
 
     @Transactional
-    public TableResponse updateTable(UUID roomId, UUID tableId, TableRequest request) {
+    public TableResponse updateTable(UUID roomId, UUID tableId, TableUpdateRequest request) {
         // Locks the room first, so retiring the room cannot run between the check and the change.
         var room = lockRoom(roomId);
         var table = requireTable(roomId, tableId);
+        if (table.getVersion() != request.version())
+            throw new VersionConflictException();
         var label = request.label().strip();
         if (tableRepository.existsByRoomIdAndLabelIgnoreCaseAndIdNot(roomId, label, tableId))
             throw new DuplicateTableLabelException();
@@ -73,6 +76,8 @@ public class DiningTableService {
 
         table.update(label, request.capacity());
         table.setActive(request.active());
+        // Flush now so the response carries the new version and constraint violations are mapped here.
+        tableRepository.flush();
         return TableResponse.from(table);
     }
 

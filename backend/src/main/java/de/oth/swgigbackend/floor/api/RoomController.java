@@ -53,7 +53,7 @@ public class RoomController {
     }
 
     @PutMapping("/{roomId}")
-    public RoomResponse updateRoom(@PathVariable UUID roomId, @Valid @RequestBody RoomRequest request) {
+    public RoomResponse updateRoom(@PathVariable UUID roomId, @Valid @RequestBody RoomUpdateRequest request) {
         return roomService.updateRoom(roomId, request);
     }
 

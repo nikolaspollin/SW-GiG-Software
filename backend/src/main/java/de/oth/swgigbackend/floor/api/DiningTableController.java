@@ -71,7 +71,7 @@ public class DiningTableController {
 
     @PutMapping("/rooms/{roomId}/tables/{tableId}")
     public TableResponse updateTable(@PathVariable UUID roomId, @PathVariable UUID tableId,
-                                     @Valid @RequestBody TableRequest request) {
+                                     @Valid @RequestBody TableUpdateRequest request) {
         return tableService.updateTable(roomId, tableId, request);
     }
 

@@ -62,6 +62,7 @@ public class Room {
     public String getName() { return name; }
     public String getDescription() { return description; }
     public boolean isActive() { return active; }
+    public long getVersion() { return version; }
     public List<DiningTable> getTables() { return List.copyOf(tables); }
 
     public void setActive(boolean active) { this.active = active; }

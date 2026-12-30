@@ -115,8 +115,14 @@ export class FloorPage implements OnInit {
         this.openEditor({ kind: 'room', room: null }, event);
     }
 
-    editRoom(room: Room, event: Event) {
-        this.openEditor({ kind: 'room', room }, event);
+    async editRoom(room: Room, event: Event) {
+        const trigger = event.currentTarget as HTMLElement;
+        // Reload the room so the form starts from the current values and version.
+        await this.run(
+            this.api.getRoom(room.id),
+            (current) => this.openEditor({ kind: 'room', room: current }, trigger),
+            'Der Raum konnte nicht geladen werden.',
+        );
     }
 
     newTable(event: Event) {
@@ -142,7 +148,9 @@ export class FloorPage implements OnInit {
     async saveRoom(fields: RoomFields) {
         const current = this.editor();
         const room = current?.kind === 'room' ? current.room : null;
-        const request = room ? this.api.updateRoom(room.id, fields) : this.api.createRoom(fields);
+        const request = room
+            ? this.api.updateRoom(room.id, room.version, fields)
+            : this.api.createRoom(fields);
         await this.saveWith(request, 'Raum gespeichert.', 'Der Raum konnte nicht gespeichert werden.');
     }
 
@@ -150,7 +158,7 @@ export class FloorPage implements OnInit {
         const current = this.editor();
         const table = current?.kind === 'table' ? current.table : null;
         const request = table
-            ? this.api.updateTable(table.roomId, table.id, fields)
+            ? this.api.updateTable(table.roomId, table.id, table.version, fields)
             : this.api.createTable(roomId, fields);
         await this.saveWith(request, 'Tisch gespeichert.', 'Der Tisch konnte nicht gespeichert werden.');
     }

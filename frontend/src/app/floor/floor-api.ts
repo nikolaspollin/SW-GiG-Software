@@ -10,6 +10,7 @@ export interface RoomFields {
 export interface Room extends RoomFields {
     id: string;
     activeTables: number;
+    version: number;
 }
 
 export interface TableFields {
@@ -22,6 +23,7 @@ export interface DiningTable extends TableFields {
     id: string;
     roomId: string;
     roomName: string;
+    version: number;
 }
 
 export interface TableFilters {
@@ -44,12 +46,16 @@ export class FloorApi {
         return this.http.get<Room[]>('/api/rooms');
     }
 
+    getRoom(id: string) {
+        return this.http.get<Room>(`/api/rooms/${id}`);
+    }
+
     createRoom(fields: RoomFields) {
         return this.http.post<Room>('/api/rooms', fields);
     }
 
-    updateRoom(id: string, fields: RoomFields) {
-        return this.http.put<Room>(`/api/rooms/${id}`, fields);
+    updateRoom(id: string, version: number, fields: RoomFields) {
+        return this.http.put<Room>(`/api/rooms/${id}`, { ...fields, version });
     }
 
     retireRoom(id: string) {
@@ -72,8 +78,8 @@ export class FloorApi {
         return this.http.post<DiningTable>(`/api/rooms/${roomId}/tables`, fields);
     }
 
-    updateTable(roomId: string, tableId: string, fields: TableFields) {
-        return this.http.put<DiningTable>(`/api/rooms/${roomId}/tables/${tableId}`, fields);
+    updateTable(roomId: string, tableId: string, version: number, fields: TableFields) {
+        return this.http.put<DiningTable>(`/api/rooms/${roomId}/tables/${tableId}`, { ...fields, version });
     }
 
     retireTable(roomId: string, tableId: string) {

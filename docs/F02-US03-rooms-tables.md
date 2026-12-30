@@ -12,12 +12,14 @@ classDiagram
         String name
         String description
         boolean active
+        long version
     }
     class DiningTable {
         UUID id
         String label
         int capacity
         boolean active
+        long version
     }
 ```
 
@@ -31,10 +33,10 @@ Lesen dürfen alle Angemeldeten (der Service braucht die Tische später für die
 
 | Methode | Pfad | Ergebnis |
 |---------|------|----------|
-| `GET` | `/api/rooms?active=` | alle Räume, sortiert nach Name, mit Anzahl aktiver Tische (`activeTables`) |
-| `GET` | `/api/rooms/{roomId}` | ein Raum |
+| `GET` | `/api/rooms?active=` | alle Räume, sortiert nach Name, mit Anzahl aktiver Tische (`activeTables`) und `version` |
+| `GET` | `/api/rooms/{roomId}` | ein Raum inkl. `version` |
 | `POST` | `/api/rooms` | anlegen → `201` mit `Location`-Header |
-| `PUT` | `/api/rooms/{roomId}` | bearbeiten |
+| `PUT` | `/api/rooms/{roomId}` | bearbeiten; `version` aus dem zuletzt gelesenen Raum ist Pflicht → `409` bei veralteter Version |
 | `DELETE` | `/api/rooms/{roomId}` | stilllegen → `204` (es wird nichts gelöscht) |
 
 **Tische eines Raums** `/api/rooms/{roomId}/tables` (die 1:N-Beziehung steht in der URL)
@@ -44,7 +46,7 @@ Lesen dürfen alle Angemeldeten (der Service braucht die Tische später für die
 | `GET` | `/api/rooms/{roomId}/tables` | alle Tische des Raums, sortiert nach Bezeichnung |
 | `GET` | `/api/rooms/{roomId}/tables/{tableId}` | ein Tisch (`404`, wenn er zu einem anderen Raum gehört) |
 | `POST` | `/api/rooms/{roomId}/tables` | anlegen → `201` mit `Location`-Header |
-| `PUT` | `/api/rooms/{roomId}/tables/{tableId}` | bearbeiten (der Raum bleibt) |
+| `PUT` | `/api/rooms/{roomId}/tables/{tableId}` | bearbeiten (der Raum bleibt); `version` aus dem zuletzt gelesenen Tisch ist Pflicht → `409` bei veralteter Version |
 | `DELETE` | `/api/rooms/{roomId}/tables/{tableId}` | stilllegen → `204` |
 
 **Suche über alle Tische** `GET /api/tables?roomId=&minCapacity=&active=&page=&size=`: Seite (`PagedModel`), sortiert nach Bezeichnung. Alle Parameter sind optional, `minCapacity` ab 1, `size` 1 bis 50 (Standard 20).
@@ -57,9 +59,12 @@ POST /api/rooms
 
 POST /api/rooms/{roomId}/tables
 { "label": "T1", "capacity": 4, "active": true }
+
+PUT /api/rooms/{roomId}/tables/{tableId}
+{ "version": 0, "label": "T2", "capacity": 6, "active": true }
 ```
 
-Antwort eines Tisches: `id`, `roomId`, `roomName`, `label`, `capacity`, `active`.
+Antwort eines Tisches: `id`, `roomId`, `roomName`, `label`, `capacity`, `active`, `version`. Antwort eines Raums: `id`, `name`, `description`, `active`, `activeTables`, `version`.
 
 ## Regeln
 
@@ -71,17 +76,25 @@ Antwort eines Tisches: `id`, `roomId`, `roomName`, `label`, `capacity`, `active`
 | Raum stilllegen, solange er aktive Tische hat | `409` |
 | neuen Tisch in einem stillgelegten Raum anlegen oder dort einen Tisch reaktivieren | `409` |
 | Tisch mit offener Sitzung stilllegen | `409` (Prüfung kommt mit US06, siehe unten) |
+| Raum oder Tisch bearbeiten, aber `version` fehlt | `400` |
+| Raum oder Tisch bearbeiten mit veralteter `version` | `409` („Der Eintrag wurde gerade von jemand anderem geändert. Bitte neu laden.“) |
 | Raum oder Tisch nicht gefunden | `404` |
 
 Fehler kommen als `ProblemDetail` mit deutschem `detail`-Text.
 
 **Stilllegen statt löschen:** Später hängen Sitzungen, Bestellungen und Rechnungen an einem Tisch. Ein stillgelegter Tisch bleibt deshalb in der Datenbank und kann über `PUT` mit `"active": true` wieder aktiviert werden. Ein Raum lässt sich erst stilllegen, wenn keiner seiner Tische mehr aktiv ist, damit kein Gast an einem Tisch in einem geschlossenen Raum landet.
 
-**Gleichzeitige Änderungen:** Anlegen, Reaktivieren und Stilllegen sperren vorher die Zeile des Raums (`PESSIMISTIC_WRITE`). „Raum stilllegen“ und „Tisch im selben Raum anlegen“ laufen dadurch nacheinander, und es entsteht kein aktiver Tisch in einem stillgelegten Raum. Das gilt auch für zwei gleiche Bezeichnungen im selben Raum: Die zweite Anfrage wartet und bekommt dann `409`.
+**Gleichzeitige Änderungen:** Das Anlegen und Reaktivieren von Tischen, das Bearbeiten von Tischen sowie das Stilllegen eines Raums sperren vorher die Zeile des Raums (`PESSIMISTIC_WRITE`). „Raum stilllegen“ und „Tisch im selben Raum anlegen“ laufen dadurch nacheinander, und es entsteht kein aktiver Tisch in einem stillgelegten Raum. Das gilt auch für zwei gleiche Bezeichnungen im selben Raum: Die zweite Anfrage wartet und bekommt dann `409`. Das Stilllegen eines einzelnen Tisches sperrt den Raum nicht, ist aber durch `@Version` gegen gleichzeitige Änderungen am Tisch abgesichert.
 
 Beim Anlegen eines Raums gibt es noch keine Zeile zum Sperren. Deshalb speichert `Room` den Namen zusätzlich in Kleinbuchstaben (`name_key`), und darauf liegt der Unique-Constraint `uk_room_name`. So lehnt die Datenbank auch „saal“ neben „Saal“ ab, wenn beide Anfragen gleichzeitig kommen (`409`).
 
-**Für US06 (Sitzungen):** `DiningTableService.hasOpenSession` gibt im Moment immer `false` zurück. Dort wird die Prüfung „Tisch hat eine offene Sitzung“ ergänzt, dann greift die Regel beim Stilllegen automatisch.
+Beim Bearbeiten schickt die Oberfläche die `version` mit, die sie beim Laden gesehen hat (`RoomResponse`/`TableResponse`). Der Service vergleicht sie nach dem Sperren mit der aktuellen Version und lehnt veraltete Änderungen mit `409` ab. Dadurch überschreibt eine zweite Bearbeitung nicht stillschweigend die Änderung der ersten; der Editor lädt Raum und Tisch vor dem Öffnen frisch vom Server.
+
+**Offene Punkte / Follow-ups:**
+- **US06:** `DiningTableService.hasOpenSession` gibt im Moment immer `false` zurück. Dort wird die Prüfung „Tisch hat eine offene Sitzung“ ergänzt, dann greift die Regel beim Stilllegen automatisch. US03 sollte erst auf „Done“, wenn das verdrahtet und getestet ist.
+- **Fehlerbild bei ungültigen Eingaben:** `FloorErrorHandler` mappt Validierungs-/Typfehler noch nicht auf deutsche `ProblemDetail`-Meldungen wie andere Module; außerdem prüft der Filter `minCapacity` im Frontend nur auf Min/Max, nicht auf Ganzzahlen. Das Backend weist ungültige Werte mit `400` ab.
+- **UX-Kleinigkeiten:** Beim erfolgreichen Stilllegen schließt die Seite pauschal einen offenen Editor (auch eines anderen Eintrags); schlägt `Tische anzeigen` fehl, bleiben die sichtbaren Filter vom Suchformular und die tatsächlich verwendeten Filter auseinander. Beides ist unkritisch, aber als Politur sinnvoll.
+- **Text-/Feinschliff:** Aria-Labels sind bei Einzahl grammatikalisch nicht angepasst („1 Räume“, „1 Tische gefunden“), die Validierungsmeldung bei leerem Namen/Bezeichnung nennt nur die Höchstlänge, und `FloorErrorHandler` meldet beliebige Integritätsfehler pauschal als Duplikat.
 
 ## Aufbau
 
@@ -102,6 +115,6 @@ flowchart LR
 
 ## Tests
 
-- `FloorControllerTests`: HTTP-Integrationstests (eigene In-Memory-DB): Anlegen mit `Location`, Duplikate, Validierung, Tische nur über den eigenen Raum, Suche mit Pagination, Stilllegen und Reaktivieren, Rechte (Service liest, ändert nicht; anonym `401`).
-- `floor-page.spec.ts`, `table-editor.spec.ts`: Angular-Unit-Tests.
-- `e2e/floor.spec.ts`: kompletter Ablauf im Browser inkl. AXE-Prüfung und Handy-Breite.
+- `FloorControllerTests`: HTTP-Integrationstests (eigene In-Memory-DB): Anlegen mit `Location`, Duplikate, Validierung, veraltete/fehlende Versionen, Tische nur über den eigenen Raum, Suche mit Pagination, Stilllegen und Reaktivieren, Rechte (Service liest, ändert nicht; anonym `401`).
+- `floor-page.spec.ts`, `room-editor.spec.ts`, `table-editor.spec.ts`: Angular-Unit-Tests.
+- `e2e/floor.spec.ts`: kompletter Ablauf im Browser inkl. AXE-Prüfung, mehrerer Bildschirmbreiten und Bearbeiten mit Version.

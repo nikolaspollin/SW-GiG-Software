@@ -57,6 +57,7 @@ public class DiningTable {
     public String getLabel() { return label; }
     public int getCapacity() { return capacity; }
     public boolean isActive() { return active; }
+    public long getVersion() { return version; }
 
     public void setActive(boolean active) { this.active = active; }
 }

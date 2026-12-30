@@ -3,7 +3,7 @@ import type { Mock } from 'vitest';
 import type { Room, RoomFields } from './floor-api';
 import { RoomEditor } from './room-editor';
 
-const hall: Room = { id: 'room-1', name: 'Saal', description: 'Hauptraum', active: true, activeTables: 1 };
+const hall: Room = { id: 'room-1', name: 'Saal', description: 'Hauptraum', active: true, activeTables: 1, version: 0 };
 
 // The editor only validates and emits; HTTP calls belong to the page.
 describe('RoomEditor', () => {

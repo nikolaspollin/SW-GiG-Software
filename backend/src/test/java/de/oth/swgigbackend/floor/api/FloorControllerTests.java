@@ -199,6 +199,50 @@ class FloorControllerTests {
     }
 
     @Test
+    void rejectsRoomAndTableEditsWithAnOutdatedVersion() throws Exception {
+        var hall = roomId("Saal");
+        var table = tableId(hall, "T1", 4);
+        var roomVersion = versionOf(mvc.perform(get("/rooms/{roomId}", hall)).andExpect(status().isOk()));
+        var tableVersion = versionOf(
+                mvc.perform(get("/rooms/{roomId}/tables/{tableId}", hall, table)).andExpect(status().isOk()));
+
+        putRoom(hall, new RoomUpdateRequest(roomVersion, "Großer Saal", null, true))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.version").value(roomVersion + 1));
+        putRoom(hall, new RoomUpdateRequest(roomVersion, "Alter Name", null, true))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail").value(
+                        "Der Eintrag wurde gerade von jemand anderem geändert. Bitte neu laden."));
+        mvc.perform(get("/rooms/{roomId}", hall))
+                .andExpect(jsonPath("$.name").value("Großer Saal"))
+                .andExpect(jsonPath("$.version").value(roomVersion + 1));
+
+        putTable(hall, table, new TableUpdateRequest(tableVersion, "T2", 6, true))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.version").value(tableVersion + 1));
+        putTable(hall, table, new TableUpdateRequest(tableVersion, "Alt", 4, true))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail").value(
+                        "Der Eintrag wurde gerade von jemand anderem geändert. Bitte neu laden."));
+        mvc.perform(get("/rooms/{roomId}/tables/{tableId}", hall, table))
+                .andExpect(jsonPath("$.label").value("T2"))
+                .andExpect(jsonPath("$.capacity").value(6));
+    }
+
+    @Test
+    void requiresTheVersionWhenEditing() throws Exception {
+        var hall = roomId("Saal");
+        var table = tableId(hall, "T1", 4);
+
+        mvc.perform(put("/rooms/{roomId}", hall).contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(new RoomRequest("Saal neu", null, true))))
+                .andExpect(status().isBadRequest());
+        mvc.perform(put("/rooms/{roomId}/tables/{tableId}", hall, table).contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(new TableRequest("T2", 4, true))))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
     void findsTablesOnlyThroughTheirOwnRoom() throws Exception {
         var hall = roomId("Saal");
         var terrace = roomId("Terrasse");
@@ -286,6 +330,11 @@ class FloorControllerTests {
     }
 
     private ResultActions putRoom(UUID roomId, RoomRequest request) throws Exception {
+        var version = versionOf(mvc.perform(get("/rooms/{roomId}", roomId)).andExpect(status().isOk()));
+        return putRoom(roomId, new RoomUpdateRequest(version, request.name(), request.description(), request.active()));
+    }
+
+    private ResultActions putRoom(UUID roomId, RoomUpdateRequest request) throws Exception {
         return mvc.perform(put("/rooms/{roomId}", roomId).contentType(MediaType.APPLICATION_JSON)
                 .content(json.writeValueAsString(request)));
     }
@@ -296,6 +345,13 @@ class FloorControllerTests {
     }
 
     private ResultActions putTable(UUID roomId, UUID tableId, TableRequest request) throws Exception {
+        var version = versionOf(mvc.perform(get("/rooms/{roomId}/tables/{tableId}", roomId, tableId))
+                .andExpect(status().isOk()));
+        return putTable(roomId, tableId,
+                new TableUpdateRequest(version, request.label(), request.capacity(), request.active()));
+    }
+
+    private ResultActions putTable(UUID roomId, UUID tableId, TableUpdateRequest request) throws Exception {
         return mvc.perform(put("/rooms/{roomId}/tables/{tableId}", roomId, tableId)
                 .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(request)));
     }
@@ -311,5 +367,10 @@ class FloorControllerTests {
     private UUID idOf(ResultActions result) throws Exception {
         var body = result.andReturn().getResponse().getContentAsString();
         return UUID.fromString(json.readTree(body).get("id").asString());
+    }
+
+    private long versionOf(ResultActions result) throws Exception {
+        var body = result.andReturn().getResponse().getContentAsString();
+        return json.readTree(body).get("version").asLong();
     }
 }

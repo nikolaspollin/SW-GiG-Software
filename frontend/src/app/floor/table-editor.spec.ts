@@ -2,8 +2,8 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import type { DiningTable, Room } from './floor-api';
 import { TableEditor } from './table-editor';
 
-const hall: Room = { id: 'room-1', name: 'Saal', description: null, active: true, activeTables: 1 };
-const t1: DiningTable = { id: 'table-1', roomId: 'room-1', roomName: 'Saal', label: 'T1', capacity: 4, active: true };
+const hall: Room = { id: 'room-1', name: 'Saal', description: null, active: true, activeTables: 1, version: 0 };
+const t1: DiningTable = { id: 'table-1', roomId: 'room-1', roomName: 'Saal', label: 'T1', capacity: 4, active: true, version: 0 };
 
 // The editor only validates and emits; HTTP calls belong to the page.
 describe('TableEditor', () => {

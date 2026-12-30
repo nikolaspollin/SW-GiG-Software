@@ -2,6 +2,7 @@ package de.oth.swgigbackend.floor.application;
 
 import de.oth.swgigbackend.floor.api.RoomRequest;
 import de.oth.swgigbackend.floor.api.RoomResponse;
+import de.oth.swgigbackend.floor.api.RoomUpdateRequest;
 import de.oth.swgigbackend.floor.domain.Room;
 import de.oth.swgigbackend.floor.persistence.DiningTableRepository;
 import de.oth.swgigbackend.floor.persistence.RoomRepository;
@@ -46,8 +47,10 @@ public class RoomService {
     }
 
     @Transactional
-    public RoomResponse updateRoom(UUID roomId, RoomRequest request) {
+    public RoomResponse updateRoom(UUID roomId, RoomUpdateRequest request) {
         var room = lockRoom(roomId);
+        if (room.getVersion() != request.version())
+            throw new VersionConflictException();
         var name = request.name().strip();
         if (roomRepository.existsByNameIgnoreCaseAndIdNot(name, roomId))
             throw new DuplicateRoomNameException();
@@ -56,6 +59,8 @@ public class RoomService {
 
         room.update(name, blankToNull(request.description()));
         room.setActive(request.active());
+        // Flush now so the response carries the new version and constraint violations are mapped here.
+        roomRepository.flush();
         return RoomResponse.from(room);
     }
 

@@ -4,9 +4,9 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import type { DiningTable, Room, TablePage } from './floor-api';
 import { FloorPage } from './floor-page';
 
-const hall: Room = { id: 'room-1', name: 'Saal', description: 'Hauptraum', active: true, activeTables: 2 };
-const terrace: Room = { id: 'room-2', name: 'Terrasse', description: null, active: true, activeTables: 0 };
-const t1: DiningTable = { id: 'table-1', roomId: 'room-1', roomName: 'Saal', label: 'T1', capacity: 4, active: true };
+const hall: Room = { id: 'room-1', name: 'Saal', description: 'Hauptraum', active: true, activeTables: 2, version: 0 };
+const terrace: Room = { id: 'room-2', name: 'Terrasse', description: null, active: true, activeTables: 0, version: 0 };
+const t1: DiningTable = { id: 'table-1', roomId: 'room-1', roomName: 'Saal', label: 'T1', capacity: 4, active: true, version: 0 };
 
 function page(content: DiningTable[], number = 0, totalPages = 1): TablePage {
     return { content, page: { number, totalPages, totalElements: content.length } };
@@ -124,6 +124,58 @@ describe('FloorPage', () => {
         await answerReload([hall, { ...terrace, activeTables: 1 }], page([t1]));
         expect(root.querySelector('[role="status"]')?.textContent).toContain('Tisch gespeichert.');
         expect(root.querySelector('app-table-editor')).toBeNull();
+    });
+
+    it('reloads a room before editing and sends its current version', async () => {
+        await answerReload([hall], page([t1]));
+
+        button('Saal bearbeiten').click();
+        const current = await vi.waitFor(() => http.expectOne('/api/rooms/room-1'));
+        expect(current.request.method).toBe('GET');
+        current.flush({ ...hall, description: 'Aktuell', version: 3 });
+        await settle();
+
+        setValue('#room-name', 'Großer Saal');
+        root.querySelector('form[aria-label="Raumdaten"]')!
+            .dispatchEvent(new Event('submit', { cancelable: true }));
+        const update = await vi.waitFor(() => http.expectOne('/api/rooms/room-1'));
+        expect(update.request.method).toBe('PUT');
+        expect(update.request.body).toEqual({
+            name: 'Großer Saal',
+            description: 'Aktuell',
+            active: true,
+            version: 3,
+        });
+        update.flush({ ...hall, name: 'Großer Saal', description: 'Aktuell', version: 4 });
+
+        await answerReload([{ ...hall, name: 'Großer Saal', description: 'Aktuell', version: 4 }], page([t1]));
+        expect(root.querySelector('[role="status"]')?.textContent).toContain('Raum gespeichert.');
+    });
+
+    it('sends the version when editing a table and keeps the editor on a conflict', async () => {
+        await answerReload([hall], page([t1]));
+
+        button('T1 in Saal bearbeiten').click();
+        const current = await vi.waitFor(() => http.expectOne('/api/rooms/room-1/tables/table-1'));
+        expect(current.request.method).toBe('GET');
+        current.flush({ ...t1, version: 2 });
+        await settle();
+
+        setValue('#table-capacity', '6');
+        root.querySelector('form[aria-label="Tischdaten"]')!
+            .dispatchEvent(new Event('submit', { cancelable: true }));
+        const update = await vi.waitFor(() => http.expectOne('/api/rooms/room-1/tables/table-1'));
+        expect(update.request.method).toBe('PUT');
+        expect(update.request.body).toEqual({ label: 'T1', capacity: 6, active: true, version: 2 });
+        update.flush(
+            { detail: 'Der Eintrag wurde gerade von jemand anderem geändert. Bitte neu laden.' },
+            { status: 409, statusText: 'Conflict' },
+        );
+        await settle();
+
+        expect(root.querySelector('app-table-editor [role="alert"]')?.textContent).toContain(
+            'von jemand anderem geändert',
+        );
     });
 
     it('shows the backend message for a duplicate label in the form', async () => {
