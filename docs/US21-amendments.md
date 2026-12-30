@@ -36,5 +36,4 @@ Fehler: 409 bei geschlossenem Tisch, veralteter `version`, schon offener oder ab
 
 ## Offen
 
-- Extras lassen sich erst ändern, wenn Produkte welche haben (US13).
 - Offene Korrekturen geschlossener Tische kann man nur über die API zurückziehen.

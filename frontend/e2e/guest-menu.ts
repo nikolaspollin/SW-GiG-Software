@@ -38,6 +38,7 @@ export async function createGuestMenu(request: APIRequestContext): Promise<Guest
         displayName: 'Hauptgerichte',
         internalName: `guest-mains-${suffix}`,
         lifecycleStatus: 'ACTIVE',
+        extras: [{ name: 'Parmesan', surcharge: 1.5, maximumQuantity: 2 }],
     });
     const drinks = await create(request, '/api/categories', {
         displayName: 'Getränke',
@@ -50,6 +51,7 @@ export async function createGuestMenu(request: APIRequestContext): Promise<Guest
         name: 'Pasta',
         price: 12.5,
         categoryId: mains.id,
+        extras: [{ name: 'Oliven', surcharge: 0.75, maximumQuantity: 1 }],
     });
     const water = await create(request, '/api/products', {
         ...product,

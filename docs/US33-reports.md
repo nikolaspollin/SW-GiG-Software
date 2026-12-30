@@ -99,6 +99,5 @@ curl -X POST http://localhost:8080/api/reports \
 
 ## Offen
 
-- Extras lassen sich noch nicht über den Warenkorb bestellen (US13). Die Kennzahl ist auf die gespeicherten `OrderItem.extras` vorbereitet und zeigt sonst „Keine Extras bestellt“.
 - Bestellungen von vor US33 haben keinen `cartStartedAt`-Schnappschuss und zählen nicht zur Zeit bis zur Bestellung.
 - Versand per E-Mail: [US34](US34-report-email.md). KI-Zusammenfassungen und Maßnahmen: US39/US40.

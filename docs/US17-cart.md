@@ -48,12 +48,13 @@ Alle Routen liegen unter `/api/order-drafts` und brauchen `Authorization: Bearer
 
 Grenzen: 1–99 Portionen, Notiz bis 500 Zeichen, 100 Positionen pro Warenkorb, 50 Extras pro Position.
 
+Der Positionseditor bietet die Extras des Produkts und seiner Kategorie an. Aufpreis und Maximalmenge gelten pro Portion. Je Extra sind höchstens 10 Stück pro Portion möglich.
+
 Fehler kommen als Problem Details: 400 ungültige Eingabe, 401 ungültiger Zugang, 404 unbekannte Position, 409 geschlossene Sitzung oder gleichzeitige Änderung, 422 Produkt/Extra nicht verfügbar, 503 noch nicht angebunden.
 
 ## Offen
 
 - Gast-Login (F03/T01): `guestSessionAccess` in `CartDependencies` ersetzen.
-- Extras (F07/US13): `ProductCartCatalog` liefert noch keine Extras. Die Browsertests geben dem Editor deshalb ein Extra vor.
 
 ## Tests
 

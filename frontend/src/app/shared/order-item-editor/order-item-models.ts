@@ -1,11 +1,5 @@
 import type { Allergen } from '../../allergens/api/allergen-models';
-
-export interface Extra {
-    id: string;
-    name: string;
-    surcharge: number;
-    maximumQuantity: number;
-}
+import type { Extra } from '../extras/extra-models';
 
 export interface Product {
     id: string;

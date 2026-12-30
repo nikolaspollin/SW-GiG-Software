@@ -1,4 +1,4 @@
-import type { Extra } from './order-item-models';
+import type { Extra } from '../extras/extra-models';
 
 export interface ItemEditorTexts {
     title: (product: string, editing: boolean) => string;
