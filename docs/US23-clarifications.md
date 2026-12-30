@@ -24,6 +24,7 @@ Nur Service und Leitung haben Zugriff ([Login](T01-US41-login.md)).
 | `gig.ai.url` | `GIG_AI_URL` | Vollständige Adresse des Endpunkts, meist mit `/v1/chat/completions` am Ende |
 | `gig.ai.model` | `GIG_AI_MODEL` | Name des Modells beim Anbieter |
 | `gig.ai.token` | `GIG_AI_TOKEN` | API-Schlüssel. Nicht einchecken. Darf bei lokalen Modellen fehlen |
+| `gig.ai.reasoning-effort` | `GIG_AI_REASONING_EFFORT` | Optional für alle KI-Funktionen. Leer lassen, wenn der Anbieter `reasoning_effort` nicht unterstützt. [Lokales Beispiel](US31-US32-batches.md#ki-und-ausfall) |
 
 Ohne Adresse oder Modell wird nichts verschickt. Übertragen werden nur der Name der Position und die Notiz, weder Tisch noch Bestellnummer. Die Notiz ist Freitext und kann Persönliches wie Allergien enthalten. Das ist bei der Wahl des Anbieters zu beachten.
 

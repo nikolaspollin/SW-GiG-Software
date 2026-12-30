@@ -58,7 +58,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 /** US39 (F20): managers create, edit, search and approve AI summaries of saved reports. */
 @SpringBootTest(properties = {"spring.datasource.url=jdbc:h2:mem:report-summary-tests;DB_CLOSE_DELAY=-1",
-        "gig.ai.token=test-token", "gig.ai.model=test-model"})
+        "gig.ai.token=test-token", "gig.ai.model=test-model", "gig.ai.reasoning-effort="})
 @AutoConfigureMockMvc
 @ActiveProfiles({"cart-demo", "demo-data", "demo-accounts"})
 @WithManagerSession
@@ -171,6 +171,7 @@ class ReportSummaryIntegrationTests {
         assertThat(tokens).containsExactly("Bearer test-token");
         String request = prompts.getFirst();
         assertThat((String) JsonPath.read(request, "$.model")).isEqualTo("test-model");
+        assertThat(request).doesNotContain("reasoning_effort");
         assertThat((String) JsonPath.read(request, "$.messages[0].role")).isEqualTo("system");
         String payload = JsonPath.read(request, "$.messages[1].content");
         assertThat(JsonPath.<Integer>read(payload, "$.orderCount")).isEqualTo(2);
