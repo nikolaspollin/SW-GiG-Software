@@ -34,7 +34,7 @@ public class TableAccessTokenService {
     public TableAccessTokenService(TableAccessTokenRepository tokenRepository,
                                    DiningSessionRepository sessionRepository, DiningTableRepository tableRepository,
                                    QrCodeRenderer qrCodeRenderer,
-                                   @Value("${gig.guest-url:http://localhost:4200/cart}") String guestUrl) {
+                                   @Value("${gig.guest-url:http://localhost:4200/menu}") String guestUrl) {
         this.tokenRepository = tokenRepository;
         this.sessionRepository = sessionRepository;
         this.tableRepository = tableRepository;

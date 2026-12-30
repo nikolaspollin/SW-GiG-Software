@@ -13,7 +13,7 @@ const active: AccessToken = {
     roomId: 'room-1',
     roomName: 'Saal',
     state: 'ACTIVE',
-    link: 'http://localhost:4200/cart#access=secret',
+    link: 'http://localhost:4200/menu#access=secret',
     createdAt: '2026-12-20T10:00:00Z',
     revokedAt: null,
 };

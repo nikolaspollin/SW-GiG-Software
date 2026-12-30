@@ -65,7 +65,7 @@ class TableAccessTokenControllerTests {
                 .andExpect(jsonPath("$.roomName").value("Saal"))
                 .andExpect(jsonPath("$.state").value("ACTIVE"))
                 // 32 random bytes as URL-safe Base64 give 43 characters.
-                .andExpect(jsonPath("$.link").value(matchesPattern("http://localhost:4200/cart#access=[A-Za-z0-9_-]{43}")));
+                .andExpect(jsonPath("$.link").value(matchesPattern("http://localhost:4200/menu#access=[A-Za-z0-9_-]{43}")));
         current(UUID.randomUUID()).andExpect(status().isNotFound());
     }
 

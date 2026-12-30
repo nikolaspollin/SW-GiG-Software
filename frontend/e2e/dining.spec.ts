@@ -42,7 +42,7 @@ test('manager sees the codes of all visits, renews and revokes one', async ({ pa
     // The browser really decoded the PNG from the backend.
     await expect.poll(() => image.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(320);
     const firstLink = await card.getByRole('link', { name: 'Link für Gäste' }).getAttribute('href');
-    expect(firstLink).toMatch(/\/cart#access=[A-Za-z0-9_-]{43}$/);
+    expect(firstLink).toMatch(/\/menu#access=[A-Za-z0-9_-]{43}$/);
     await expectNoAccessibilityViolations(page);
 
     // Renewing gives a new link.
@@ -142,6 +142,21 @@ test('service seats guests, shows them their QR code and closes the visit', asyn
     );
     await card.getByRole('button', { name: 'QR-Code ausblenden: L1' }).click();
     await expect(image).toHaveCount(0);
+
+    // Scanning the code opens the menu without a login and keeps the token for ordering.
+    const guestContext = await browser.newContext({
+        storageState: { cookies: [], origins: [] },
+        extraHTTPHeaders: {},
+    });
+    const guestPage = await guestContext.newPage();
+    const guestLink = new URL(firstLink!);
+    await guestPage.goto(guestLink.pathname + guestLink.hash);
+    await expect(guestPage).toHaveTitle('Speisekarte | GIG');
+    await expect(guestPage).toHaveURL(/\/menu$/);
+    expect(await guestPage.evaluate(() => sessionStorage.getItem('gig.guest-access'))).toBe(
+        guestLink.hash.replace('#access=', ''),
+    );
+    await guestContext.close();
 
     // The table is taken now.
     await page.getByRole('button', { name: 'Gäste platzieren' }).click();
