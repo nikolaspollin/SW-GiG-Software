@@ -15,3 +15,55 @@
 .allergen-option input {
     flex-shrink: 0;
 }
+
+.inherited-extras legend {
+    margin-bottom: 0.4rem;
+}
+
+.inherited-extras ul {
+    list-style: none;
+    margin: 0;
+    padding: 0 0.65rem;
+    border: 1px solid #dce5dc;
+    border-radius: 0.45rem;
+    background: #f2f6f2;
+    overflow-wrap: anywhere;
+}
+
+.inherited-extras li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.2rem 0.65rem;
+    padding: 0.3rem 0;
+    font-size: 0.9rem;
+}
+
+.inherited-extras li + li {
+    border-top: 1px solid #dce5dc;
+}
+
+.inherited-extra-name {
+    flex: 1 1 5.5rem;
+}
+
+.inherited-extra-details {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.15rem 0.5rem;
+    font-variant-numeric: tabular-nums;
+}
+
+.inherited-extra-price {
+    padding: 0.05rem 0.35rem;
+    border-radius: 0.25rem;
+    background: #e2ebe2;
+    color: #173b31;
+    font-weight: 650;
+}
+
+.inherited-extra-limit {
+    color: #53635b;
+    font-size: 0.8rem;
+}

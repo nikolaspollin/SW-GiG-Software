@@ -125,11 +125,41 @@
                             {{ allergen.name }}
                         </label>
                     } @empty {
-                        <p class="muted">Lege Allergene in der Allergenverwaltung an, um sie zuzuordnen.</p>
+                        <p class="muted">
+                            Lege Allergene in der Allergenverwaltung an, um sie zuzuordnen.
+                        </p>
                     }
                 </div>
             </fieldset>
         }
+
+        @if (inheritedExtras().length) {
+            <fieldset class="inherited-extras">
+                <legend>Extras aus der Kategorie</legend>
+                <ul role="list">
+                    @for (extra of inheritedExtras(); track extra.id) {
+                        <li>
+                            <strong class="inherited-extra-name">{{ extra.name }}</strong>
+                            <span class="inherited-extra-details">
+                                <span class="inherited-extra-price">
+                                    {{ formatPrice(extra.surcharge) }}
+                                </span>
+                                <span class="inherited-extra-limit">
+                                    Max. {{ extra.maximumQuantity }} pro Portion
+                                </span>
+                            </span>
+                        </li>
+                    }
+                </ul>
+            </fieldset>
+        }
+
+        <app-extra-fields
+            title="Eigene Extras"
+            [fields]="fields.extras"
+            [busy]="busy()"
+            [attempted]="attempted()"
+        />
 
         @if (attempted() && fields().invalid()) {
             <p class="error" role="alert">Bitte vervollständige die markierten Angaben.</p>

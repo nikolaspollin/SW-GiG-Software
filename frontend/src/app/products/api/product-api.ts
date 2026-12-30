@@ -57,13 +57,15 @@ export function productErrorMessage(error: unknown, fallback: string): string {
         return 'Der Server ist nicht erreichbar. Prüfe die Verbindung und versuche es erneut.';
     }
     if (error.status === 400) {
-        return 'Bitte prüfe die Produktdaten, insbesondere Preis und Kategorie.';
+        return 'Bitte prüfe die Produktdaten, insbesondere Preis, Kategorie und Extras.';
     }
 
     const body: unknown = error.error;
     const detail = body && typeof body === 'object' && 'detail' in body ? body.detail : null;
 
     switch (detail) {
+        case 'Extra IDs must be unique and belong to the product or category being edited':
+            return 'Die Extras passen nicht zum Produkt. Aktualisiere die Übersicht und prüfe deine Eingaben.';
         case 'Category not found':
         case 'Archived categories cannot be assigned to a product':
             return 'Die gewählte Kategorie ist nicht verfügbar. Aktualisiere die Übersicht und wähle eine verfügbare Kategorie.';

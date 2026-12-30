@@ -14,6 +14,7 @@ const category: CategoryResponse = {
     displayName: 'Getränke',
     internalName: 'drinks',
     lifecycleStatus: 'ACTIVE',
+    extras: [],
 };
 
 const milk = { id: 'milk', name: 'Milch' };
@@ -27,6 +28,7 @@ const coffee: ProductResponse = {
     available: false,
     category,
     allergens: [milk],
+    extras: [],
 };
 
 describe('ProductPage integration', () => {
@@ -200,6 +202,7 @@ describe('ProductPage integration', () => {
             description: coffee.description,
             price: coffee.price,
             lifecycleStatus: 'ACTIVE',
+            extras: [],
             available: coffee.available,
             categoryId: category.id,
             allergenIds: [milk.id],

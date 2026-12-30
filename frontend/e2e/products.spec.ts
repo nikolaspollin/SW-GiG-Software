@@ -36,12 +36,15 @@ test('manager maintains a product and sees it in its category', async ({ page, r
     // Open the product editor.
     await page.getByRole('button', { name: 'Neues Produkt', exact: true }).click();
 
-    // Save a draft with a category and a fixed price.
+    // Save a draft with a category, a fixed price and its own extra.
     const editor = page.locator('app-product-editor');
     const save = editor.getByRole('button', { name: 'Produkt speichern', exact: true });
     await editor.getByLabel('Name', { exact: true }).fill(name);
     await editor.getByLabel('Kategorie', { exact: true }).selectOption(category.id);
     await editor.getByLabel('Preis (€)', { exact: true }).fill('3.25');
+    await editor.getByRole('button', { name: 'Extra hinzufügen', exact: true }).click();
+    await editor.getByLabel('Name des Extras', { exact: true }).fill('Zimt');
+    await editor.getByLabel('Aufpreis (€)', { exact: true }).fill('0.60');
     expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
     await save.click();
 
@@ -53,6 +56,7 @@ test('manager maintains a product and sees it in its category', async ({ page, r
 
     // Rename and activate the draft before archiving it.
     await draft.getByRole('button', { name: /bearbeiten/ }).click();
+    await expect(editor.getByLabel('Name des Extras', { exact: true })).toHaveValue('Zimt');
     await editor.getByLabel('Name', { exact: true }).fill(renamed);
     await editor.getByLabel('Status', { exact: true }).selectOption('ACTIVE');
     await save.click();

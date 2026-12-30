@@ -9,6 +9,7 @@ describe('ProductEditor', () => {
         displayName: 'Getränke',
         internalName: 'drinks',
         lifecycleStatus: 'ACTIVE',
+        extras: [{ id: 'lemon', name: 'Zitrone', surcharge: 0.5, maximumQuantity: 1 }],
     };
 
     const archived: CategoryResponse = {
@@ -16,6 +17,7 @@ describe('ProductEditor', () => {
         displayName: 'Alte Getränkekarte',
         internalName: 'old-drinks',
         lifecycleStatus: 'ARCHIVED',
+        extras: [],
     };
 
     const milk = { id: 'milk', name: 'Milch' };
@@ -35,13 +37,18 @@ describe('ProductEditor', () => {
 
     // The form sends IDs for the category and selected allergens.
     it('saves the selected category, availability and allergen', () => {
-        const { component, element, saved } = editor();
+        const { fixture, component, element, saved } = editor();
         // Directly set name value without using ui fields
         component.values.update((values) => ({ ...values, name: ' Cappuccino ' }));
 
         const category = element.querySelector<HTMLSelectElement>('#product-category')!;
         category.value = drinks.id;
         category.dispatchEvent(new Event('input'));
+        fixture.detectChanges();
+
+        // The category's extra is visible as a hint and stays outside the editable product list.
+        expect(element.textContent).toContain('Zitrone');
+        expect(element.querySelector('app-extra-fields input')).toBeNull();
 
         const price = element.querySelector<HTMLInputElement>('#product-price')!;
         price.value = '3.25';
@@ -64,6 +71,7 @@ describe('ProductEditor', () => {
             available: false,
             categoryId: drinks.id,
             allergenIds: [milk.id],
+            extras: [],
         });
     });
 
@@ -107,6 +115,7 @@ describe('ProductEditor', () => {
             available: false,
             category: archived,
             allergens: [milk],
+            extras: [],
         } satisfies ProductResponse);
         fixture.detectChanges();
         await fixture.whenStable();
