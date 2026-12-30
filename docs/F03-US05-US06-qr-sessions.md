@@ -38,12 +38,12 @@ Nur `SERVICE` und `MANAGER` (`@PreAuthorize("hasAnyRole('SERVICE', 'MANAGER')")`
 | `GET` | `/api/dining-sessions?roomId=&tableId=&status=&date=&page=&size=` | Seite (`PagedModel`), neueste zuerst. `date` (`yyyy-mm-dd`) = an diesem Tag geöffnet |
 | `GET` | `/api/dining-sessions/{id}` | eine Sitzung |
 | `POST` | `/api/dining-sessions` | eröffnen → `201` mit `Location`-Header, legt den ersten QR-Code des Besuchs an. Body `{ "tableId": "…", "guestCount": 3 }` |
-| `PUT` | `/api/dining-sessions/{id}` | Gästezahl ändern. Body `{ "guestCount": 4 }` |
+| `PUT` | `/api/dining-sessions/{id}` | Gästezahl ändern. Body `{ "version": 0, "guestCount": 4 }`, `version` aus der zuletzt gelesenen Sitzung ist Pflicht |
 | `PUT` | `/api/dining-sessions/{id}/status` | beenden. Body `{ "status": "CLOSED" }` oder `{ "status": "CANCELLED" }`. Der QR-Code läuft damit ab |
 | `GET` | `/api/dining-sessions/{id}/access-token` | gültiger QR-Code des Besuchs (mit `link`). `404`, wenn er widerrufen wurde, `409` bei beendeter Sitzung |
 | `POST` | `/api/dining-sessions/{id}/access-tokens` | neuer QR-Code für den Besuch, der bisherige wird sofort widerrufen → `201`, `Location` `/api/access-tokens/{id}` |
 
-Antwort: `id`, `tableId`, `tableLabel`, `roomId`, `roomName`, `tableCapacity`, `guestCount`, `status`, `openedAt`, `endedAt`.
+Antwort: `id`, `tableId`, `tableLabel`, `roomId`, `roomName`, `tableCapacity`, `guestCount`, `status`, `openedAt`, `endedAt`, `version`.
 
 | Fall | Antwort |
 |------|---------|
@@ -51,6 +51,8 @@ Antwort: `id`, `tableId`, `tableLabel`, `roomId`, `roomName`, `tableCapacity`, `
 | am Tisch ist schon eine Sitzung offen (auch bei zwei gleichzeitigen Anfragen) | `409` „Am Tisch läuft schon eine Sitzung.“ |
 | mehr Gäste als Plätze, Gäste nicht zwischen 1 und 20 | `400` |
 | Sitzung schon beendet und soll geändert oder beendet werden | `409` |
+| Gästezahl ändern ohne `version` | `400` |
+| Gästezahl ändern mit veralteter `version` | `409` „Die Sitzung wurde gerade von jemand anderem geändert. Bitte neu laden.“ |
 | Status `OPEN` beim Beenden | `400` |
 | Tisch oder Sitzung nicht gefunden | `404` |
 | Tisch mit offener Sitzung stilllegen (F02) | `409` |
@@ -81,7 +83,7 @@ Antwort: `id`, `sessionId`, `tableId`, `tableLabel`, `roomId`, `roomName`, `stat
 
 Pro Besuch ist höchstens ein Code gültig. Erneuern sperrt die Zeile des Tisches, damit zwei gleichzeitige Erneuerungen nicht zwei gültige Codes erzeugen.
 
-**Token:** 32 Zufallsbytes aus `SecureRandom`, URL-sicher Base64-kodiert (43 Zeichen). Gespeichert im Klartext, damit der Service den Code während des Besuchs jederzeit wieder anzeigen kann. Der Link ist `gig.guest-url` + `#access=<token>` (Standard `http://localhost:4200/cart`, in `application.properties` änderbar, z. B. für Docker). Der Token steht im Fragment (`#…`), das der Browser nie an einen Server oder Proxy schickt. Die Warenkorbseite liest ihn von dort.
+**Token:** 32 Zufallsbytes aus `SecureRandom`, URL-sicher Base64-kodiert (43 Zeichen). Gespeichert im Klartext, damit der Service den Code während des Besuchs jederzeit wieder anzeigen kann. Der Link ist `gig.guest-url` + `#access=<token>` (Standard `http://localhost:4200/menu`, die Speisekarte, in `application.properties` änderbar, z. B. für Docker). Der Token steht im Fragment (`#…`), das der Browser nie an einen Server oder Proxy schickt. Die Speisekarte liest ihn von dort, merkt ihn sich im `sessionStorage` und entfernt ihn aus der Adresszeile. Warenkorb, Bestellungen und Feedback nutzen denselben Eintrag.
 
 **QR-Bild:** Bibliothek ZXing (`com.google.zxing:javase`), Klasse `QrCodeRenderer`. Das Frontend zeigt es mit `<img src="/api/access-tokens/{id}/qr">`. Das Session-Cookie geht mit, weil Seite und API denselben Ursprung haben.
 
@@ -106,7 +108,7 @@ Die Sitzung kommt direkt aus dem Token, nicht aus „der offenen Sitzung am Tisc
 
 ## Tests
 
-- `DiningSessionControllerTests` (9): Öffnen mit `Location`, Konflikte, Gästezahl, Beenden, Tisch mit offener Sitzung nicht stilllegbar, Plätze nicht unter die sitzenden Gäste, Suche, Rechte, zwei gleichzeitige Öffnungen.
+- `DiningSessionControllerTests` (10): Öffnen mit `Location`, Konflikte, Gästezahl, veraltete/fehlende Version, Beenden, Tisch mit offener Sitzung nicht stilllegbar, Plätze nicht unter die sitzenden Gäste, Suche, Rechte, zwei gleichzeitige Öffnungen.
 - `TableAccessTokenControllerTests` (7): Eröffnen legt Code an, jeder Besuch bekommt einen anderen Code und der alte läuft ab, Erneuern, Widerrufen, PNG, Suche, Rechte (Service darf anzeigen und erneuern, nicht verwalten; Tisch-Token öffnet keine Personal-API).
 - `GuestTableAccessTests` (4): Code führt zu seiner Sitzung, abfotografierter Code eines früheren Besuchs gilt nicht für die nächsten Gäste, unbekannt/erneuert/widerrufen, stornierter Besuch.
 - Frontend: `session-page.spec.ts` (14), `access-token-page.spec.ts` (5).
