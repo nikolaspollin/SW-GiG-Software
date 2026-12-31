@@ -148,7 +148,8 @@ export class SessionPage implements OnInit {
             'Die Sitzung konnte nicht gespeichert werden.',
         );
         if (saved) {
-            await this.reload(this.sessions()?.page.number ?? 0);
+            if (opened) this.showNewestOpenSessions(opened);
+            await this.reload(opened ? 0 : (this.sessions()?.page.number ?? 0));
             // A new visit starts with showing its code, because the guests need it to order.
             if (opened) await this.loadQr(opened);
             if (!this.destroyRef.destroyed) {
@@ -219,6 +220,13 @@ export class SessionPage implements OnInit {
                 this.restoreFocus(null);
             }
         }
+    }
+
+    // Other filters could hide the new visit and with it the QR code the guests need now.
+    private showNewestOpenSessions({ roomId }: DiningSession) {
+        const keepsRoom = this.appliedFilters.roomId === roomId;
+        this.appliedFilters = { ...DEFAULT_FILTERS, roomId: keepsRoom ? roomId : '' };
+        this.filters.set(this.appliedFilters);
     }
 
     // Rooms and free tables change while the page is open, so they reload together with the sessions.

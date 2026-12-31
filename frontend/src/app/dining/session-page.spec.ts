@@ -205,6 +205,42 @@ describe('SessionPage', () => {
         expect(root.querySelector('img')?.getAttribute('alt')).toBe('QR-Code für T2 in Saal');
     });
 
+    it('shows a new visit and its code even if the filters or the page would hide it', async () => {
+        await answerReload(page([open]));
+        setValue('#session-filter-room', 'room-1');
+        setValue('#session-filter-status', 'CLOSED');
+        setValue('#session-filter-date', '2026-12-19');
+        root.querySelector('form.filters')!.dispatchEvent(
+            new Event('submit', { cancelable: true }),
+        );
+        const filtered = await vi.waitFor(() =>
+            http.expectOne(
+                '/api/dining-sessions?page=0&roomId=room-1&status=CLOSED&date=2026-12-19',
+            ),
+        );
+        filtered.flush(page([{ ...open, id: 'old', status: 'CLOSED' }], 1, 2));
+        await settle();
+
+        button('Gäste platzieren').click();
+        fixture.detectChanges();
+        setValue('#session-table', 'table-1');
+        submit('Sitzungsdaten');
+        const create = await vi.waitFor(() => http.expectOne('/api/dining-sessions'));
+        create.flush(open);
+        flushReload(await requestsOfReload('page=0&roomId=room-1&status=OPEN'), page([open]));
+        const current = await vi.waitFor(() =>
+            http.expectOne('/api/dining-sessions/session-1/access-token'),
+        );
+        current.flush(token);
+        await settle();
+
+        expect(root.querySelectorAll('.qr-code img')).toHaveLength(1);
+        // The filter fields show what the list now contains; the room still fits the new visit.
+        expect(root.querySelector<HTMLSelectElement>('#session-filter-status')!.value).toBe('OPEN');
+        expect(root.querySelector<HTMLSelectElement>('#session-filter-room')!.value).toBe('room-1');
+        expect(root.querySelector<HTMLInputElement>('#session-filter-date')!.value).toBe('');
+    });
+
     it('shows the QR code of a visit on request and replaces it with a new one', async () => {
         await answerReload(page([open]));
         expect(root.querySelector('img')).toBeNull();
