@@ -1,5 +1,6 @@
 package de.oth.swgigbackend.menu.application;
 
+import de.oth.swgigbackend.allergen.application.AllergenService;
 import de.oth.swgigbackend.menu.api.dto.GuestMenuResponse;
 import de.oth.swgigbackend.menu.api.dto.GuestMenuResponse.CategorySection;
 import de.oth.swgigbackend.menu.api.dto.GuestMenuResponse.MenuHeader;
@@ -18,6 +19,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 import static java.util.stream.Collectors.groupingBy;
@@ -31,26 +33,29 @@ public class GuestMenuService {
     private final MenuService menuService;
     private final MenuCategoryRepository menuCategories;
     private final ProductService productService;
+    private final AllergenService allergenService;
 
     public GuestMenuService(MenuService menuService, MenuCategoryRepository menuCategories,
-                            ProductService productService) {
+                            ProductService productService, AllergenService allergenService) {
         this.menuService = menuService;
         this.menuCategories = menuCategories;
         this.productService = productService;
+        this.allergenService = allergenService;
     }
 
     @Transactional(readOnly = true)
-    public GuestMenuResponse getCurrentMenu(Pageable requestedPage, UUID expectedMenuId) {
+    public GuestMenuResponse getCurrentMenu(Pageable requestedPage, UUID expectedMenuId, Set<UUID> excludedAllergenIds) {
         // Use the same restaurant time for the menu and all of its category windows.
-        return getCurrentMenu(requestedPage, expectedMenuId, LocalDateTime.now(RESTAURANT_ZONE));
+        return getCurrentMenu(requestedPage, expectedMenuId, excludedAllergenIds, LocalDateTime.now(RESTAURANT_ZONE));
     }
 
-    GuestMenuResponse getCurrentMenu(Pageable requestedPage, UUID expectedMenuId, LocalDateTime now) {
+    GuestMenuResponse getCurrentMenu(Pageable requestedPage, UUID expectedMenuId, Set<UUID> excludedAllergenIds,
+                                     LocalDateTime now) {
         var page = PageRequest.of(requestedPage.getPageNumber(),
                 Math.min(requestedPage.getPageSize(), MAX_CATEGORIES_PER_PAGE));
 
         return menuService.findActiveMenu(now)
-                .map(servingMenu -> menuPage(servingMenu, now, page, expectedMenuId))
+                .map(servingMenu -> menuPage(servingMenu, now, page, expectedMenuId, excludedAllergenIds))
                 .orElseGet(() -> response(null, Page.empty(page.first())));
     }
 
@@ -65,7 +70,7 @@ public class GuestMenuService {
     }
 
     private GuestMenuResponse menuPage(MenuService.ServingMenu servingMenu, LocalDateTime now, PageRequest page,
-                                       UUID expectedMenuId) {
+                                       UUID expectedMenuId, Set<UUID> excludedAllergenIds) {
         var menu = servingMenu.menu();
 
         // Only visible categories count towards the page size and total.
@@ -83,9 +88,10 @@ public class GuestMenuService {
         // Keep Spring's page metadata while exposing the categories in a separate response field.
         var assignments = new PageImpl<>(visibleCategories.subList(from, to), actualPage, visibleCategories.size());
 
-        // Load all products for the selected category page in one query.
+        // Load matching products for the selected category page in one query.
         var categoryIds = assignments.stream().map(assignment -> assignment.getCategory().getId()).toList();
-        var productsByCategory = productService.getActiveProductsByCategoryIds(categoryIds).stream()
+        var productsByCategory = productService.getActiveProductsByCategoryIds(categoryIds, excludedAllergenIds)
+                .stream()
                 .collect(groupingBy(product -> product.getCategory().getId()));
 
         // Build one section per category with its products, keeping categories with no products on the page.
@@ -113,7 +119,9 @@ public class GuestMenuService {
         return window.contains(startDate, now);
     }
 
-    private static GuestMenuResponse response(MenuHeader menu, Page<CategorySection> categories) {
-        return new GuestMenuResponse(menu, categories.getContent(), new PagedModel<>(categories).getMetadata());
+    private GuestMenuResponse response(MenuHeader menu, Page<CategorySection> categories) {
+        // Every page offers the full catalogue so guests can adjust their filters at any time.
+        return new GuestMenuResponse(menu, categories.getContent(), new PagedModel<>(categories).getMetadata(),
+                allergenService.getAllergens());
     }
 }

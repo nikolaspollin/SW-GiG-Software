@@ -10,7 +10,8 @@ import java.math.BigDecimal;
 import java.util.List;
 import java.util.UUID;
 
-public record GuestMenuResponse(MenuHeader menu, List<CategorySection> categories, PageMetadata page) {
+public record GuestMenuResponse(MenuHeader menu, List<CategorySection> categories, PageMetadata page,
+                                List<AllergenResponse> allergenOptions) {
 
     public record MenuHeader(UUID id, String name) {
         public static MenuHeader from(Menu menu) {

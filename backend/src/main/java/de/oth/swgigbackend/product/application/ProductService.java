@@ -66,10 +66,15 @@ public class ProductService {
     }
 
     @Transactional(readOnly = true)
-    public List<Product> getActiveProductsByCategoryIds(Collection<UUID> categoryIds) {
+    public List<Product> getActiveProductsByCategoryIds(Collection<UUID> categoryIds, Set<UUID> excludedAllergenIds) {
         if (categoryIds.isEmpty()) return List.of();
 
         // Include unavailable products so guests can still see them on the menu.
+        if (!excludedAllergenIds.isEmpty()) {
+            return productRepository.findProductsExcludingAllergens(
+                    categoryIds, LifecycleStatus.ACTIVE, excludedAllergenIds);
+        }
+
         return productRepository.findAllByCategoryIdInAndLifecycleStatusOrderByNameAscIdAsc(
                 categoryIds, LifecycleStatus.ACTIVE);
     }
