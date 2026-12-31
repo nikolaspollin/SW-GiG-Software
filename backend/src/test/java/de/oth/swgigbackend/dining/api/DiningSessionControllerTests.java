@@ -207,6 +207,39 @@ class DiningSessionControllerTests {
     }
 
     @Test
+    void seatingGuestsWhileTheirTableIsEditedNeverDeadlocks() throws Exception {
+        var hall = roomId("Saal");
+        // Several rounds, because the two requests do not overlap in the same way every time.
+        for (int round = 0; round < 10; round++) {
+            var table = tableId(hall, "T" + round, 4);
+            var start = new CountDownLatch(1);
+            Callable<Integer> seatGuests = () -> {
+                start.await();
+                return mvc.perform(post("/dining-sessions").with(user("service@test.local").roles("SERVICE"))
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(json.writeValueAsString(new SessionOpenRequest(table, 4))))
+                        .andReturn().getResponse().getStatus();
+            };
+            var fewerSeats = new TableUpdateRequest(0L, "T" + round, 2, true);
+            Callable<Integer> removeSeats = () -> {
+                start.await();
+                return mvc.perform(put("/rooms/{roomId}/tables/{tableId}", hall, table)
+                                .with(user("manager@test.local").roles("MANAGER"))
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(json.writeValueAsString(fewerSeats)))
+                        .andReturn().getResponse().getStatus();
+            };
+            try (var executor = Executors.newFixedThreadPool(2)) {
+                var seated = executor.submit(seatGuests);
+                var edited = executor.submit(removeSeats);
+                start.countDown();
+                // Whoever comes first wins, the other one gets a readable error.
+                assertThat(List.of(seated.get(), edited.get())).isIn(List.of(201, 409), List.of(400, 200));
+            }
+        }
+    }
+
+    @Test
     void searchesSessionsByRoomTableStatusAndDateNewestFirst() throws Exception {
         var hall = roomId("Saal");
         var terrace = roomId("Terrasse");

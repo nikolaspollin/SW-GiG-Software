@@ -37,7 +37,8 @@ public interface DiningTableRepository extends JpaRepository<DiningTable, UUID> 
     Page<DiningTable> search(UUID roomId, Integer minCapacity, Boolean active, Pageable pageable);
 
     // Serializes everything that depends on the table's current state, e.g. two staff opening it at once.
+    // No join fetch: it would lock the room too, after the table. Table edits lock the room first, so both could deadlock.
     @Lock(LockModeType.PESSIMISTIC_WRITE)
-    @Query("select t from DiningTable t join fetch t.room where t.id = :id")
+    @Query("select t from DiningTable t where t.id = :id")
     Optional<DiningTable> findByIdForUpdate(UUID id);
 }
