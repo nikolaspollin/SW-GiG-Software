@@ -131,6 +131,11 @@
                                 </div>
                             }
                         </dl>
+                        <app-extra-list label="Eigene Extras" [extras]="product.extras" />
+                        <app-extra-list
+                            label="Extras aus der Kategorie"
+                            [extras]="product.category.extras"
+                        />
                         @if (product.lifecycleStatus === 'ARCHIVED') {
                             <p class="muted archived-note">
                                 Archivierte Produkte können nicht mehr bearbeitet werden.

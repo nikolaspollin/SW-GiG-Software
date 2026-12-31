@@ -1,4 +1,5 @@
 import { Component, computed, ElementRef, inject, viewChild, viewChildren } from '@angular/core';
+import { ExtraList } from '../shared/extras/extra-list';
 import { STATUS_LABELS } from '../shared/lifecycle-status';
 import { DeleteDialog } from '../shared/management/delete-dialog/delete-dialog';
 import { ManagementPage } from '../shared/management/management-page';
@@ -10,7 +11,7 @@ import { CategoryEditor } from './editor/category-editor';
 // Supplies category-specific rules and presentation to the shared management workflow.
 @Component({
     selector: 'app-category-page',
-    imports: [CategoryEditor, CategoryUsage, DeleteDialog],
+    imports: [CategoryEditor, CategoryUsage, DeleteDialog, ExtraList],
     templateUrl: './category-page.html',
     styleUrl: '../shared/styles/management-page.css',
 })

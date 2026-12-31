@@ -1,0 +1,12 @@
+<p class="extra-list-label">{{ label() }}</p>
+<ul role="list" [attr.aria-label]="label()">
+    @for (extra of extras(); track extra.id) {
+        <li>
+            <strong class="extra-name">{{ extra.name }}</strong>
+            <span class="extra-details">
+                <span class="extra-price">+{{ formatPrice(extra.surcharge) }}</span>
+                <span class="extra-limit">Max. {{ extra.maximumQuantity }} pro Portion</span>
+            </span>
+        </li>
+    }
+</ul>

@@ -133,26 +133,11 @@
             </fieldset>
         }
 
-        @if (inheritedExtras().length) {
-            <fieldset class="inherited-extras">
-                <legend>Extras aus der Kategorie</legend>
-                <ul role="list">
-                    @for (extra of inheritedExtras(); track extra.id) {
-                        <li>
-                            <strong class="inherited-extra-name">{{ extra.name }}</strong>
-                            <span class="inherited-extra-details">
-                                <span class="inherited-extra-price">
-                                    {{ formatPrice(extra.surcharge) }}
-                                </span>
-                                <span class="inherited-extra-limit">
-                                    Max. {{ extra.maximumQuantity }} pro Portion
-                                </span>
-                            </span>
-                        </li>
-                    }
-                </ul>
-            </fieldset>
-        }
+        <app-extra-list
+            class="inherited-extras"
+            label="Extras aus der Kategorie"
+            [extras]="inheritedExtras()"
+        />
 
         <app-extra-fields
             title="Eigene Extras"

@@ -22,6 +22,7 @@ import type { Allergen } from '../../allergens/api/allergen-models';
 import type { CategoryResponse } from '../../categories/api/category-models';
 import { ExtraFields } from '../../shared/extras/extra-fields';
 import { extraSchema, toExtraRequests } from '../../shared/extras/extra-form';
+import { ExtraList } from '../../shared/extras/extra-list';
 import type { ExtraFormValues } from '../../shared/extras/extra-models';
 import type { ProductRequest, ProductResponse } from '../api/product-models';
 
@@ -38,7 +39,7 @@ interface ProductEditorValues extends Omit<
 
 @Component({
     selector: 'app-product-editor',
-    imports: [ExtraFields, FormField],
+    imports: [ExtraFields, ExtraList, FormField],
     templateUrl: './product-editor.html',
     styleUrls: ['../../shared/styles/management-editor.css', './product-editor.css'],
 })
@@ -51,10 +52,6 @@ export class ProductEditor {
     readonly saved = output<ProductRequest>();
     readonly cancelled = output<void>();
     private readonly heading = viewChild.required<ElementRef<HTMLElement>>('heading');
-    protected readonly formatPrice = new Intl.NumberFormat('de-DE', {
-        style: 'currency',
-        currency: 'EUR',
-    }).format;
 
     readonly attempted = linkedSignal({ source: this.initial, computation: () => false });
 

@@ -14,7 +14,7 @@ const category: CategoryResponse = {
     displayName: 'Getränke',
     internalName: 'drinks',
     lifecycleStatus: 'ACTIVE',
-    extras: [],
+    extras: [{ id: 'syrup', name: 'Vanillesirup', surcharge: 0.5, maximumQuantity: 2 }],
 };
 
 const milk = { id: 'milk', name: 'Milch' };
@@ -28,7 +28,7 @@ const coffee: ProductResponse = {
     available: false,
     category,
     allergens: [milk],
-    extras: [],
+    extras: [{ id: 'shot', name: 'Espresso-Shot', surcharge: 1, maximumQuantity: 1 }],
 };
 
 describe('ProductPage integration', () => {
@@ -109,6 +109,14 @@ describe('ProductPage integration', () => {
         expect(active.querySelector('app-allergen-pills')?.textContent).toContain('Milch');
         expect(archived.querySelector('.badge')?.textContent?.trim()).toBe('Archiviert');
         expect(archived.querySelector('button')).toBeNull();
+
+        // Own and inherited extras appear under their respective labels.
+        const ownExtras = active.querySelector('app-extra-list ul[aria-label="Eigene Extras"]');
+        const inheritedExtras = active.querySelector(
+            'app-extra-list ul[aria-label="Extras aus der Kategorie"]',
+        );
+        expect(ownExtras?.textContent).toContain('Espresso-Shot');
+        expect(inheritedExtras?.textContent).toContain('Vanillesirup');
     });
 
     // Service staff get the active catalog, including sold-out products, with one action per card.
@@ -124,6 +132,11 @@ describe('ProductPage integration', () => {
         http.expectNone('/api/allergens');
         expect(root.querySelector('.page-header button.primary')).toBeNull();
         expect(root.querySelector('app-allergen-pills')?.textContent).toContain('Milch');
+
+        // The service view also shows both lists of extras.
+        const [ownExtras, inheritedExtras] = root.querySelectorAll('article app-extra-list');
+        expect(ownExtras?.textContent).toContain('Espresso-Shot');
+        expect(inheritedExtras?.textContent).toContain('Vanillesirup');
 
         const [action] = root.querySelectorAll<HTMLButtonElement>('article button');
         expect(root.querySelectorAll('article button')).toHaveLength(1);

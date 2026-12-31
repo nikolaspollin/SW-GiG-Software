@@ -74,9 +74,12 @@ describe('CategoryPage integration', () => {
     // Internal names and lifecycle labels remain visible
     // Archived categories offer no actions.
     it('shows category names and status in sorted order and keeps archives read-only', async () => {
-        // Mock loaded categories
+        // Load one category with an extra and one archived category without extras.
         await load([
-            category,
+            {
+                ...category,
+                extras: [{ id: 'lemon', name: 'Zitrone', surcharge: 0.5, maximumQuantity: 2 }],
+            },
             {
                 id: 'archived',
                 displayName: 'Desserts',
@@ -94,6 +97,13 @@ describe('CategoryPage integration', () => {
         expect(active.querySelector('h3')?.textContent).toBe('Getränke');
         expect(active.querySelector('dd')?.textContent).toBe('drinks');
         expect(active.querySelector('.badge')?.textContent).toBe('Aktiv');
+
+        // The extra shows its surcharge and maximum quantity on the category card.
+        const extra = active.querySelector('app-extra-list li');
+        expect(extra?.textContent).toContain('Zitrone');
+        expect(extra?.textContent).toContain('+0,50');
+        expect(extra?.textContent).toContain('Max. 2 pro Portion');
+        expect(archived.querySelector('app-extra-list[hidden]')).not.toBeNull();
     });
 
     it('loads menu usage for an archived category on demand and lets the user retry', async () => {

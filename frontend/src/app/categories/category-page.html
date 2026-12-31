@@ -62,6 +62,7 @@
                             <dt>Interner Name</dt>
                             <dd>{{ category.internalName }}</dd>
                         </dl>
+                        <app-extra-list label="Extras" [extras]="category.extras" />
                         <app-category-usage [categoryId]="category.id" kind="menus" />
                         <app-category-usage [categoryId]="category.id" kind="products" />
                         @if (category.lifecycleStatus === 'ARCHIVED') {
