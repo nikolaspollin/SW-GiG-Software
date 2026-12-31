@@ -76,7 +76,7 @@ async function placeServiceOrder(request: APIRequestContext, productId: string) 
 }
 
 test('manager creates, views, edits, searches and deletes reports', async ({ page, request }) => {
-    await placeGuestOrder(request, 'demo-table-1', menu!.pasta);
+    await placeGuestOrder(request, 'demo-table-2', menu!.pasta);
     await placeServiceOrder(request, menu!.water);
     const date = today();
     const suffix = Date.now();
@@ -90,13 +90,14 @@ test('manager creates, views, edits, searches and deletes reports', async ({ pag
     await expect(page.getByRole('heading', { name: 'Auswertungen', level: 1 })).toBeVisible();
     await expectNoAccessibilityViolations(page);
 
-    // Create a report for today with the QR source filter.
+    // Other tables may already have orders with extras.
     await page.getByRole('button', { name: 'Neue Auswertung' }).click();
     const editor = page.getByRole('form', { name: 'Auswertung' });
     await expect(page.getByRole('heading', { name: 'Neue Auswertung' })).toBeFocused();
     await editor.getByLabel('Name', { exact: true }).fill(reportName);
     await editor.getByLabel('Von', { exact: true }).fill(date);
     await editor.getByLabel('Bis', { exact: true }).fill(date);
+    await editor.getByLabel('Tisch (optional)').fill('Tisch 2');
     await editor.getByLabel('Quelle (optional)').selectOption('QR');
     await expectNoAccessibilityViolations(page);
     await editor.getByRole('button', { name: 'Auswertung speichern' }).click();
@@ -119,7 +120,7 @@ test('manager creates, views, edits, searches and deletes reports', async ({ pag
     await expect(detail.getByText('Keine Daten im gewählten Zeitraum.')).toHaveCount(0);
     await expectNoAccessibilityViolations(page);
 
-    // Close the detail, edit the name and add a table filter.
+    // Close the detail, edit the name and change the table filter.
     await detail.getByRole('button', { name: 'Schließen' }).click();
     await expect(detail).toHaveCount(0);
     await card.getByRole('button', { name: `${reportName} bearbeiten` }).click();
