@@ -7,7 +7,7 @@ import { AuthService } from '../auth/auth-service';
 import { CategoryApi } from '../categories/api/category-api';
 import type { CategoryResponse } from '../categories/api/category-models';
 import { AllergenPills } from '../shared/allergens/allergen-pills';
-import { ExtraList } from '../shared/extras/extra-list';
+import { ExtraList } from '../shared/extras/extra-list/extra-list';
 import { STATUS_LABELS } from '../shared/lifecycle-status';
 import { DeleteDialog } from '../shared/management/delete-dialog/delete-dialog';
 import { ManagementPage } from '../shared/management/management-page';

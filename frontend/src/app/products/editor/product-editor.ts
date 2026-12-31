@@ -20,9 +20,9 @@ import {
 } from '@angular/forms/signals';
 import type { Allergen } from '../../allergens/api/allergen-models';
 import type { CategoryResponse } from '../../categories/api/category-models';
-import { ExtraFields } from '../../shared/extras/extra-fields';
+import { ExtraFields } from '../../shared/extras/extra-fields/extra-fields';
 import { extraSchema, toExtraRequests } from '../../shared/extras/extra-form';
-import { ExtraList } from '../../shared/extras/extra-list';
+import { ExtraList } from '../../shared/extras/extra-list/extra-list';
 import type { ExtraFormValues } from '../../shared/extras/extra-models';
 import type { ProductRequest, ProductResponse } from '../api/product-models';
 

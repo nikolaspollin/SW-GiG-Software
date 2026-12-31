@@ -1,5 +1,5 @@
 import { Component, computed, ElementRef, inject, viewChild, viewChildren } from '@angular/core';
-import { ExtraList } from '../shared/extras/extra-list';
+import { ExtraList } from '../shared/extras/extra-list/extra-list';
 import { STATUS_LABELS } from '../shared/lifecycle-status';
 import { DeleteDialog } from '../shared/management/delete-dialog/delete-dialog';
 import { ManagementPage } from '../shared/management/management-page';

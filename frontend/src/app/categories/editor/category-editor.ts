@@ -8,7 +8,7 @@ import {
     viewChild,
 } from '@angular/core';
 import { applyEach, form, FormField, maxLength, required, validate } from '@angular/forms/signals';
-import { ExtraFields } from '../../shared/extras/extra-fields';
+import { ExtraFields } from '../../shared/extras/extra-fields/extra-fields';
 import { extraSchema, toExtraRequests } from '../../shared/extras/extra-form';
 import type { ExtraFormValues } from '../../shared/extras/extra-models';
 import { CategoryRequest, CategoryResponse } from '../api/category-models';

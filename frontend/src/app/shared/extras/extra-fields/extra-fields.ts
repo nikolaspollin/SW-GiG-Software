@@ -9,14 +9,14 @@ import {
     viewChildren,
 } from '@angular/core';
 import { FormField, type FieldTree } from '@angular/forms/signals';
-import type { ExtraFormValues } from './extra-models';
+import type { ExtraFormValues } from '../extra-models';
 
 /** Edits the parent form's own extras so they are saved together with its other fields. */
 @Component({
     selector: 'app-extra-fields',
     imports: [FormField],
     templateUrl: './extra-fields.html',
-    styleUrls: ['../styles/management-editor.css', './extra-fields.css'],
+    styleUrls: ['../../styles/management-editor.css', './extra-fields.css'],
 })
 
 export class ExtraFields {
