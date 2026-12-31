@@ -142,7 +142,7 @@ public class PreparationBatchService {
     private List<Candidate> candidates(UUID stationId, List<PreparationTicket> queue) {
         var result = new ArrayList<Candidate>();
         for (var ticket : queue) {
-            if (!waitingAt(ticket, stationId)) continue;
+            if (!waitingAt(ticket, stationId) || ticket.getShortage() != null) continue;
             for (var item : ticket.getItems()) {
                 if (StringUtils.hasText(item.note()) || StringUtils.hasText(item.extras())) continue;
                 var entry = new Item(ticket.getId(), item.orderItemId(), item.quantity(), ticket.getTableName());

@@ -17,10 +17,13 @@ import {
 } from 'rxjs';
 import { PreparationApi, preparationErrorMessage } from './preparation-api';
 import { PreparationBatches } from './preparation-batches';
+import { ShortageInbox } from './shortage-inbox';
 import { TicketAmendment } from './ticket-amendment';
 import {
     QueueAccess,
     QueueStation,
+    Shortage,
+    ShortageInput,
     StationAmendment,
     Ticket,
     TicketApi,
@@ -28,13 +31,21 @@ import {
     TicketPage,
     TicketStatus,
 } from './ticket-api';
+import { TicketShortage } from './ticket-shortage';
 
 const EMPTY_FILTERS: TicketFilters = { tableName: '', status: 'OPEN', from: '', until: '' };
 
 /** Kitchen and bar work on their own queues. Service sees the ready tickets together. */
 @Component({
     selector: 'app-preparation-tickets-page',
-    imports: [DatePipe, FormField, PreparationBatches, TicketAmendment],
+    imports: [
+        DatePipe,
+        FormField,
+        PreparationBatches,
+        ShortageInbox,
+        TicketAmendment,
+        TicketShortage,
+    ],
     templateUrl: './preparation-tickets-page.html',
     styleUrls: ['../shared/styles/management-page.css', './preparation-tickets-page.css'],
 })
@@ -244,6 +255,14 @@ export class PreparationTicketsPage {
 
     cancel(id: string, reason: string) {
         this.save(this.api.cancel(id, reason.trim()), 'Auftrag storniert.');
+    }
+
+    report(ticket: Ticket, data: ShortageInput) {
+        this.save(this.api.report(ticket, data), 'Meldung an den Service gesendet.');
+    }
+
+    withdraw(report: Shortage) {
+        this.save(this.api.withdraw(report), 'Meldung zurückgezogen.');
     }
 
     reassign(id: string, stationId: string) {

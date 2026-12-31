@@ -91,6 +91,10 @@ public class PreparationTicketService {
                 .filter(station -> permittedTypes.contains(station.getType())).toList();
     }
 
+    public Set<UUID> assignedStationIds(StaffUserDetails user) {
+        return user == null ? Set.of() : stations.assignedStationIds(user.getId());
+    }
+
     @Transactional(readOnly = true)
     public PreparationTicketResponse.OpenQueue open(UUID stationId, Set<Type> permittedTypes, StaffUserDetails user) {
         var station = requireStation(stationId, permittedTypes);
@@ -193,6 +197,13 @@ public class PreparationTicketService {
         var ticket = tickets.findByIdForUpdate(id).orElseThrow(() ->
                 new ResponseStatusException(HttpStatus.NOT_FOUND, "Der Auftrag wurde nicht gefunden."));
         requireAccess(ticket.getStation(), permittedTypes);
+        return ticket;
+    }
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    public PreparationTicket lockAssigned(UUID ticketId, StaffUserDetails user) {
+        var ticket = requireTicket(ticketId, EnumSet.allOf(Type.class));
+        requireAssigned(ticket, user);
         return ticket;
     }
 

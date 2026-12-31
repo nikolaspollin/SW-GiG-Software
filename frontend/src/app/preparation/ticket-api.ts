@@ -1,6 +1,6 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { inject, Service } from '@angular/core';
-import { catchError, of, switchMap } from 'rxjs';
+import { catchError, map, of, switchMap } from 'rxjs';
 import type { Station, StationPage } from './preparation-api';
 
 export type TicketStatus = 'QUEUED' | 'IN_PROGRESS' | 'READY' | 'DELIVERED' | 'CANCELLED';
@@ -10,6 +10,7 @@ export interface QueueStation extends Pick<
     'id' | 'name' | 'type' | 'active' | 'acceptingOrders'
 > {
     canPrepare: boolean;
+    assigned: boolean;
 }
 
 export interface QueueAccess {
@@ -28,6 +29,7 @@ export interface Ticket {
     status: TicketStatus;
     urgent: boolean;
     cancellationReason: string | null;
+    shortage: Shortage | null;
     items: {
         orderItemId: string;
         productId: string;
@@ -36,6 +38,33 @@ export interface Ticket {
         extras: string | null;
         note: string | null;
     }[];
+}
+
+export interface ShortageInput {
+    reason: string;
+    itemIds: string[];
+}
+
+export interface Shortage {
+    id: string;
+    version: number;
+    ticketId: string;
+    tableName: string;
+    stationName: string;
+    reason: string;
+    items: {
+        itemId: string;
+        productName: string;
+        quantity: number;
+        remaining: number;
+        extras: string | null;
+        note: string | null;
+    }[];
+    reportedBy: string;
+    reportedAt: string;
+    status: 'OPEN' | 'WITHDRAWN' | 'RESUMED' | 'CORRECTED';
+    decidedBy: string | null;
+    decidedAt: string | null;
 }
 
 export interface StationAmendment {
@@ -88,6 +117,36 @@ export class TicketApi {
         if (filters.from) params = params.set('from', new Date(filters.from).toISOString());
         if (filters.until) params = params.set('until', new Date(filters.until).toISOString());
         return this.http.get<TicketPage>(this.root, { params });
+    }
+
+    shortages(params: { tableName: string; status: string; sort: string; page: number }) {
+        return this.http.get<{ content: Shortage[]; page: StationPage['page'] }>(
+            `${this.root}/shortages`,
+            { params },
+        );
+    }
+
+    report(ticket: Ticket, body: ShortageInput) {
+        const url = `${this.root}/${ticket.id}/shortages`;
+        const current = ticket.shortage;
+        return current
+            ? this.http.put<void>(`${url}/${current.id}`, body, {
+                  params: { version: current.version },
+              })
+            : this.http.post<Shortage>(url, body).pipe(map(() => undefined));
+    }
+
+    withdraw({ ticketId, id, version }: Shortage) {
+        return this.http.delete<void>(`${this.root}/${ticketId}/shortages/${id}`, {
+            params: { version },
+        });
+    }
+
+    decide({ id, version }: Shortage, remaining: Record<string, number>) {
+        return this.http.post<void>(`${this.root}/shortages/${id}/decision`, {
+            version,
+            remaining,
+        });
     }
 
     // Corrections of started tickets that this station has to decide

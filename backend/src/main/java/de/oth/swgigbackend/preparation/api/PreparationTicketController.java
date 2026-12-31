@@ -42,7 +42,7 @@ import java.util.UUID;
 @PreAuthorize("isAuthenticated()")
 public class PreparationTicketController {
     public record QueueStation(UUID id, String name, Type type, boolean active, boolean acceptingOrders,
-                               boolean canPrepare) {}
+                               boolean canPrepare, boolean assigned) {}
     public record QueueAccess(List<QueueStation> stations, boolean manager, boolean service) {}
     public record StatusRequest(@NotNull Status status) {}
     public record OrderProgress(PreparationTicketService.OrderStatus status) {}
@@ -57,14 +57,15 @@ public class PreparationTicketController {
     }
 
     @GetMapping("/stations")
-    public QueueAccess stations(HttpServletRequest user) {
+    public QueueAccess stations(HttpServletRequest user, @AuthenticationPrincipal StaffUserDetails staff) {
         var types = stationTypes(user);
         boolean manager = user.isUserInRole("MANAGER");
         boolean service = user.isUserInRole("SERVICE");
         if (types.isEmpty() && !manager && !service) throw forbidden();
+        var assigned = tickets.assignedStationIds(staff);
         var stations = tickets.listStations(manager ? EnumSet.allOf(Type.class) : types).stream()
                 .map(s -> new QueueStation(s.getId(), s.getName(), s.getType(), s.isActive(),
-                        s.isAcceptingOrders(), types.contains(s.getType()))).toList();
+                        s.isAcceptingOrders(), types.contains(s.getType()), assigned.contains(s.getId()))).toList();
         return new QueueAccess(stations, manager, service);
     }
 

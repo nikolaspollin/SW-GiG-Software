@@ -65,6 +65,7 @@ export class PreparationBatches {
     itemStatus(batch: Batch, item: BatchItem) {
         const ticket = this.queue().get(item.ticketId);
         if (!ticket || !this.matches(batch, item)) return 'Geändert oder nicht mehr offen';
+        if (ticket.shortage) return 'Zutat fehlt';
         if (ticket.status === 'READY') return 'Servierbereit';
         if (ticket.status === 'IN_PROGRESS') return 'In Arbeit';
         return ticket.urgent ? 'Eilig' : 'Wartet';
@@ -73,9 +74,10 @@ export class PreparationBatches {
     canApprove(batch: Batch) {
         return (
             batch.items.length <= this.station().capacity &&
-            batch.items.every(
-                (i) => this.queue().get(i.ticketId)?.status === 'QUEUED' && this.matches(batch, i),
-            )
+            batch.items.every((i) => {
+                const ticket = this.queue().get(i.ticketId);
+                return ticket?.status === 'QUEUED' && !ticket.shortage && this.matches(batch, i);
+            })
         );
     }
 

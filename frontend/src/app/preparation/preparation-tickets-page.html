@@ -47,6 +47,9 @@
                 }
             </div>
         }
+        @if (!station() && user.service) {
+            <app-shortage-inbox />
+        }
         @if (station() || user.service) {
             <form class="filters" (submit)="$event.preventDefault(); search()">
                 <label>Tisch <input type="search" [formField]="filterForm.tableName" /></label>
@@ -183,7 +186,7 @@
                         @if (ticket.cancellationReason) {
                             <p>Stornogrund · {{ ticket.cancellationReason }}</p>
                         }
-                        @let queued = ticket.status === 'QUEUED';
+                        @let queued = ticket.status === 'QUEUED' && !ticket.shortage;
                         @let preparing = ticket.status === 'IN_PROGRESS';
                         @let disabled = busy() || !!loadError();
                         @for (amendment of amendmentsOf(ticket); track amendment.id) {
@@ -192,6 +195,21 @@
                                 [disabled]="disabled"
                                 (approved)="approve(amendment)"
                                 (rejected)="reject(amendment, $event)"
+                            />
+                        }
+                        @if (ticket.shortage; as report) {
+                            <p><strong>Wartet auf den Service</strong> · {{ report.reason }}</p>
+                        }
+                        @if (
+                            ticket.status === 'QUEUED' &&
+                            station()?.canPrepare &&
+                            station()?.assigned
+                        ) {
+                            <app-ticket-shortage
+                                [ticket]="ticket"
+                                [disabled]="disabled"
+                                (reported)="report(ticket, $event)"
+                                (withdrawn)="withdraw($event)"
                             />
                         }
                         @let priorityLabel =

@@ -3,6 +3,7 @@ package de.oth.swgigbackend.order;
 import com.jayway.jsonpath.JsonPath;
 import de.oth.swgigbackend.category.domain.Category;
 import de.oth.swgigbackend.category.persistence.CategoryRepository;
+import de.oth.swgigbackend.preparation.application.PreparationBatchService;
 import de.oth.swgigbackend.preparation.application.PreparationTicketService;
 import de.oth.swgigbackend.preparation.application.ProductionNotificationService.AmendmentDecided;
 import de.oth.swgigbackend.preparation.domain.PreparationItem;
@@ -14,6 +15,7 @@ import de.oth.swgigbackend.preparation.domain.RoutingRule;
 import de.oth.swgigbackend.preparation.persistence.PreparationStationRepository;
 import de.oth.swgigbackend.preparation.persistence.PreparationTicketRepository;
 import de.oth.swgigbackend.preparation.persistence.RoutingRuleRepository;
+import de.oth.swgigbackend.preparation.persistence.ShortageRepository;
 import de.oth.swgigbackend.product.domain.Product;
 import de.oth.swgigbackend.product.persistence.ProductRepository;
 import de.oth.swgigbackend.security.StaffUserDetails;
@@ -39,6 +41,7 @@ import java.util.EnumSet;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Stream;
 
@@ -75,7 +78,9 @@ class AmendmentIntegrationTests {
     @Autowired private OrderRepository orders;
     @Autowired private AmendmentRepository amendments;
     @Autowired private PreparationTicketService ticketService;
+    @Autowired private PreparationBatchService batches;
     @Autowired private PreparationTicketRepository tickets;
+    @Autowired private ShortageRepository shortages;
     @Autowired private RoutingRuleRepository rules;
     @Autowired private PreparationStationRepository stations;
     @Autowired private ProductRepository products;
@@ -95,6 +100,7 @@ class AmendmentIntegrationTests {
         amendments.deleteAll();
         orders.deleteAll();
         tickets.deleteAll();
+        shortages.deleteAll();
         rules.deleteAllInBatch();
         stations.deleteAll();
         products.deleteAllInBatch();
@@ -499,6 +505,122 @@ class AmendmentIntegrationTests {
         mvc.perform(get("/service/amendments?status=UNKNOWN")).andExpect(status().isBadRequest());
         mvc.perform(get("/service/amendments?from=2026-12-24T00:00:00Z&until=2026-12-23T00:00:00Z"))
                 .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void holdsOnlyTheReportedTicketAndCorrectsTheOrderOnce() throws Exception {
+        var order = order(TABLE, pasta, pizza, water);
+        var path = "/preparation-tickets/" + ticket(kitchen, order).getId();
+        var item = itemId(order, "Pasta");
+        var id = id(report(path, item).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.items[0].productName").value("Pasta")));
+        report(path, item).andExpect(status().isConflict());
+        mvc.perform(put(path + "/status").with(staff("KITCHEN")).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"status\":\"IN_PROGRESS\"}")).andExpect(status().isConflict());
+        mvc.perform(delete(path).with(staff("KITCHEN")).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"reason\":\"Fehlt\"}")).andExpect(status().isConflict());
+        amend(order, "Fehlt", change(order, "Pasta", 0, null)).andExpect(status().isConflict());
+        advance(bar, order, Status.IN_PROGRESS);
+        mvc.perform(get("/preparation-tickets/shortages?tableName=tisch 1&status=OPEN").with(staff("SERVICE")))
+                .andExpect(jsonPath("$.content[0].id").value(id))
+                .andExpect(jsonPath("$.content[0].stationName").value("Küche"));
+        resolve(id, 0, "{\"%s\":0}".formatted(itemId(order, "Pizza"))).andExpect(status().isBadRequest());
+        resolve(id, 0, "{\"%s\":2}".formatted(item)).andExpect(status().isBadRequest());
+        resolve(id, 0, "{\"%s\":0}".formatted(item)).andExpect(status().isNoContent());
+        resolve(id, 0, "{}").andExpect(status().isConflict());
+        assertThat(amendments.count()).isEqualTo(1);
+        assertThat(ticketItems(kitchen, order)).extracting(PreparationItem::productName).containsExactly("Pizza");
+        mvc.perform(get(TABLE + "/orders")).andExpect(jsonPath("$[0].order.total").value(14.20));
+        mvc.perform(get("/preparation-tickets/shortages?status=CORRECTED").with(staff("SERVICE")))
+                .andExpect(jsonPath("$.content[0].items[0].remaining").value(0))
+                .andExpect(jsonPath("$.content[0].decidedBy").isNotEmpty())
+                .andExpect(jsonPath("$.content[0].decidedAt").isNotEmpty());
+        advance(kitchen, order, Status.IN_PROGRESS);
+        report(path, itemId(order, "Pizza")).andExpect(status().isConflict());
+    }
+
+    @Test
+    void requiresAssignmentAndRejectsStaleDecisionsAfterEditOrWithdrawal() throws Exception {
+        var order = order(TABLE, pasta, water);
+        var path = "/preparation-tickets/" + ticket(kitchen, order).getId();
+        var item = itemId(order, "Pasta");
+        report(path, itemId(order, "Mineralwasser")).andExpect(status().isBadRequest());
+        assign(kitchen);
+        report(path, item).andExpect(status().isForbidden());
+        assign(kitchen, "kitchen@gig.local");
+        var id = id(report(path, item));
+        mvc.perform(get("/preparation-tickets/shortages").with(staff("KITCHEN"))).andExpect(status().isForbidden());
+        mvc.perform(post("/preparation-tickets/shortages/" + id + "/decision").with(staff("KITCHEN"))
+                .contentType(MediaType.APPLICATION_JSON).content("{\"version\":0,\"remaining\":{}}"))
+                .andExpect(status().isForbidden());
+        var url = path + "/shortages/" + id + "?version=";
+        mvc.perform(put(url + 0).with(staff("KITCHEN")).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"reason\":\"Kein Mehl\",\"itemIds\":[\"" + item + "\"]}")).andExpect(status().isNoContent());
+        resolve(id, 0, "{}").andExpect(status().isConflict());
+        mvc.perform(delete(url + 1).with(staff("BAR"))).andExpect(status().isForbidden());
+        mvc.perform(delete(url + 1).with(staff("KITCHEN"))).andExpect(status().isNoContent());
+        var next = id(report(path, item));
+        resolve(id, 1, "{}").andExpect(status().isConflict());
+        mvc.perform(get("/preparation-tickets/shortages?size=1&sort=DESC").with(staff("SERVICE")))
+                .andExpect(jsonPath("$.content[0].id").value(next)).andExpect(jsonPath("$.page.totalPages").value(2));
+        resolve(next, 0, "{}").andExpect(status().isNoContent());
+        advance(kitchen, order, Status.IN_PROGRESS);
+        assertThat(amendments.count()).isZero();
+    }
+
+    @Test
+    void aPendingCorrectionCannotSilentlyOverrideTheHold() throws Exception {
+        var order = order(TABLE, pasta, water);
+        advance(bar, order, Status.IN_PROGRESS);
+        var pending = id(amend(order, "Weniger", change(order, "Pasta", 0, null),
+                change(order, "Mineralwasser", 0, null)));
+        var item = itemId(order, "Pasta");
+        var id = id(report("/preparation-tickets/" + ticket(kitchen, order).getId(), item));
+        approve(bar, "BAR", order, pending).andExpect(status().isConflict());
+        var remove = "{\"%s\":0}".formatted(item);
+        resolve(id, 0, remove).andExpect(status().isConflict());
+        mvc.perform(delete("/service/amendments/" + pending).with(staff("SERVICE"))).andExpect(status().isOk());
+        resolve(id, 0, remove).andExpect(status().isNoContent());
+        mvc.perform(get(TABLE + "/orders")).andExpect(jsonPath("$[0].order.total").value(3.20));
+    }
+
+    @Test
+    void onlyOneConcurrentDecisionCanRemoveTheLastItem() throws Exception {
+        var order = order(TABLE, pasta);
+        var item = itemId(order, "Pasta");
+        var id = id(report("/preparation-tickets/" + ticket(kitchen, order).getId(), item));
+        var remove = "{\"%s\":0}".formatted(item);
+        var other = new FutureTask<>(() -> resolve(id, 0, remove).andReturn().getResponse().getStatus());
+        Thread.startVirtualThread(other);
+        var status = resolve(id, 0, remove).andReturn().getResponse().getStatus();
+        assertThat(List.of(status, other.get(10, TimeUnit.SECONDS))).containsExactlyInAnyOrder(204, 409);
+        assertThat(amendments.count()).isEqualTo(1);
+        assertThat(ticket(kitchen, order).getStatus()).isEqualTo(Status.CANCELLED);
+    }
+
+    @Test
+    void excludesHeldTicketsFromNewAndExistingBatchSuggestions() throws Exception {
+        var order = order(TABLE, pasta);
+        order(OTHER_TABLE, pasta);
+        var cook = new StaffUserDetails(accounts.findByEmail("kitchen@gig.local").orElseThrow());
+        var station = kitchen.getId();
+        var draft = batches.create(station, cook, batches.options(station, cook).candidates());
+        report("/preparation-tickets/" + ticket(kitchen, order).getId(), itemId(order, "Pasta"))
+                .andExpect(status().isCreated());
+        assertThat(batches.options(station, cook).candidates()).isEmpty();
+        mvc.perform(post("/preparation-stations/" + station + "/batches/" + draft.id() + "/approve?version=0")
+                .with(user(cook))).andExpect(status().isConflict());
+    }
+
+    private ResultActions report(String path, String item) throws Exception {
+        return mvc.perform(post(path + "/shortages").with(staff("KITCHEN")).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"reason\":\"Zutat fehlt\",\"itemIds\":[\"" + item + "\"]}"));
+    }
+
+    private ResultActions resolve(String id, int version, String remaining) throws Exception {
+        return mvc.perform(post("/preparation-tickets/shortages/" + id + "/decision").with(staff("SERVICE"))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"version\":%d,\"remaining\":%s}".formatted(version, remaining)));
     }
 
     private void assertFound(String query, String... ids) throws Exception {

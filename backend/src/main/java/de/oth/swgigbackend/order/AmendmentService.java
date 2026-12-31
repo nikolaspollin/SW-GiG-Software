@@ -191,6 +191,9 @@ public class AmendmentService {
 
     private void applyIfApproved(OrderAmendment amendment, String author, Map<UUID, PreparationTicket> ticketByItem) {
         var affected = affectedTickets(amendment, ticketByItem);
+        if (affected.stream().anyMatch(ticket -> ticket.getShortage() != null)) {
+            throw conflict("Bitte zuerst die fehlende Zutat unter „Aufträge“ klären.");
+        }
         if (affected.stream().allMatch(ticket -> ticket.getStatus() == PreparationTicket.Status.QUEUED
                 || amendment.approvedTickets.contains(ticket.getId()))) {
             var changes = amendment.changes.stream().collect(Collectors.toMap(AmendmentChange::itemId,
