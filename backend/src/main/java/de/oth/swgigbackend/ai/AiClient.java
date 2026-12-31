@@ -1,5 +1,7 @@
 package de.oth.swgigbackend.ai;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
+import com.fasterxml.jackson.annotation.JsonProperty;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.MediaType;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
@@ -22,12 +24,15 @@ public class AiClient {
     private final String url;
     private final String token;
     private final String model;
+    private final String reasoningEffort;
 
     public AiClient(@Value("${gig.ai.url:}") String url, @Value("${gig.ai.token:}") String token,
-                    @Value("${gig.ai.model:}") String model) {
+                    @Value("${gig.ai.model:}") String model,
+                    @Value("${gig.ai.reasoning-effort:}") String reasoningEffort) {
         this.url = url;
         this.token = token;
         this.model = model;
+        this.reasoningEffort = reasoningEffort.strip();
         var requests = new JdkClientHttpRequestFactory(
                 HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(3)).build());
         requests.setReadTimeout(Duration.ofSeconds(20));
@@ -43,7 +48,9 @@ public class AiClient {
 
     private record Message(String role, String content) {}
 
-    private record Request(String model, List<Message> messages) {}
+    private record Request(String model, List<Message> messages,
+                           @JsonInclude(JsonInclude.Include.NON_EMPTY)
+                           @JsonProperty("reasoning_effort") String reasoningEffort) {}
 
     private record Choice(Message message) {}
 
@@ -54,8 +61,8 @@ public class AiClient {
         if (url.isBlank() || model.isBlank()) {
             throw new UnavailableException("Not configured");
         }
-        var answer = answer(send(new Request(model,
-                List.of(new Message("system", instructions), new Message("user", text)))));
+        var messages = List.of(new Message("system", instructions), new Message("user", text));
+        var answer = answer(send(new Request(model, messages, reasoningEffort)));
         if (answer == null || answer.isBlank()) {
             throw new UnavailableException("Empty answer");
         }
@@ -85,7 +92,7 @@ public class AiClient {
         if (response == null || response.choices() == null || response.choices().isEmpty()) {
             return null;
         }
-        var message = response.choices().getFirst().message();
-        return message == null ? null : message.content();
+        var choice = response.choices().getFirst();
+        return choice == null || choice.message() == null ? null : choice.message().content();
     }
 }

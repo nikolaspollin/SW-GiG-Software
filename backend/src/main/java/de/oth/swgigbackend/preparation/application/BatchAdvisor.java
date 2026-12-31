@@ -7,10 +7,10 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
 import java.util.UUID;
 
+/** Lets the model select items of one product without sharing names, notes or order IDs. */
 @Component
 public class BatchAdvisor {
     public record Candidate(Item item, UUID productId, String productName, long minutes, boolean urgent) {}
@@ -29,20 +29,17 @@ public class BatchAdvisor {
                     "Für eine Gruppe braucht die Station mindestens zwei passende Positionen und eine Kapazität ab zwei.");
         }
 
-        // Keep table names, order IDs and guest notes out of the prompt.
-        var products = new HashMap<UUID, Integer>();
-        var rows = new StringBuilder("row,product,quantity,minutes,urgent\n");
+        var rows = new StringBuilder();
         int row = 0;
         for (var c : candidates) {
-            int product = products.computeIfAbsent(c.productId(), key -> products.size() + 1);
-            rows.append(++row).append(',').append(product).append(',').append(c.item().quantity())
-                    .append(',').append(c.minutes()).append(',').append(c.urgent()).append('\n');
+            rows.append("Row %d: quantity %d, waiting %d min%s\n".formatted(
+                    ++row, c.item().quantity(), c.minutes(), c.urgent() ? ", urgent" : ""));
         }
         try {
             var answer = ai.complete("""
-                    Group 2 to %d rows of the same product for preparation together.
-                    Prefer urgent and older rows. Return only distinct row numbers separated by commas.
-                    """.formatted(options.capacity()), rows.toString());
+                    Select 2 to %d rows of this product to prepare together. Prefer urgent rows, then the longest wait.
+                    Reply ONLY with distinct row numbers separated by commas.
+                    """.formatted(Math.min(options.capacity(), candidates.size())), rows.toString());
             var selected = new ArrayList<Candidate>();
             for (String token : answer.split(",", -1)) {
                 if (selected.size() >= options.capacity()) throw unavailable();

@@ -22,11 +22,14 @@ import org.springframework.web.server.ResponseStatusException;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
+/** Keeps proposed groups separate from the live queue and checks them again before approval. */
 @Service
 public class PreparationBatchService {
     public record View(UUID id, long version, Status status, UUID productId, String productName,
@@ -57,9 +60,11 @@ public class PreparationBatchService {
     @Transactional(readOnly = true)
     public Options options(UUID stationId, StaffUserDetails user) {
         var station = stations.requireForPlanning(stationId, user);
-        var available = available(stationId);
-        var counts = available.stream().collect(Collectors.groupingBy(Candidate::productId, Collectors.counting()));
-        return new Options(station.getCapacity(), available.stream().filter(c -> counts.get(c.productId()) > 1).toList());
+        var byProduct = available(stationId).stream()
+                .sorted(Comparator.comparing(Candidate::urgent).reversed())
+                .collect(Collectors.groupingBy(Candidate::productId, LinkedHashMap::new, Collectors.toList()));
+        var next = byProduct.values().stream().filter(items -> items.size() >= 2).findFirst().orElse(List.of());
+        return new Options(station.getCapacity(), next);
     }
 
     @Transactional(readOnly = true)

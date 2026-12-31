@@ -46,15 +46,20 @@ test('staff review a suggestion and remove a waiting item without changing order
 
     const batches = `/api/preparation-stations/${kitchen.id}/batches`;
     let prompt = '';
+    let content = '1,4';
     const ai = createServer((req, res) => {
         req.on('data', (chunk) => (prompt += chunk));
         req.on('end', () => {
             res.setHeader('Content-Type', 'application/json');
-            res.end('{"choices":[{"message":{"content":"1,2"}}]}');
+            res.end(JSON.stringify({ choices: [{ message: { content } }] }));
         });
     });
     await new Promise<void>((resolve) => ai.listen(18081, '127.0.0.1', resolve));
     try {
+        expect((await request.post(batches)).status()).toBe(503);
+        expect((await (await request.get(batches)).json()).content).toHaveLength(0);
+
+        content = '1,2';
         await suggest.click();
         await plans.getByRole('button', { name: 'Verwerfen' }).click();
         await expect(plans.getByText('Pasta · Verworfen')).toBeVisible();

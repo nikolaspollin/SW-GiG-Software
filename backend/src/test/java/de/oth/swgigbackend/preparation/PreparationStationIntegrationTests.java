@@ -6,6 +6,8 @@ import de.oth.swgigbackend.preparation.application.PreparationStationService;
 import de.oth.swgigbackend.preparation.application.PreparationTicketService;
 import de.oth.swgigbackend.preparation.application.PreparationTicketService.TicketReady;
 import de.oth.swgigbackend.preparation.domain.PreparationItem;
+import de.oth.swgigbackend.preparation.domain.PreparationStation;
+import de.oth.swgigbackend.preparation.domain.PreparationTicket;
 import de.oth.swgigbackend.preparation.persistence.PreparationStationRepository;
 import de.oth.swgigbackend.preparation.persistence.PreparationTicketRepository;
 import de.oth.swgigbackend.preparation.persistence.RoutingRuleRepository;
@@ -507,6 +509,29 @@ class PreparationStationIntegrationTests {
         mvc.perform(get(STATIONS + "/" + source)).andExpect(jsonPath("$.station.openTickets").value(0));
         mvc.perform(get(STATIONS + "/" + destination)).andExpect(jsonPath("$.station.openTickets").value(1));
         mvc.perform(delete(STATIONS + "/" + source)).andExpect(status().isNoContent());
+    }
+
+    @Test
+    void batchCandidatesFollowQueuePriorityAndNeverMixProducts() {
+        var manager = new StaffUserDetails(accounts.findByEmail("manager@gig.local").orElseThrow());
+        var station = stations.save(new PreparationStation("Küche", PreparationStation.Type.KITCHEN, true, true, 3));
+        var pasta = UUID.randomUUID();
+        var soup = UUID.randomUUID();
+        var now = Instant.now();
+        for (int i = 1; i <= 2; i++) {
+            var items = List.of(new PreparationItem(UUID.randomUUID(), pasta, "Pasta", 1, null, null),
+                    new PreparationItem(UUID.randomUUID(), soup, "Suppe", 1, null, null));
+            tickets.save(new PreparationTicket(UUID.randomUUID(), "A", now.minusSeconds(i), station, items));
+        }
+
+        assertThat(batches.options(station.getId(), manager).candidates())
+                .extracting(c -> c.productId()).containsExactly(pasta, pasta);
+        var urgent = new PreparationTicket(UUID.randomUUID(), "B", now, station,
+                List.of(new PreparationItem(UUID.randomUUID(), soup, "Suppe", 1, null, null)));
+        urgent.changePriority(true, "Vorspeise", "Leitung");
+        tickets.save(urgent);
+        assertThat(batches.options(station.getId(), manager).candidates())
+                .extracting(c -> c.productId()).containsExactly(soup, soup, soup);
     }
 
     @Test

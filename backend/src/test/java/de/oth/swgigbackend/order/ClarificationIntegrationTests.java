@@ -53,7 +53,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 /** US23 (F12): service staff clarify unclear notes, optionally with a question suggested by an AI service. */
 @SpringBootTest(properties = {"spring.datasource.url=jdbc:h2:mem:clarification-tests;DB_CLOSE_DELAY=-1",
-        "gig.ai.token=test-token", "gig.ai.model=test-model"})
+        "gig.ai.token=test-token", "gig.ai.model=test-model", "gig.ai.reasoning-effort=none"})
 @AutoConfigureMockMvc
 @ActiveProfiles({"cart-demo", "demo-accounts"})
 @WithManagerSession
@@ -145,6 +145,7 @@ class ClarificationIntegrationTests {
         assertThat(tokens).containsExactly("Bearer test-token");
         String prompt = prompts.getFirst();
         assertThat((String) JsonPath.read(prompt, "$.model")).isEqualTo("test-model");
+        assertThat((String) JsonPath.read(prompt, "$.reasoning_effort")).isEqualTo("none");
         assertThat((String) JsonPath.read(prompt, "$.messages[0].role")).isEqualTo("system");
         assertThat((String) JsonPath.read(prompt, "$.messages[1].content"))
                 .isEqualTo("Item: Pasta\nNote: Nicht so scharf");
@@ -159,7 +160,8 @@ class ClarificationIntegrationTests {
         aiStatus = 500;
         suggest(order).andExpect(status().isServiceUnavailable());
         aiStatus = 200;
-        for (String unusable : List.of("not json", "{}", "{\"choices\":[]}", answer("  "), answer("?".repeat(501)))) {
+        for (String unusable : List.of("not json", "{}", "{\"choices\":[]}", "{\"choices\":[null]}",
+                answer("  "), answer("?".repeat(501)))) {
             aiResponse = unusable;
             suggest(order).andExpect(status().isServiceUnavailable());
         }
