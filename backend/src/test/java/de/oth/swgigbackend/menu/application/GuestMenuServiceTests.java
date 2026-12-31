@@ -1,6 +1,7 @@
 package de.oth.swgigbackend.menu.application;
 
 import de.oth.swgigbackend.allergen.api.AllergenResponse;
+import de.oth.swgigbackend.allergen.application.AllergenService;
 import de.oth.swgigbackend.allergen.domain.Allergen;
 import de.oth.swgigbackend.category.domain.Category;
 import de.oth.swgigbackend.menu.domain.LifecycleStatus;
@@ -21,6 +22,7 @@ import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -36,7 +38,8 @@ class GuestMenuServiceTests {
     private final MenuService menuService = mock(MenuService.class);
     private final MenuCategoryRepository assignments = mock(MenuCategoryRepository.class);
     private final ProductService productService = mock(ProductService.class);
-    private final GuestMenuService service = new GuestMenuService(menuService, assignments, productService);
+    private final AllergenService allergenService = mock(AllergenService.class);
+    private final GuestMenuService service = new GuestMenuService(menuService, assignments, productService, allergenService);
 
     // A category window starting after midnight belongs to the day after the menu started.
     @ParameterizedTest
@@ -45,7 +48,7 @@ class GuestMenuServiceTests {
         var now = MENU_START_DATE.plusDays(1).atTime(LocalTime.parse(time));
         servingCategory(now, window("00:30", "01:00"));
 
-        var response = service.getCurrentMenu(PageRequest.of(0, 4), null, now);
+        var response = service.getCurrentMenu(PageRequest.of(0, 4), null, Set.of(), now);
 
         assertThat(response.categories()).hasSize(visibleCategories);
         assertThat(response.page().totalElements()).isEqualTo(visibleCategories);
@@ -57,7 +60,7 @@ class GuestMenuServiceTests {
         var now = MENU_START_DATE.atTime(18, 0);
         when(menuService.findActiveMenu(now)).thenReturn(Optional.empty());
 
-        var response = service.getCurrentMenu(PageRequest.of(2, 4), null, now);
+        var response = service.getCurrentMenu(PageRequest.of(2, 4), null, Set.of(), now);
 
         assertThat(response.menu()).isNull();
         assertThat(response.categories()).isEmpty();
@@ -83,15 +86,16 @@ class GuestMenuServiceTests {
                 .thenReturn(List.of(drinkAssignment, dessertAssignment));
 
         var categoryIds = List.of(desserts.getId());
+        var excludedAllergenIds = Set.of(UUID.randomUUID());
         var cake = new Product("Apfelkuchen", null, new BigDecimal("4.25"),
                 LifecycleStatus.ACTIVE, true, desserts);
         cake.setAllergens(List.of(new Allergen("Weizen")));
-        when(productService.getActiveProductsByCategoryIds(categoryIds)).thenReturn(List.of(cake));
+        when(productService.getActiveProductsByCategoryIds(categoryIds, excludedAllergenIds)).thenReturn(List.of(cake));
 
-        var response = service.getCurrentMenu(PageRequest.of(1, 1), menu.getId(), now);
+        var response = service.getCurrentMenu(PageRequest.of(1, 1), menu.getId(), excludedAllergenIds, now);
 
-        // Fetch only the dessert category's products and include their allergen labels.
-        verify(productService, only()).getActiveProductsByCategoryIds(categoryIds);
+        // Fetch the dessert category's products with the guest's exclusions and include their allergen labels.
+        verify(productService, only()).getActiveProductsByCategoryIds(categoryIds, excludedAllergenIds);
         assertThat(response.categories()).singleElement().satisfies(section -> {
             assertThat(section.id()).isEqualTo(desserts.getId());
             assertThat(section.products()).singleElement().satisfies(product -> {

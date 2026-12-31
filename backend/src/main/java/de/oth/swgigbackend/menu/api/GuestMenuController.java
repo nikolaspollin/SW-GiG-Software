@@ -10,6 +10,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.Set;
 import java.util.UUID;
 
 /** Exposes the current menu to guests without a staff login. */
@@ -25,7 +26,9 @@ public class GuestMenuController {
     @GetMapping
     @PreAuthorize("permitAll()")
     public GuestMenuResponse getCurrentMenu(@PageableDefault(size = 4) Pageable pageable,
-                                            @RequestParam(required = false) UUID expectedMenuId) {
-        return guestMenuService.getCurrentMenu(pageable, expectedMenuId);
+                                            @RequestParam(required = false) UUID expectedMenuId,
+                                            @RequestParam(required = false) Set<UUID> excludedAllergenIds) {
+        return guestMenuService.getCurrentMenu(pageable, expectedMenuId,
+                excludedAllergenIds == null ? Set.of() : excludedAllergenIds);
     }
 }

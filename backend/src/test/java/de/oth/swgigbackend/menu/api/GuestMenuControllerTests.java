@@ -1,5 +1,7 @@
 package de.oth.swgigbackend.menu.api;
 
+import de.oth.swgigbackend.allergen.domain.Allergen;
+import de.oth.swgigbackend.allergen.persistence.AllergenRepository;
 import de.oth.swgigbackend.category.domain.Category;
 import de.oth.swgigbackend.category.persistence.CategoryRepository;
 import de.oth.swgigbackend.menu.domain.LifecycleStatus;
@@ -25,6 +27,7 @@ import java.time.LocalTime;
 import java.util.EnumSet;
 import java.util.List;
 
+import static org.hamcrest.Matchers.contains;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -38,6 +41,7 @@ class GuestMenuControllerTests {
     @Autowired CategoryRepository categories;
     @Autowired MenuCategoryRepository assignments;
     @Autowired ProductRepository products;
+    @Autowired AllergenRepository allergens;
     @Autowired EntityManager entityManager;
 
     // A guest paging through a previous menu is sent to the start of the current menu.
@@ -99,5 +103,44 @@ class GuestMenuControllerTests {
                 .andExpect(jsonPath("$.categories[0].products[0].available").value(false));
 
         mvc.perform(get("/menus")).andExpect(status().isUnauthorized());
+    }
+
+    // Exclusions filter products while even an empty category keeps its place in the menu.
+    @Test
+    void filtersProductsByExcludedAllergens() throws Exception {
+        var menu = menus.save(new Menu("Tageskarte", LifecycleStatus.ACTIVE,
+                new RegularServingDays(EnumSet.allOf(DayOfWeek.class)),
+                new ServingTimeWindow(LocalTime.MIDNIGHT, LocalTime.MIDNIGHT)));
+
+        var starters = categories.save(new Category("Vorspeisen", "guest-starters", LifecycleStatus.ACTIVE));
+        var desserts = categories.save(new Category("Desserts", "guest-desserts", LifecycleStatus.ACTIVE));
+
+        assignments.saveAll(List.of(new MenuCategory(menu, starters, 1, null),
+                new MenuCategory(menu, desserts, 2, null)));
+
+        var milk = allergens.save(new Allergen("Milch"));
+        var nuts = allergens.save(new Allergen("Nüsse"));
+        var wheat = allergens.save(new Allergen("Weizen"));
+
+        // Bread has only an allowed allergen. Cake has both an allowed and an excluded allergen.
+        var bread = new Product("Brot", null, new BigDecimal("2.50"), LifecycleStatus.ACTIVE, true, starters);
+        bread.setAllergens(List.of(wheat));
+        var salad = new Product("Salat", null, new BigDecimal("3.00"), LifecycleStatus.ACTIVE, false, starters);
+        var nutSalad = new Product("Nusssalat", null, new BigDecimal("4.25"), LifecycleStatus.ACTIVE, true, starters);
+        nutSalad.setAllergens(List.of(nuts));
+        var cake = new Product("Sahnekuchen", null, new BigDecimal("4.25"), LifecycleStatus.ACTIVE, true, desserts);
+        cake.setAllergens(List.of(milk, wheat));
+        products.saveAllAndFlush(List.of(bread, salad, nutSalad, cake));
+        entityManager.clear();
+
+        // Both exclusions apply, and the complete allergen catalogue remains available to the guest.
+        mvc.perform(get("/guest/menu").param("excludedAllergenIds", milk.getId().toString(), nuts.getId().toString()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.categories[0].products[*].name").value(contains("Brot", "Salat")))
+                .andExpect(jsonPath("$.categories[1].id").value(desserts.getId().toString()))
+                .andExpect(jsonPath("$.categories[1].products").isEmpty())
+                .andExpect(jsonPath("$.page.totalElements").value(2))
+                .andExpect(jsonPath("$.allergenOptions[*].name").value(contains("Milch", "Nüsse", "Weizen")))
+                .andExpect(jsonPath("$.allergenOptions[0].id").value(milk.getId().toString()));
     }
 }

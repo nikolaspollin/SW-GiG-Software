@@ -40,4 +40,18 @@ public interface ProductRepository extends JpaRepository<Product, UUID> {
 
     List<Product> findAllByCategoryIdInAndLifecycleStatusOrderByNameAscIdAsc(
             Collection<UUID> categoryIds, LifecycleStatus lifecycleStatus);
+
+    // Exclude the whole product as soon as one of its allergens matches the filter.
+    @Query("""
+            select p from Product p
+            where p.category.id in :categoryIds
+                and p.lifecycleStatus = :lifecycleStatus
+                and not exists (
+                    select 1 from Product matchedProduct join matchedProduct.allergens allergen
+                    where matchedProduct.id = p.id and allergen.id in :excludedAllergenIds
+                )
+            order by p.name, p.id
+            """)
+    List<Product> findProductsExcludingAllergens(Collection<UUID> categoryIds, LifecycleStatus lifecycleStatus,
+                                                 Collection<UUID> excludedAllergenIds);
 }
