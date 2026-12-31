@@ -3,6 +3,7 @@ package de.oth.swgigbackend.order;
 import com.jayway.jsonpath.JsonPath;
 import de.oth.swgigbackend.category.domain.Category;
 import de.oth.swgigbackend.category.persistence.CategoryRepository;
+import de.oth.swgigbackend.extra.domain.Extra;
 import de.oth.swgigbackend.menu.domain.Menu;
 import de.oth.swgigbackend.menu.domain.MenuCategory;
 import de.oth.swgigbackend.menu.domain.RegularServingDays;
@@ -45,6 +46,7 @@ import java.util.stream.Collectors;
 import static de.oth.swgigbackend.menu.domain.LifecycleStatus.ACTIVE;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
+import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -91,8 +93,8 @@ class OrderIntegrationTests {
         stations.deleteAllInBatch();
         assignments.deleteAllInBatch();
         menus.deleteAllInBatch();
-        products.deleteAllInBatch();
-        categories.deleteAllInBatch();
+        products.deleteAll();
+        categories.deleteAll();
 
         var mains = categories.save(new Category("Hauptgerichte", "mains", ACTIVE));
         var drinks = categories.save(new Category("Getränke", "drinks", ACTIVE));
@@ -111,7 +113,23 @@ class OrderIntegrationTests {
 
     @Test
     void submitsTheCartWithPriceSnapshotsAndSendsItToTheStations() throws Exception {
-        addItem(TABLE_ONE, pasta, 2, "  No garlic ");
+        // Configure real extras at both levels and order them through the guest cart.
+        var extraIds = inTransaction(() -> {
+            var product = products.findById(pasta.getId()).orElseThrow();
+            var category = product.getCategory();
+            category.replaceExtras(List.of(new Extra.Values(null, "Parmesan", new BigDecimal("1.50"), 2)));
+            product.replaceExtras(List.of(new Extra.Values(null, "Oliven", new BigDecimal("0.75"), 1)));
+            return List.of(category.getExtras().getFirst().values().id(), product.getExtras().getFirst().values().id());
+        });
+        mvc.perform(post(CART + "/items").header("Authorization", TABLE_ONE)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"productId":"%s","quantity":2,"note":"  No garlic ","extras":[
+                                    {"extraId":"%s","quantity":2}, {"extraId":"%s","quantity":1}
+                                ]}
+                                """.formatted(pasta.getId(), extraIds.getFirst(), extraIds.getLast())))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.items[0].unitPrice").value(16.25));
         addItem(TABLE_ONE, water, 1, "");
 
         var result = submit(TABLE_ONE, UUID.randomUUID())
@@ -123,10 +141,11 @@ class OrderIntegrationTests {
                 .andExpect(jsonPath("$.items.length()").value(2))
                 .andExpect(jsonPath(PASTA_ITEM + ".quantity").value(2))
                 .andExpect(jsonPath(PASTA_ITEM + ".note").value("No garlic"))
-                .andExpect(jsonPath(PASTA_ITEM + ".unitPrice").value(12.50))
-                .andExpect(jsonPath(PASTA_ITEM + ".total").value(25.00))
+                .andExpect(jsonPath(PASTA_ITEM + ".extras[*].name", containsInAnyOrder("Parmesan", "Oliven")))
+                .andExpect(jsonPath(PASTA_ITEM + ".unitPrice").value(16.25))
+                .andExpect(jsonPath(PASTA_ITEM + ".total").value(32.50))
                 .andExpect(jsonPath(WATER_ITEM + ".total").value(3.20))
-                .andExpect(jsonPath("$.total").value(28.20))
+                .andExpect(jsonPath("$.total").value(35.70))
                 .andExpect(jsonPath("$.currency").value("EUR"))
                 .andReturn();
         UUID orderId = id(result, "$.id");
@@ -149,7 +168,7 @@ class OrderIntegrationTests {
                 assertThat(item.orderItemId()).isEqualTo(pastaItem);
                 assertThat(item.quantity()).isEqualTo(2);
                 assertThat(item.note()).isEqualTo("No garlic");
-                assertThat(item.extras()).isNull();
+                assertThat(item.extras()).contains("2 × Parmesan", "Oliven");
             });
             assertThat(byStation.get(bar.getId()).getItems()).singleElement()
                     .satisfies(item -> assertThat(item.orderItemId()).isEqualTo(waterItem));
@@ -164,13 +183,16 @@ class OrderIntegrationTests {
         inTransaction(() -> {
             var current = products.findById(pasta.getId()).orElseThrow();
             current.update("Pasta al forno", null, new BigDecimal("14.00"), ACTIVE, false, current.getCategory());
+            current.replaceExtras(List.of());
+            current.getCategory().replaceExtras(List.of());
             return null;
         });
         mvc.perform(get(ORDERS + "/" + orderId).header("Authorization", TABLE_ONE))
                 .andExpect(status().isOk())
                 .andExpect(header().string("Cache-Control", "no-store"))
-                .andExpect(jsonPath(PASTA_ITEM + ".unitPrice").value(12.50))
-                .andExpect(jsonPath("$.total").value(28.20));
+                .andExpect(jsonPath(PASTA_ITEM + ".extras[*].name", containsInAnyOrder("Parmesan", "Oliven")))
+                .andExpect(jsonPath(PASTA_ITEM + ".unitPrice").value(16.25))
+                .andExpect(jsonPath("$.total").value(35.70));
     }
 
     @Test

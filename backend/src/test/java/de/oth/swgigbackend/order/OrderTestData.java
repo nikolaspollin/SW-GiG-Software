@@ -40,7 +40,7 @@ public final class OrderTestData {
                     .toList();
             var total = new BigDecimal("10.00").multiply(BigDecimal.valueOf(line.quantity()));
             items.add(new CartDtos.ItemView(UUID.randomUUID(), UUID.randomUUID(), line.productName(),
-                    line.quantity(), "", extras, new BigDecimal("10.00"), total, List.of()));
+                    line.quantity(), "", extras, List.of(), new BigDecimal("10.00"), total, List.of()));
         }
         var cart = new CartDtos.DraftView(UUID.randomUUID(), items, new BigDecimal("10.00"), "EUR", true, "v1");
         var order = new CustomerOrder(new GuestSession(sessionId, tableName), UUID.randomUUID(), source, submittedAt,

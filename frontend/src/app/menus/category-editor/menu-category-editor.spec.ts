@@ -19,24 +19,28 @@ const starters = {
     displayName: 'Empfehlungen',
     internalName: 'empfehlungen-kalt',
     lifecycleStatus: 'ACTIVE',
+    extras: [],
 } satisfies CategoryResponse;
 const desserts = {
     id: 'category-2',
     displayName: 'Empfehlungen',
     internalName: 'empfehlungen-suess',
     lifecycleStatus: 'DRAFT',
+    extras: [],
 } satisfies CategoryResponse;
 const drinks = {
     id: 'category-3',
     displayName: 'Getränke',
     internalName: 'getraenke',
     lifecycleStatus: 'ACTIVE',
+    extras: [],
 } satisfies CategoryResponse;
 const archive = {
     id: 'category-4',
     displayName: 'Saisonale Gerichte',
     internalName: 'saisonal',
     lifecycleStatus: 'ARCHIVED',
+    extras: [],
 } satisfies CategoryResponse;
 
 // The existing assignments cover inherited menu hours and a separate time window.

@@ -34,6 +34,7 @@
                 @for (item of current.items; track item.id) {
                     <article>
                         <h3>{{ item.quantity }} × {{ item.name }}</h3>
+                        <app-allergen-pills [allergens]="item.allergens" label="Allergens" />
                         @for (extra of item.extras; track extra.extraId) {
                             <p>{{ extra.quantity }} × {{ extra.name }} per serving</p>
                         }

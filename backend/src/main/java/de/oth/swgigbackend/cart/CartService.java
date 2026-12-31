@@ -1,5 +1,6 @@
 package de.oth.swgigbackend.cart;
 
+import de.oth.swgigbackend.allergen.api.AllergenResponse;
 import de.oth.swgigbackend.menu.application.GuestMenuService;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -281,8 +282,9 @@ public class CartService {
         }
 
         var name = product == null ? "Removed product" : product.name();
+        List<AllergenResponse> allergens = product == null ? List.of() : product.allergens();
         return new CartDtos.ItemView(item.id, item.productId, name, item.quantity, item.note, extras,
-                unitPrice, total, errors);
+                allergens, unitPrice, total, errors);
     }
 
     private static CartDtos.ExtraView extraView(UUID extraId, int quantity, CartCatalog.Product product) {

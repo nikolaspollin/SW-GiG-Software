@@ -62,6 +62,21 @@ classDiagram
         -boolean available
     }
 
+    class Allergen {
+        -UUID id
+        -String name
+    }
+
+    class Extra {
+        -UUID id
+        -String name
+        -BigDecimal surcharge
+        -int maximumQuantity
+    }
+
+    note for Extra "Exactly one owner: category or product.
+                    A product offers its own extras and those of its category."
+
     class LifecycleStatus {
         <<enumeration>>
 
@@ -83,3 +98,6 @@ classDiagram
     MenuCategory "1" --> "0..1" ServingTimeWindow : (optional)
 
     Product "0..*" --o "1" Category
+    Product "0..*" --> "0..*" Allergen
+    Category "0..1" *-- "0..*" Extra
+    Product "0..1" *-- "0..*" Extra

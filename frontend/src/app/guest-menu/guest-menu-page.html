@@ -14,7 +14,7 @@
     </header>
 
     @if (!hasAccess()) {
-        <p class="muted feedback">Scanne den QR-Code an deinem Tisch, um zu bestellen.</p>
+        <p class="qr-hint">Scanne den QR-Code an deinem Tisch, um zu bestellen.</p>
     }
 
     <p class="status-message" role="status">
@@ -43,18 +43,23 @@
                                         <span class="badge">Ausverkauft</span>
                                     }
                                 </div>
-                                <dl class="product-details">
-                                    @if (product.description) {
-                                        <div>
-                                            <dt>Beschreibung</dt>
-                                            <dd>{{ product.description }}</dd>
-                                        </div>
-                                    }
-                                    <div class="product-price">
+                                <div class="product-details">
+                                    <div class="product-description">
+                                        @if (product.allergens.length > 0) {
+                                            <app-allergen-pills [allergens]="product.allergens" />
+                                        }
+                                        @if (product.description) {
+                                            <dl>
+                                                <dt>Beschreibung</dt>
+                                                <dd>{{ product.description }}</dd>
+                                            </dl>
+                                        }
+                                    </div>
+                                    <dl class="product-price">
                                         <dt>Preis</dt>
                                         <dd>{{ formatPrice(product.price) }}</dd>
-                                    </div>
-                                </dl>
+                                    </dl>
+                                </div>
                                 @if (product.available) {
                                     <button
                                         type="button"

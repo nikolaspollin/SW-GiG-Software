@@ -1,9 +1,5 @@
-export interface Extra {
-    id: string;
-    name: string;
-    surcharge: number;
-    maximumQuantity: number;
-}
+import type { Allergen } from '../../allergens/api/allergen-models';
+import type { Extra } from '../extras/extra-models';
 
 export interface Product {
     id: string;
@@ -12,6 +8,7 @@ export interface Product {
     active: boolean;
     available: boolean;
     extras: Record<string, Extra>;
+    allergens: Allergen[];
 }
 
 export interface ItemInput {
@@ -28,6 +25,7 @@ export interface CartItem {
     quantity: number;
     note: string;
     extras: { extraId: string; name: string; quantity: number; surcharge: number | null }[];
+    allergens: Allergen[];
     unitPrice: number | null;
     total: number | null;
     errors: string[];

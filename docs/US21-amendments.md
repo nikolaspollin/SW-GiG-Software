@@ -36,5 +36,5 @@ Fehler: 409 bei geschlossenem Tisch, veralteter `version`, schon offener oder ab
 
 ## Offen
 
-- Extras lassen sich erst ändern, wenn Produkte welche haben (US13).
+- Korrekturen ändern nur Menge und Notiz. Für andere Extras die Position entfernen und neu bestellen.
 - Offene Korrekturen geschlossener Tische kann man nur über die API zurückziehen.

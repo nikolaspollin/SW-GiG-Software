@@ -1,5 +1,6 @@
 package de.oth.swgigbackend.menu.api.dto;
 
+import de.oth.swgigbackend.allergen.api.AllergenResponse;
 import de.oth.swgigbackend.category.domain.Category;
 import de.oth.swgigbackend.menu.domain.Menu;
 import de.oth.swgigbackend.product.domain.Product;
@@ -24,10 +25,11 @@ public record GuestMenuResponse(MenuHeader menu, List<CategorySection> categorie
         }
     }
 
-    public record ProductItem(UUID id, String name, String description, BigDecimal price, boolean available) {
+    public record ProductItem(UUID id, String name, String description, BigDecimal price, boolean available,
+                              List<AllergenResponse> allergens) {
         private static ProductItem from(Product product) {
             return new ProductItem(product.getId(), product.getName(), product.getDescription(), product.getPrice(),
-                    product.isAvailable());
+                    product.isAvailable(), AllergenResponse.fromAll(product.getAllergens()));
         }
     }
 }

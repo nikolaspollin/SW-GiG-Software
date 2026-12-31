@@ -3,10 +3,11 @@ package de.oth.swgigbackend.cart;
 import de.oth.swgigbackend.product.application.ProductService;
 import org.springframework.stereotype.Component;
 
+import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
+import java.util.UUID;
 
-/** Adapts the product catalog for the cart. Extras follow with US13. */
+/** Adapts the product catalog for the cart. */
 @Component
 class ProductCartCatalog implements CartCatalog {
     private final ProductService productService;
@@ -18,8 +19,13 @@ class ProductCartCatalog implements CartCatalog {
     @Override
     public List<Product> products() {
         return productService.getCatalogProducts().stream()
-                .map(product -> new Product(product.id(), product.name(), product.price(),
-                        product.active(), product.available(), Map.of()))
+                .map(product -> {
+                    var extras = new LinkedHashMap<UUID, Extra>();
+                    product.extras().forEach(extra -> extras.put(extra.id(),
+                            new Extra(extra.id(), extra.name(), extra.surcharge(), extra.maximumQuantity())));
+                    return new Product(product.id(), product.name(), product.price(),
+                            product.active(), product.available(), extras, product.allergens());
+                })
                 .toList();
     }
 }

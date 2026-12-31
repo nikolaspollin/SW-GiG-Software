@@ -9,6 +9,7 @@
     grid-template-columns: minmax(0, 1fr);
 }
 
-.product-description {
+.product-description,
+.product-allergens {
     grid-column: 1 / -1;
 }

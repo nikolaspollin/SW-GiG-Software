@@ -8,26 +8,45 @@ import {
     output,
     viewChild,
 } from '@angular/core';
-import { form, FormField, max, maxLength, min, required, validate } from '@angular/forms/signals';
+import {
+    applyEach,
+    form,
+    FormField,
+    max,
+    maxLength,
+    min,
+    required,
+    validate,
+} from '@angular/forms/signals';
+import type { Allergen } from '../../allergens/api/allergen-models';
 import type { CategoryResponse } from '../../categories/api/category-models';
+import { ExtraFields } from '../../shared/extras/extra-fields/extra-fields';
+import { extraSchema, toExtraRequests } from '../../shared/extras/extra-form';
+import { ExtraList } from '../../shared/extras/extra-list/extra-list';
+import type { ExtraFormValues } from '../../shared/extras/extra-models';
 import type { ProductRequest, ProductResponse } from '../api/product-models';
 
-interface ProductEditorValues extends Omit<ProductRequest, 'description' | 'price' | 'available'> {
+interface ProductEditorValues extends Omit<
+    ProductRequest,
+    'description' | 'price' | 'available' | 'allergenIds' | 'extras'
+> {
     description: string;
     price: number | null;
     available: 'true' | 'false';
+    allergenIds: string[];
+    extras: ExtraFormValues[];
 }
 
 @Component({
     selector: 'app-product-editor',
-    imports: [FormField],
+    imports: [ExtraFields, ExtraList, FormField],
     templateUrl: './product-editor.html',
-    styleUrl: '../../shared/styles/management-editor.css',
+    styleUrls: ['../../shared/styles/management-editor.css', './product-editor.css'],
 })
-
 export class ProductEditor {
     readonly initial = input<ProductResponse | null>(null);
     readonly categories = input<readonly CategoryResponse[]>([]);
+    readonly allergens = input<readonly Allergen[] | null>(null);
     readonly busy = input(false);
     readonly serverError = input('');
     readonly saved = output<ProductRequest>();
@@ -54,6 +73,18 @@ export class ProductEditor {
         );
     });
 
+    readonly allergenOptions = computed(() => {
+        const catalog = this.allergens();
+        if (catalog === null) return null;
+
+        // The freshly loaded product can contain a newer assignment than the catalog.
+        const existing = this.initial()?.allergens ?? [];
+        return [
+            ...catalog,
+            ...existing.filter((allergen) => !catalog.some(({ id }) => id === allergen.id)),
+        ];
+    });
+
     readonly values = linkedSignal<ProductEditorValues>(() => {
         const product = this.initial();
 
@@ -64,7 +95,21 @@ export class ProductEditor {
             lifecycleStatus: product?.lifecycleStatus === 'ACTIVE' ? 'ACTIVE' : 'DRAFT',
             available: product?.available === false ? 'false' : 'true',
             categoryId: product?.category.id ?? '',
+            allergenIds: product?.allergens.map(({ id }) => id) ?? [],
+            // Form needs to work with extra array copy
+            extras: product?.extras.map((extra) => ({ ...extra })) ?? [],
         };
+    });
+
+    protected readonly inheritedExtras = computed(() => {
+        // The freshly loaded product includes the latest extras for its current category.
+        const categoryId = this.values().categoryId;
+        const current = this.initial()?.category;
+        const category =
+            current?.id === categoryId
+                ? current
+                : this.categoryOptions().find(({ id }) => id === categoryId);
+        return category?.extras ?? [];
     });
 
     readonly fields = form(this.values, (path) => {
@@ -90,6 +135,8 @@ export class ProductEditor {
                 ? null
                 : { kind: 'category' },
         );
+
+        applyEach(path.extras, extraSchema);
     });
 
     constructor() {
@@ -103,11 +150,23 @@ export class ProductEditor {
         this.heading().nativeElement.focus();
     }
 
+    setAllergen(id: string, checked: boolean) {
+        this.values.update((values) => ({
+            ...values,
+            allergenIds: checked
+                ? [...values.allergenIds, id]
+                : values.allergenIds.filter((current) => current !== id),
+        }));
+    }
+
     submit(event: Event) {
         event.preventDefault();
         this.attempted.set(true);
 
-        const { name, description, price, lifecycleStatus, available, categoryId } = this.values();
+        const {
+            name, description, price, lifecycleStatus, available,
+            categoryId, allergenIds, extras,
+        } = this.values();
         if (
             this.busy() ||
             this.initial()?.lifecycleStatus === 'ARCHIVED' ||
@@ -124,6 +183,9 @@ export class ProductEditor {
             lifecycleStatus,
             available: available === 'true',
             categoryId,
+            extras: toExtraRequests(extras),
+            // A failed catalog load leaves the current assignments on the server intact.
+            ...(this.allergens() === null ? {} : { allergenIds }),
         });
     }
 }

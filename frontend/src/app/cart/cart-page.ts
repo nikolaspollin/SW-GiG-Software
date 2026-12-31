@@ -13,6 +13,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { firstValueFrom, Observable } from 'rxjs';
 import { newSubmissionKey, OrderApi } from '../order/order-api';
+import { AllergenPills } from '../shared/allergens/allergen-pills';
 import { observeGuestAccess } from '../shared/guest-access';
 import { OrderItemEditor } from '../shared/order-item-editor/order-item-editor';
 import type { CartItem, ItemInput, Product } from '../shared/order-item-editor/order-item-models';
@@ -25,7 +26,7 @@ interface OpenEditor {
 
 @Component({
     selector: 'app-cart-page',
-    imports: [CurrencyPipe, OrderItemEditor, RouterLink],
+    imports: [AllergenPills, CurrencyPipe, OrderItemEditor, RouterLink],
     templateUrl: './cart-page.html',
     styleUrl: './cart-page.css',
 })

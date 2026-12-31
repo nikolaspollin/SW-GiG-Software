@@ -14,7 +14,10 @@ const category: CategoryResponse = {
     displayName: 'Getränke',
     internalName: 'drinks',
     lifecycleStatus: 'ACTIVE',
+    extras: [{ id: 'syrup', name: 'Vanillesirup', surcharge: 0.5, maximumQuantity: 2 }],
 };
+
+const milk = { id: 'milk', name: 'Milch' };
 
 const coffee: ProductResponse = {
     id: 'coffee',
@@ -24,6 +27,8 @@ const coffee: ProductResponse = {
     lifecycleStatus: 'ACTIVE',
     available: false,
     category,
+    allergens: [milk],
+    extras: [{ id: 'shot', name: 'Espresso-Shot', surcharge: 1, maximumQuantity: 1 }],
 };
 
 describe('ProductPage integration', () => {
@@ -74,7 +79,7 @@ describe('ProductPage integration', () => {
         };
     }
 
-    // Product results and category choices come from their respective APIs.
+    // Product results and editor choices come from their respective APIs.
     async function load(products: ProductResponse[], totalElements = products.length) {
         fixture.detectChanges();
         expectPage(0).flush(pageResponse(products, 0, totalElements));
@@ -83,6 +88,7 @@ describe('ProductPage integration', () => {
             http.expectOne({ method: 'GET', url: '/api/categories' }),
         );
         categoryRequest.flush([category]);
+        http.expectOne({ method: 'GET', url: '/api/allergens' }).flush([milk]);
 
         await settle();
     }
@@ -100,8 +106,17 @@ describe('ProductPage integration', () => {
         expect(active.textContent).toContain('3,25');
         expect(active.textContent).toContain('Ausverkauft');
         expect(active.textContent).toContain('Mit Milchschaum');
+        expect(active.querySelector('app-allergen-pills')?.textContent).toContain('Milch');
         expect(archived.querySelector('.badge')?.textContent?.trim()).toBe('Archiviert');
         expect(archived.querySelector('button')).toBeNull();
+
+        // Own and inherited extras appear under their respective labels.
+        const ownExtras = active.querySelector('app-extra-list ul[aria-label="Eigene Extras"]');
+        const inheritedExtras = active.querySelector(
+            'app-extra-list ul[aria-label="Extras aus der Kategorie"]',
+        );
+        expect(ownExtras?.textContent).toContain('Espresso-Shot');
+        expect(inheritedExtras?.textContent).toContain('Vanillesirup');
     });
 
     // Service staff get the active catalog, including sold-out products, with one action per card.
@@ -114,7 +129,14 @@ describe('ProductPage integration', () => {
         await settle();
 
         http.expectNone('/api/categories');
+        http.expectNone('/api/allergens');
         expect(root.querySelector('.page-header button.primary')).toBeNull();
+        expect(root.querySelector('app-allergen-pills')?.textContent).toContain('Milch');
+
+        // The service view also shows both lists of extras.
+        const [ownExtras, inheritedExtras] = root.querySelectorAll('article app-extra-list');
+        expect(ownExtras?.textContent).toContain('Espresso-Shot');
+        expect(inheritedExtras?.textContent).toContain('Vanillesirup');
 
         const [action] = root.querySelectorAll<HTMLButtonElement>('article button');
         expect(root.querySelectorAll('article button')).toHaveLength(1);
@@ -177,24 +199,26 @@ describe('ProductPage integration', () => {
         expect(root.querySelector('.pagination')?.textContent).toContain('Seite 2 von 2');
     });
 
-    // The real editor receives category choices and its output is forwarded to the product API.
-    it('creates a product with the selected category', async () => {
+    // The editor receives the category and allergen catalogs and forwards its selection to the API.
+    it('creates a product with the selected category and allergen', async () => {
         await load([]);
         root.querySelector<HTMLButtonElement>('.page-header button.primary')!.click();
         fixture.detectChanges();
 
-        // Check if product page passed categories to the editor
         const editorNode = fixture.debugElement.query(By.directive(ProductEditor));
         const editor = editorNode.injector.get(ProductEditor);
         expect(editor.categories()).toEqual([category]);
+        expect(editor.allergens()).toEqual([milk]);
 
         const request: ProductRequest = {
             name: coffee.name,
             description: coffee.description,
             price: coffee.price,
             lifecycleStatus: 'ACTIVE',
+            extras: [],
             available: coffee.available,
             categoryId: category.id,
+            allergenIds: [milk.id],
         };
         editor.saved.emit(request);
 

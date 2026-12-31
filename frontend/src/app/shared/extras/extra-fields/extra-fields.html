@@ -1,0 +1,59 @@
+<fieldset [disabled]="busy()">
+    <legend>{{ title() }}</legend>
+
+    @for (extra of fields(); track extra; let index = $index) {
+        @let name = extra.name().value().trim();
+
+        <fieldset class="extra-row">
+            <legend>{{ name || 'Neues Extra' }}</legend>
+            <label class="field">
+                Name des Extras
+                <input
+                    #extraName
+                    type="text"
+                    [formField]="extra.name"
+                    [attr.aria-invalid]="showError(extra.name)"
+                />
+                @if (showError(extra.name)) {
+                    <span class="error">Bitte gib einen Namen mit 1 bis 100 Zeichen ein.</span>
+                }
+            </label>
+            <div class="extra-amounts">
+                <label class="field">
+                    Aufpreis (€)
+                    <input
+                        type="number"
+                        step="0.01"
+                        [formField]="extra.surcharge"
+                        [attr.aria-invalid]="showError(extra.surcharge)"
+                    />
+                    @if (showError(extra.surcharge)) {
+                        <span class="error"
+                            >Der Aufpreis beginnt bei 0 € und hat bis zu zwei Nachkommastellen.</span
+                        >
+                    }
+                </label>
+                <label class="field">
+                    Maximalmenge pro Portion
+                    <input
+                        type="number"
+                        [formField]="extra.maximumQuantity"
+                        [attr.aria-invalid]="showError(extra.maximumQuantity)"
+                    />
+                    @if (showError(extra.maximumQuantity)) {
+                        <span class="error">Bitte gib eine ganze Zahl von 1 bis 10 ein.</span>
+                    }
+                </label>
+            </div>
+            <button
+                type="button"
+                [attr.aria-label]="'Extra entfernen (' + (name || index + 1) + ')'"
+                (click)="removeExtra(index)"
+            >
+                Extra entfernen
+            </button>
+        </fieldset>
+    }
+
+    <button #addButton type="button" (click)="addExtra()">Extra hinzufügen</button>
+</fieldset>

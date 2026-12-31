@@ -2,6 +2,8 @@ package de.oth.swgigbackend.category.api;
 
 import de.oth.swgigbackend.category.domain.Category;
 import de.oth.swgigbackend.category.persistence.CategoryRepository;
+import de.oth.swgigbackend.extra.api.ExtraDetails;
+import de.oth.swgigbackend.extra.domain.Extra;
 import de.oth.swgigbackend.menu.domain.LifecycleStatus;
 import de.oth.swgigbackend.product.domain.Product;
 import de.oth.swgigbackend.product.persistence.ProductRepository;
@@ -16,6 +18,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.math.BigDecimal;
+import java.util.List;
 import java.util.UUID;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
@@ -45,7 +48,8 @@ class CategoryControllerTests {
     // POST accepts the DTO and exposes the saved category through the list endpoint.
     @Test
     void createsAndListsCategory() throws Exception {
-        var request = new CategoryRequest("Getränke", "drinks", LifecycleStatus.DRAFT);
+        var lemon = new ExtraDetails(null, "Zitrone", new BigDecimal("0.50"), 2);
+        var request = new CategoryRequest("Getränke", "drinks", LifecycleStatus.DRAFT, List.of(lemon));
 
         mvc.perform(post("/categories").contentType(MediaType.APPLICATION_JSON)
                         .content(json.writeValueAsString(request)))
@@ -53,12 +57,14 @@ class CategoryControllerTests {
                 .andExpect(jsonPath("$.id").isNotEmpty())
                 .andExpect(jsonPath("$.displayName").value("Getränke"))
                 .andExpect(jsonPath("$.internalName").value("drinks"))
-                .andExpect(jsonPath("$.lifecycleStatus").value("DRAFT"));
+                .andExpect(jsonPath("$.lifecycleStatus").value("DRAFT"))
+                .andExpect(jsonPath("$.extras[0].id").isNotEmpty());
 
         mvc.perform(get("/categories"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(1))
-                .andExpect(jsonPath("$[0].internalName").value("drinks"));
+                .andExpect(jsonPath("$[0].internalName").value("drinks"))
+                .andExpect(jsonPath("$[0].extras[0].name").value("Zitrone"));
     }
 
     // The category filter returns a compact overview, including archived products.
@@ -95,7 +101,7 @@ class CategoryControllerTests {
     @Test
     void updatesAndArchivesCategory() throws Exception {
         var category = save("drinks", LifecycleStatus.DRAFT);
-        var request = new CategoryRequest("Kalte Getränke", "cold-drinks", LifecycleStatus.ACTIVE);
+        var request = new CategoryRequest("Kalte Getränke", "cold-drinks", LifecycleStatus.ACTIVE, null);
 
         mvc.perform(put("/categories/{id}", category.getId()).contentType(MediaType.APPLICATION_JSON)
                         .content(json.writeValueAsString(request)))
@@ -115,10 +121,40 @@ class CategoryControllerTests {
                 .andExpect(jsonPath("$.lifecycleStatus").value("ARCHIVED"));
     }
 
+    // A cart can keep referencing an edited extra. Clearing the list removes it from future orders.
+    @Test
+    void editsAndRemovesCategoryExtra() throws Exception {
+        var category = new Category("Getränke", "drinks", LifecycleStatus.ACTIVE);
+        category.replaceExtras(List.of(new Extra.Values(null, "Zitrone", new BigDecimal("0.50"), 2)));
+        categories.saveAndFlush(category);
+
+        var extraId = category.getExtras().getFirst().values().id();
+        var lemon = new ExtraDetails(extraId, "Zitronenscheibe", new BigDecimal("0.75"), 1);
+        var edit = new CategoryRequest("Getränke", "drinks", LifecycleStatus.ACTIVE, List.of(lemon));
+        mvc.perform(put("/categories/{id}", category.getId())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(edit)))
+                .andExpect(status().isOk());
+
+        mvc.perform(get("/categories/{id}", category.getId()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.extras[0].id").value(extraId.toString()))
+                .andExpect(jsonPath("$.extras[0].surcharge").value(0.75));
+
+        var clear = new CategoryRequest("Getränke", "drinks", LifecycleStatus.ACTIVE, List.of());
+        mvc.perform(put("/categories/{id}", category.getId())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(clear)))
+                .andExpect(status().isOk());
+
+        mvc.perform(get("/categories/{id}", category.getId()))
+                .andExpect(jsonPath("$.extras").isEmpty());
+    }
+
     // A representative invalid field must be rejected by Bean Validation on POST and PUT.
     @Test
     void rejectsInvalidRequest() throws Exception {
-        var body = json.writeValueAsString(new CategoryRequest("   ", "drinks", LifecycleStatus.DRAFT));
+        var body = json.writeValueAsString(new CategoryRequest("   ", "drinks", LifecycleStatus.DRAFT, null));
 
         mvc.perform(post("/categories").contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isBadRequest());
@@ -144,7 +180,7 @@ class CategoryControllerTests {
     @Test
     void returnsConflictForDuplicateInternalName() throws Exception {
         save("drinks", LifecycleStatus.ARCHIVED);
-        var request = new CategoryRequest("Andere Anzeige", "drinks", LifecycleStatus.DRAFT);
+        var request = new CategoryRequest("Andere Anzeige", "drinks", LifecycleStatus.DRAFT, null);
 
         mvc.perform(post("/categories").contentType(MediaType.APPLICATION_JSON)
                         .content(json.writeValueAsString(request)))

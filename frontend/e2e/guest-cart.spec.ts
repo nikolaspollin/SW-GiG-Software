@@ -75,28 +75,33 @@ test('tables only see their own cart and invalid access shows no cart', async ({
     }
 });
 
-test('editor works on a phone and enforces extra limits', async ({ page, request }) => {
-    // Products get extras with US13. Until then the product lookup is given one here.
-    const parmesan = '20000000-0000-0000-0000-000000000001';
-    await page.route('**/api/order-drafts/products/*', async (route) => {
-        const response = await route.fetch();
-        const product = await response.json();
-        const extra = { id: parmesan, name: 'Parmesan', surcharge: 1.5, maximumQuantity: 2 };
-        await route.fulfill({ response, json: { ...product, extras: { [parmesan]: extra } } });
-    });
+test('guest selects category and product extras with their real prices', async ({
+    page,
+    request,
+}) => {
     await addItem(request, 'demo-table-2', { productId: menu!.pasta, quantity: 1 });
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/cart#access=demo-table-2');
 
-    await page.getByRole('button', { name: 'Edit Pasta', exact: true }).click();
+    // Both extras come from the backend. Parmesan has the category's limit of two per serving.
+    const edit = page.getByRole('button', { name: 'Edit Pasta', exact: true });
+    const save = page.getByRole('button', { name: 'Save item' });
+    await edit.click();
     await page.getByLabel('Parmesan').fill('3');
-    await expect(page.getByRole('button', { name: 'Save item' })).toBeDisabled();
+    await expect(save).toBeDisabled();
     await page.getByLabel('Parmesan').fill('1');
-    await expect(page.getByRole('button', { name: 'Save item' })).toBeEnabled();
+    await page.getByLabel('Oliven').fill('1');
+    await expect(save).toBeEnabled();
 
     await expectNoAccessibilityViolations(page);
     await expectToFitScreen(page);
 
+    await save.click();
+    await expect(page.getByText('Total: €14.75')).toBeVisible();
+    await expect(page.getByText('1 × Parmesan per serving')).toBeVisible();
+    await expect(page.getByText('1 × Oliven per serving')).toBeVisible();
+
+    await edit.click();
     await page.getByRole('button', { name: 'Cancel', exact: true }).click();
-    await expect(page.getByRole('button', { name: 'Edit Pasta', exact: true })).toBeFocused();
+    await expect(edit).toBeFocused();
 });
