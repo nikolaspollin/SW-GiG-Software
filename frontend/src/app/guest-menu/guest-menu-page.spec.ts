@@ -23,6 +23,7 @@ const pasta: Product = {
 };
 const menu: GuestMenuResponse = {
     menu: { id: 'menu-1', name: 'Mittagskarte' },
+    allergenOptions: [{ id: 'milk', name: 'Milch' }, ...pasta.allergens],
     categories: [
         {
             id: 'mains',
@@ -83,9 +84,9 @@ describe('GuestMenuPage', () => {
         fixture.detectChanges();
     }
 
-    async function loadMenu() {
+    async function loadMenu(response = menu) {
         fixture.detectChanges();
-        http.expectOne({ method: 'GET', url: '/api/guest/menu?page=0' }).flush(menu);
+        http.expectOne({ method: 'GET', url: '/api/guest/menu?page=0' }).flush(response);
         await refreshView();
     }
 
@@ -151,6 +152,55 @@ describe('GuestMenuPage', () => {
         expect(root.querySelector('.qr-hint')?.textContent).toContain(QR_HINT);
         expect(addPastaButton().disabled).toBe(true);
         http.expectNone(CART_PRODUCT_URL);
+    });
+
+    // Apply exclusions from the first page and carry them forward while browsing the menu.
+    it('sends excluded allergens when applying filters and paging', async () => {
+        sessionStorage.removeItem(GUEST_ACCESS_KEY);
+        const page = { ...menu.page, totalElements: 5, totalPages: 2 };
+        const category = { ...menu.categories[0], products: [menu.categories[0].products[0]] };
+        const firstPage = { ...menu, page, categories: [category] };
+        const nextPage = {
+            ...menu,
+            page: { ...page, number: 1 },
+            categories: [{ id: 'drinks', name: 'Getränke', products: [] }],
+        };
+        await loadMenu(firstPage);
+
+        // Start on the second page with the full selection.
+        const next = root.querySelector<HTMLButtonElement>('.pagination button:last-child')!;
+        next.click();
+        http.expectOne('/api/guest/menu?page=1&expectedMenuId=menu-1').flush(nextPage);
+        await refreshView();
+
+        const filter = root.querySelector<HTMLDetailsElement>('.allergen-filter')!;
+        filter.open = true;
+        const [milk, wheat] = filter.querySelectorAll<HTMLInputElement>('input[type=checkbox]');
+        expect(milk.checked).toBe(true);
+        expect(wheat.checked).toBe(true);
+
+        // Unchecking wheat prepares the filter. Applying it sends only the excluded ID.
+        wheat.click();
+        http.expectNone((request) => request.url === '/api/guest/menu');
+        filter.querySelector('button')!.click();
+        http.expectOne(
+            '/api/guest/menu?page=0&expectedMenuId=menu-1&excludedAllergenIds=wheat',
+        ).flush({
+            ...firstPage,
+            categories: [{ ...category, products: [] }],
+        });
+        await refreshView();
+
+        expect(root.querySelector('.product-list h2')?.textContent).toBe('Hauptgerichte');
+        expect(root.textContent).toContain('Keine passenden Produkte in dieser Kategorie.');
+        expect(wheat.checked).toBe(false);
+
+        // Pagination still uses the applied exclusions.
+        next.click();
+        http.expectOne(
+            '/api/guest/menu?page=1&expectedMenuId=menu-1&excludedAllergenIds=wheat',
+        ).flush(nextPage);
+        await refreshView();
     });
 
     // The stored token still authorizes cart requests after the router removes it from the URL.

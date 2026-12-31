@@ -18,6 +18,7 @@ interface GuestMenuCategoryResponse {
 export interface GuestMenuResponse {
     menu: { id: string; name: string } | null;
     categories: GuestMenuCategoryResponse[];
+    allergenOptions: Allergen[];
     page: {
         number: number;
         size: number;

@@ -49,6 +49,10 @@ export class GuestMenuPage implements OnInit {
     protected readonly error = signal('');
     protected readonly hasAccess = computed(() => !!this.guestToken());
 
+    protected readonly excludedAllergenIds = signal<readonly string[]>([]);
+    // Paging and refresh reuse the filter that produced the current page.
+    protected readonly appliedExcludedAllergenIds = signal<readonly string[]>([]);
+
     // The selected product tells the template which card should display the editor.
     protected readonly editor = signal<Product | null>(null);
     protected readonly cartBusy = signal(false);
@@ -67,7 +71,20 @@ export class GuestMenuPage implements OnInit {
         void this.loadPage();
     }
 
-    protected async loadPage(page = this.response()?.page.number ?? 0) {
+    protected toggleAllergen(allergenId: string): void {
+        this.excludedAllergenIds.update((ids) =>
+            ids.includes(allergenId) ? ids.filter((id) => id !== allergenId) : [...ids, allergenId],
+        );
+    }
+
+    protected applyAllergenFilter(): void {
+        void this.loadPage(0, this.excludedAllergenIds());
+    }
+
+    protected async loadPage(
+        page = this.response()?.page.number ?? 0,
+        excludedAllergenIds = this.appliedExcludedAllergenIds(),
+    ) {
         if (this.loading() || this.cartBusy() || this.editor()) return;
 
         const previous = this.response();
@@ -78,12 +95,13 @@ export class GuestMenuPage implements OnInit {
         try {
             const response = await firstValueFrom(
                 this.api
-                    .getPage(page, previous?.menu?.id)
+                    .getPage(page, previous?.menu?.id, excludedAllergenIds)
                     .pipe(takeUntilDestroyed(this.destroyRef)),
             );
             if (this.destroyRef.destroyed) return;
 
             // Apply the menu and page together. The server may have switched to a new menu.
+            this.appliedExcludedAllergenIds.set(excludedAllergenIds);
             this.response.set(response);
         } catch {
             if (this.destroyRef.destroyed) return;
