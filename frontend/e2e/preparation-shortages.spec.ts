@@ -66,7 +66,16 @@ test('kitchen reports a shortage and service adjusts the guest order', async ({
         await expect(kitchen.getByRole('heading', { level: 2 }).first()).toBeVisible();
         const option = kitchen.getByRole('button', { name: station.name });
         if (await option.isVisible()) await option.click();
-        await kitchen.getByText('Zutat fehlt', { exact: true }).click();
+        const report = kitchen.getByText('Zutat fehlt', { exact: true });
+        await report.click();
+        await kitchen.getByLabel('Was fehlt?').fill('Pasta aus');
+        await kitchen.getByRole('button', { name: 'Service informieren' }).click();
+        await kitchen.getByText('Meldung bearbeiten', { exact: true }).click();
+        await kitchen.getByRole('button', { name: 'Meldung zurückziehen' }).click();
+        await expect(kitchen.getByRole('button', { name: 'Starten' })).toBeEnabled();
+        await expect(kitchen.getByLabel('Was fehlt?')).toBeHidden();
+
+        await report.click();
         await kitchen.getByLabel('Was fehlt?').fill('Nur noch eine Portion Pasta');
         await kitchen.waitForResponse('**/api/preparation-tickets/open?*');
         await expectNoAccessibilityViolations(kitchen);

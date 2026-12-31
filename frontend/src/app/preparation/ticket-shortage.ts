@@ -24,7 +24,7 @@ import type { Shortage, ShortageInput, Ticket } from './ticket-api';
                         {{ ticket().shortage ? 'Änderung senden' : 'Service informieren' }}
                     </button>
                     @if (ticket().shortage; as report) {
-                        <button type="button" (click)="withdrawn.emit(report)">
+                        <button type="button" (click)="withdrawn.emit(report); editor.open = false">
                             Meldung zurückziehen
                         </button>
                     }
