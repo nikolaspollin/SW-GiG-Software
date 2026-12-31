@@ -4,6 +4,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { form, FormField, maxLength } from '@angular/forms/signals';
 import { RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
+import { Pagination } from '../shared/management/pagination';
 import { Amendment, AmendmentApi, amendmentErrorMessage, AmendmentFilters } from './amendment-api';
 import { AmendmentSummary } from './amendment-summary';
 import { Page } from './service-draft-api';
@@ -11,7 +12,7 @@ import { Page } from './service-draft-api';
 /** Service staff search the amendments of all tables here. They are changed on the page of the table. */
 @Component({
     selector: 'app-amendment-list-page',
-    imports: [AmendmentSummary, DatePipe, FormField, RouterLink],
+    imports: [Pagination, AmendmentSummary, DatePipe, FormField, RouterLink],
     templateUrl: './amendment-list-page.html',
     styleUrl: '../shared/styles/management-page.css',
 })

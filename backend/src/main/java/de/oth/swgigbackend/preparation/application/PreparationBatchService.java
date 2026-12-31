@@ -19,7 +19,6 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 import org.springframework.web.server.ResponseStatusException;
 
-import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -143,12 +142,12 @@ public class PreparationBatchService {
         var result = new ArrayList<Candidate>();
         for (var ticket : queue) {
             if (!waitingAt(ticket, stationId) || ticket.getShortage() != null) continue;
+            var minutes = ticket.openMinutes();
             for (var item : ticket.getItems()) {
                 if (StringUtils.hasText(item.note()) || StringUtils.hasText(item.extras())) continue;
                 var entry = new Item(ticket.getId(), item.orderItemId(), item.quantity(), ticket.getTableName());
-                long minutes = ticket.getSubmittedAt() == null ? 0
-                        : Math.max(0, Duration.between(ticket.getSubmittedAt(), Instant.now()).toMinutes());
-                result.add(new Candidate(entry, item.productId(), item.productName(), minutes, ticket.isUrgent()));
+                result.add(new Candidate(entry, item.productId(), item.productName(),
+                        minutes == null ? 0 : minutes, ticket.isUrgent()));
             }
         }
         if (!result.isEmpty()) {

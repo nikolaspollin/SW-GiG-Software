@@ -27,12 +27,8 @@
                     <option value="DESC">Neueste zuerst</option>
                 </select>
             </label>
-            <button [disabled]="busy() || fields().invalid()">Meldungen suchen</button>
+            <button [disabled]="disabled() || fields().invalid()">Meldungen suchen</button>
         </form>
-    }
-    <p aria-live="polite">{{ message() }}</p>
-    @if (error()) {
-        <p class="error" role="alert">{{ error() }}</p>
     }
     @if (results.error()) {
         <p class="error" role="alert">Meldungen konnten nicht geladen werden.</p>
@@ -74,10 +70,14 @@
                             }
                             <p>Mit dem Gast klären. Menge 0 entfernt die Position.</p>
                             <div class="actions">
-                                <button class="primary" [disabled]="busy()">
+                                <button class="primary" [disabled]="disabled()">
                                     Korrektur bestätigen
                                 </button>
-                                <button type="button" [disabled]="busy()" (click)="decide(report)">
+                                <button
+                                    type="button"
+                                    [disabled]="disabled()"
+                                    (click)="decide(report)"
+                                >
                                     Unverändert fortsetzen
                                 </button>
                             </div>
@@ -99,21 +99,11 @@
                 }
             }
         </div>
-        @if (result.page.totalPages > 1 || result.page.number > 0) {
-            <nav aria-label="Seiten der Meldungen" class="actions pagination">
-                <button
-                    (click)="search(result.page.number - 1)"
-                    [disabled]="busy() || !result.page.number"
-                >
-                    Zurück
-                </button>
-                <button
-                    (click)="search(result.page.number + 1)"
-                    [disabled]="busy() || result.page.number + 1 >= result.page.totalPages"
-                >
-                    Weiter
-                </button>
-            </nav>
-        }
+        <app-pagination
+            [page]="result.page"
+            label="Seiten der Meldungen"
+            [disabled]="disabled()"
+            (move)="move($event)"
+        />
     }
 </section>

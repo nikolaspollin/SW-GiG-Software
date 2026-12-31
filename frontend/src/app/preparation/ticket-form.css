@@ -1,0 +1,17 @@
+summary {
+    cursor: pointer;
+    min-height: 44px;
+    align-content: center;
+}
+
+details form,
+details fieldset,
+details label {
+    display: grid;
+    min-width: 0;
+    gap: 0.5rem;
+}
+
+details input {
+    min-width: 0;
+}

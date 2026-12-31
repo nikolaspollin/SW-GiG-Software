@@ -4,6 +4,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { form, FormField, maxLength } from '@angular/forms/signals';
 import { RouterLink } from '@angular/router';
 import { finalize, of, switchMap } from 'rxjs';
+import { Pagination } from '../shared/management/pagination';
 import {
     Page,
     ServiceDraftApi,
@@ -15,7 +16,7 @@ import {
 /** Service staff pick an open table here to take its order. */
 @Component({
     selector: 'app-table-list-page',
-    imports: [DatePipe, FormField, RouterLink],
+    imports: [Pagination, DatePipe, FormField, RouterLink],
     templateUrl: './table-list-page.html',
     styleUrls: ['../shared/styles/management-page.css', './table-list-page.css'],
 })

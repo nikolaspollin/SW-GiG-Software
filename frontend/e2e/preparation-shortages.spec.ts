@@ -2,10 +2,12 @@ import { expect, test } from '@playwright/test';
 import {
     addItem,
     archiveGuestMenu,
+    assignStaff,
     createGuestMenu,
     emptyCart,
     expectNoAccessibilityViolations,
     expectToFitScreen,
+    openTickets,
 } from './guest-menu';
 
 test('kitchen reports a shortage and service adjusts the guest order', async ({
@@ -15,22 +17,7 @@ test('kitchen reports a shortage and service adjusts the guest order', async ({
     request,
 }) => {
     const menu = await createGuestMenu(request);
-    const station = menu.kitchen;
-    const staff = await (await request.get('/api/preparation-stations/staff')).json();
-    const cook = staff.find((member: { email: string }) => member.email === 'kitchen@gig.local');
-    await expect(
-        await request.put('/api/preparation-stations/' + station.id, {
-            data: {
-                name: station.name,
-                type: station.type,
-                active: true,
-                acceptingOrders: true,
-                capacity: 4,
-                staffIds: [cook.id],
-            },
-        }),
-    ).toBeOK();
-
+    await assignStaff(request, menu.kitchen);
     await emptyCart(request, 'demo-table-1');
     await addItem(request, 'demo-table-1', { productId: menu.pasta, quantity: 2 });
     await addItem(request, 'demo-table-1', { productId: menu.water, quantity: 1 });
@@ -44,28 +31,9 @@ test('kitchen reports a shortage and service adjusts the guest order', async ({
     await page.getByRole('button', { name: 'Place order', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Your order' })).toBeVisible();
 
-    async function signIn(role: string) {
-        const context = await browser.newContext({
-            baseURL,
-            storageState: { cookies: [], origins: [] },
-            extraHTTPHeaders: {},
-            viewport: { width: 390, height: 844 },
-        });
-        const view = await context.newPage();
-        await view.goto('/login?returnUrl=%2Fpreparation-tickets');
-        await view.getByLabel('E-Mail-Adresse').fill(role + '@gig.local');
-        await view.getByLabel('Passwort').fill('gig-demo');
-        await view.getByRole('button', { name: 'Anmelden', exact: true }).click();
-        await expect(view.getByRole('heading', { name: 'Aufträge', exact: true })).toBeVisible();
-        return view;
-    }
-
-    const kitchen = await signIn('kitchen');
-    const service = await signIn('service');
+    const kitchen = await openTickets(browser, baseURL, menu.kitchen);
+    const service = await openTickets(browser, baseURL, 'service');
     try {
-        await expect(kitchen.getByRole('heading', { level: 2 }).first()).toBeVisible();
-        const option = kitchen.getByRole('button', { name: station.name });
-        if (await option.isVisible()) await option.click();
         const report = kitchen.getByText('Zutat fehlt', { exact: true });
         await report.click();
         await kitchen.getByLabel('Was fehlt?').fill('Pasta aus');

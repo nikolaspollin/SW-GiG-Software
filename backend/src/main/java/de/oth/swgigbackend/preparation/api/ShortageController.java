@@ -1,7 +1,6 @@
 package de.oth.swgigbackend.preparation.api;
 
 import de.oth.swgigbackend.preparation.application.ShortageService;
-import de.oth.swgigbackend.preparation.domain.PreparationTicket;
 import de.oth.swgigbackend.preparation.domain.Shortage;
 import de.oth.swgigbackend.security.StaffUserDetails;
 import jakarta.validation.Valid;
@@ -29,7 +28,6 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
-import org.springframework.web.server.ResponseStatusException;
 
 import java.util.Map;
 import java.util.Set;
@@ -90,16 +88,6 @@ public class ShortageController {
     public void decide(@PathVariable UUID id, @Valid @RequestBody Decision input,
                        @AuthenticationPrincipal StaffUserDetails user) {
         shortages.decide(id, input.version(), input.remaining(), user.getName());
-    }
-
-    @ExceptionHandler(ResponseStatusException.class)
-    ProblemDetail handleStatus(ResponseStatusException exception) {
-        return exception.getBody();
-    }
-
-    @ExceptionHandler(PreparationTicket.InvalidChange.class)
-    ProblemDetail handleConflict(PreparationTicket.InvalidChange exception) {
-        return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, exception.getMessage());
     }
 
     @ExceptionHandler(IllegalArgumentException.class)

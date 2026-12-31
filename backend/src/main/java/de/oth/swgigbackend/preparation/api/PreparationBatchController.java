@@ -28,7 +28,6 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
-import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
 import java.util.Set;
@@ -96,11 +95,6 @@ public class PreparationBatchController {
     public void remove(@PathVariable UUID stationId, @AuthenticationPrincipal StaffUserDetails user,
                        @PathVariable UUID id, @PathVariable UUID itemId, @RequestParam long version) {
         service.remove(stationId, user, id, version, itemId);
-    }
-
-    @ExceptionHandler(ResponseStatusException.class)
-    ProblemDetail handleStatus(ResponseStatusException exception) {
-        return exception.getBody();
     }
 
     @ExceptionHandler(ConcurrencyFailureException.class)

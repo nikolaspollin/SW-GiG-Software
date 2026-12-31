@@ -1,5 +1,6 @@
 import { HttpClient, HttpErrorResponse, HttpParams } from '@angular/common/http';
 import { inject, Service } from '@angular/core';
+import type { Page } from '../shared/management/pagination';
 
 export type StationType = 'KITCHEN' | 'BAR';
 export type RoutingTarget = 'PRODUCT' | 'CATEGORY';
@@ -59,10 +60,7 @@ export interface StationFilters {
     targetId: string;
 }
 
-export interface StationPage {
-    content: Station[];
-    page: { number: number; totalPages: number; totalElements: number };
-}
+export type StationPage = Page<Station>;
 
 @Service()
 export class PreparationApi {

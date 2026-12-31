@@ -48,7 +48,8 @@ describe('TableListPage', () => {
     });
 
     it('searches whole local days and keeps the applied filters while paging', () => {
-        const page = open().componentInstance;
+        const fixture = open();
+        const page = fixture.componentInstance;
 
         page.filters.set({
             tableName: ' 1 ',
@@ -67,11 +68,17 @@ describe('TableListPage', () => {
         search.flush(twoPages);
 
         page.filters.update((filters) => ({ ...filters, tableName: 'not searched yet' }));
-        page.load(1);
+        fixture.detectChanges();
+        const element = fixture.nativeElement as HTMLElement;
+        const buttons = element.querySelectorAll<HTMLButtonElement>('nav button');
+        expect(buttons[0].disabled).toBe(true);
+        buttons[1].click();
         const second = nextRequest();
         expect(second.request.params.get('page')).toBe('1');
         expect(second.request.params.get('tableName')).toBe('1');
         second.flush({ ...twoPages, page: { ...twoPages.page, number: 1 } });
+        fixture.detectChanges();
+        expect(buttons[1].disabled).toBe(true);
     });
 
     it('returns to the first page when the requested one is gone', () => {

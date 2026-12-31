@@ -21,6 +21,7 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import org.hibernate.annotations.BatchSize;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -182,8 +183,12 @@ public class PreparationTicket {
         if (shortage != null) throw new InvalidChange("Bitte zuerst die fehlende Zutat klären.");
     }
 
-    public Shortage getShortage() { return shortage; }
+    public Long openMinutes() {
+        if (submittedAt == null || !OPEN_STATUSES.contains(status)) return null;
+        return Math.max(0, Duration.between(submittedAt, Instant.now()).toMinutes());
+    }
 
+    public Shortage getShortage() { return shortage; }
     public UUID getId() { return id; }
     public UUID getOrderId() { return orderId; }
     public PreparationStation getStation() { return station; }

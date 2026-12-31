@@ -1,6 +1,7 @@
 import { HttpClient, HttpErrorResponse, HttpParams } from '@angular/common/http';
 import { inject, Service } from '@angular/core';
 import type { Cart } from '../cart/cart-api';
+import type { Page } from '../shared/management/pagination';
 import type { ItemInput, Product } from '../shared/order-item-editor/order-item-models';
 
 export interface TableSummary {
@@ -16,10 +17,7 @@ export interface TableDraft {
     draft: Cart;
 }
 
-export interface Page<T> {
-    content: T[];
-    page: { number: number; size: number; totalElements: number; totalPages: number };
-}
+export type { Page };
 
 export type TableSort = 'tableName,asc' | 'tableName,desc' | 'updatedAt,desc' | 'updatedAt,asc';
 

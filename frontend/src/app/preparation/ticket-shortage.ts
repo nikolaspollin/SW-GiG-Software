@@ -1,5 +1,6 @@
 import { Component, computed, input, linkedSignal, output } from '@angular/core';
-import { form, FormField, maxLength, pattern, required } from '@angular/forms/signals';
+import { apply, form, FormField } from '@angular/forms/signals';
+import { changeReason } from '../order/change-reason';
 import type { Shortage, ShortageInput, Ticket } from './ticket-api';
 
 @Component({
@@ -32,18 +33,8 @@ import type { Shortage, ShortageInput, Ticket } from './ticket-api';
             </form>
         </details>
     `,
+    styleUrl: './ticket-form.css',
     styles: `
-        summary {
-            cursor: pointer;
-            min-height: 44px;
-            align-content: center;
-        }
-        fieldset,
-        label {
-            display: grid;
-            min-width: 0;
-            gap: 0.5rem;
-        }
         fieldset {
             margin: 0 0 0.75rem;
             border: 1px solid #9aaa9e;
@@ -52,9 +43,6 @@ import type { Shortage, ShortageInput, Ticket } from './ticket-api';
         .item {
             display: flex;
             align-items: center;
-        }
-        input {
-            min-width: 0;
         }
     `,
 })
@@ -82,11 +70,7 @@ export class TicketShortage {
             })),
         };
     });
-    readonly fields = form(this.draft, (path) => {
-        required(path.reason);
-        pattern(path.reason, /\S/);
-        maxLength(path.reason, 500);
-    });
+    readonly fields = form(this.draft, (path) => apply(path.reason, changeReason));
     readonly selected = computed(() =>
         this.draft()
             .items.filter((i) => i.selected)

@@ -9,6 +9,7 @@ import {
     viewChild,
 } from '@angular/core';
 import {
+    apply,
     applyEach,
     FieldTree,
     form,
@@ -16,10 +17,10 @@ import {
     max,
     maxLength,
     min,
-    pattern,
     required,
     validate,
 } from '@angular/forms/signals';
+import { changeReason } from '../order/change-reason';
 import type { Order } from '../order/order-api';
 import type { Amendment, AmendmentInput } from './amendment-api';
 
@@ -135,9 +136,7 @@ export class AmendmentEditor {
         }),
     }));
     readonly fields = form(this.values, (path) => {
-        required(path.reason);
-        pattern(path.reason, /\S/);
-        maxLength(path.reason, 500);
+        apply(path.reason, changeReason);
         applyEach(path.items, (item) => {
             required(item.quantity);
             min(item.quantity, 0);

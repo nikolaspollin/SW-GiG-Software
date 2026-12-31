@@ -1,14 +1,13 @@
 import { DatePipe } from '@angular/common';
-import { Component, DestroyRef, inject, signal } from '@angular/core';
-import { rxResource, takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Component, inject, input, output, signal } from '@angular/core';
+import { rxResource } from '@angular/core/rxjs-interop';
 import { form, FormField, maxLength } from '@angular/forms/signals';
-import { finalize, interval } from 'rxjs';
-import { preparationErrorMessage } from './preparation-api';
+import { Pagination } from '../shared/management/pagination';
 import { Shortage, TicketApi } from './ticket-api';
 
 @Component({
     selector: 'app-shortage-inbox',
-    imports: [DatePipe, FormField],
+    imports: [Pagination, DatePipe, FormField],
     templateUrl: './shortage-inbox.html',
     styleUrls: ['../shared/styles/management-page.css', './preparation-tickets-page.css'],
     styles: `
@@ -30,11 +29,9 @@ import { Shortage, TicketApi } from './ticket-api';
 })
 export class ShortageInbox {
     private readonly api = inject(TicketApi);
-    private readonly destroyRef = inject(DestroyRef);
-    readonly busy = signal(false);
+    readonly disabled = input.required<boolean>();
+    readonly decided = output<{ report: Shortage; remaining: Record<string, number> }>();
     readonly showFilters = signal(false);
-    readonly error = signal('');
-    readonly message = signal('');
     readonly labels = {
         OPEN: 'Offen',
         RESUMED: 'Fortgesetzt',
@@ -51,12 +48,6 @@ export class ShortageInbox {
         stream: ({ params }) => this.api.shortages(params),
     });
 
-    constructor() {
-        interval(2000)
-            .pipe(takeUntilDestroyed())
-            .subscribe(() => this.results.reload());
-    }
-
     toggleFilters() {
         this.showFilters.update((open) => !open);
         if (!this.showFilters()) {
@@ -65,36 +56,19 @@ export class ShortageInbox {
         }
     }
 
-    search(page = 0) {
-        this.error.set('');
-        this.message.set('');
-        this.query.set({ ...this.filters(), page });
+    search() {
+        this.query.set({ ...this.filters(), page: 0 });
+    }
+
+    move(page: number) {
+        this.query.update((query) => ({ ...query, page }));
     }
 
     decide(report: Shortage, quantities?: HTMLFormElement) {
-        if (this.busy()) return;
         const remaining: Record<string, number> = {};
         if (quantities) {
             new FormData(quantities).forEach((value, id) => (remaining[id] = Number(value)));
         }
-        this.busy.set(true);
-        this.error.set('');
-        this.message.set('');
-        this.api
-            .decide(report, remaining)
-            .pipe(
-                takeUntilDestroyed(this.destroyRef),
-                finalize(() => this.busy.set(false)),
-            )
-            .subscribe({
-                next: () => {
-                    this.query.update((query) => ({ ...query, page: 0 }));
-                    this.message.set(
-                        quantities ? 'Bestellung korrigiert.' : 'Auftrag wird fortgesetzt.',
-                    );
-                },
-                error: (error) =>
-                    this.error.set(preparationErrorMessage(error, 'Entscheidung fehlgeschlagen.')),
-            });
+        this.decided.emit({ report, remaining });
     }
 }

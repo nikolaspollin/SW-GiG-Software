@@ -1,7 +1,8 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { inject, Service } from '@angular/core';
 import { catchError, map, of, switchMap } from 'rxjs';
-import type { Station, StationPage } from './preparation-api';
+import type { Page } from '../shared/management/pagination';
+import type { Station } from './preparation-api';
 
 export type TicketStatus = 'QUEUED' | 'IN_PROGRESS' | 'READY' | 'DELIVERED' | 'CANCELLED';
 
@@ -19,6 +20,13 @@ export interface QueueAccess {
     service: boolean;
 }
 
+interface Item {
+    productName: string;
+    quantity: number;
+    extras: string | null;
+    note: string | null;
+}
+
 export interface Ticket {
     id: string;
     orderId: string;
@@ -30,14 +38,7 @@ export interface Ticket {
     urgent: boolean;
     cancellationReason: string | null;
     shortage: Shortage | null;
-    items: {
-        orderItemId: string;
-        productId: string;
-        productName: string;
-        quantity: number;
-        extras: string | null;
-        note: string | null;
-    }[];
+    items: (Item & { orderItemId: string; productId: string })[];
 }
 
 export interface ShortageInput {
@@ -52,14 +53,7 @@ export interface Shortage {
     tableName: string;
     stationName: string;
     reason: string;
-    items: {
-        itemId: string;
-        productName: string;
-        quantity: number;
-        remaining: number;
-        extras: string | null;
-        note: string | null;
-    }[];
+    items: (Item & { itemId: string; remaining: number })[];
     reportedBy: string;
     reportedAt: string;
     status: 'OPEN' | 'WITHDRAWN' | 'RESUMED' | 'CORRECTED';
@@ -84,9 +78,7 @@ export interface TicketFilters {
     until: string;
 }
 
-export interface TicketPage {
-    content: Ticket[];
-    page: StationPage['page'];
+export interface TicketPage extends Page<Ticket> {
     station?: Station;
     canChangeAvailability?: boolean;
 }
@@ -120,10 +112,7 @@ export class TicketApi {
     }
 
     shortages(params: { tableName: string; status: string; sort: string; page: number }) {
-        return this.http.get<{ content: Shortage[]; page: StationPage['page'] }>(
-            `${this.root}/shortages`,
-            { params },
-        );
+        return this.http.get<Page<Shortage>>(`${this.root}/shortages`, { params });
     }
 
     report(ticket: Ticket, body: ShortageInput) {

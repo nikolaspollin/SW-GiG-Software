@@ -3,6 +3,7 @@ import { Component, computed, DestroyRef, inject, input, signal } from '@angular
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { form, FormField, maxLength } from '@angular/forms/signals';
 import { Observable } from 'rxjs';
+import { Pagination } from '../shared/management/pagination';
 import { Batch, BatchApi, BatchItem, BatchPage } from './batch-api';
 import { preparationErrorMessage, Station } from './preparation-api';
 import type { Ticket } from './ticket-api';
@@ -11,7 +12,7 @@ const filters = { product: '', status: '' };
 
 @Component({
     selector: 'app-preparation-batches',
-    imports: [DatePipe, FormField],
+    imports: [Pagination, DatePipe, FormField],
     templateUrl: './preparation-batches.html',
     styleUrls: ['../shared/styles/management-page.css', './preparation-batches.css'],
 })
