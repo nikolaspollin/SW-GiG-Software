@@ -58,7 +58,7 @@ Antwort: `id`, `tableId`, `tableLabel`, `roomId`, `roomName`, `tableCapacity`, `
 | Tisch mit offener Sitzung stilllegen (F02) | `409` |
 | Plätze eines Tisches unter die Zahl der Gäste senken, die gerade dort sitzen (F02) | `409` |
 
-**Gleichzeitiges Öffnen:** Beim Eröffnen sperrt der Service die Zeile des Tisches (`PESSIMISTIC_WRITE`, `DiningTableRepository.findByIdForUpdate`). Eine zweite, gleichzeitige Anfrage wartet, sieht danach die erste Sitzung und bekommt `409`. Der Test `twoSimultaneousOpeningsGiveOneSessionAndOneConflict` schickt zwei Anfragen parallel. Das Stilllegen eines Tisches, das Verringern seiner Plätze und das Ändern der Gästezahl sperren dieselbe Zeile, deshalb können sich diese Änderungen nicht überholen.
+**Gleichzeitiges Öffnen:** Beim Eröffnen sperrt der Service die Zeile des Tisches (`PESSIMISTIC_WRITE`, `DiningTableRepository.findByIdForUpdate`). Eine zweite, gleichzeitige Anfrage wartet, sieht danach die erste Sitzung und bekommt `409`. Der Test `twoSimultaneousOpeningsGiveOneSessionAndOneConflict` schickt zwei Anfragen parallel. Das Stilllegen eines Tisches, das Verringern seiner Plätze und das Ändern der Gästezahl sperren dieselbe Zeile, deshalb können sich diese Änderungen nicht überholen. Die Abfrage sperrt bewusst nur den Tisch und nicht seinen Raum: Beim Bearbeiten eines Tisches wird zuerst der Raum und dann der Tisch gesperrt, die umgekehrte Reihenfolge könnte zu einem Deadlock führen.
 
 **Noch offen:** „Sessions cannot close while work or an unsettled bill remains“ und „Cancel unused sessions, retain submitted-order history“. Die Prüfungen sind in `DiningSessionService.hasOpenWork` und `hasSubmittedOrders` vorbereitet und geben `false` zurück, bis sie an die Bestellungen (US19) und die Rechnungen angeschlossen sind. Die Fehlermeldungen (`SessionHasOpenWorkException`, `SessionHasOrdersException`) gibt es schon.
 
@@ -101,15 +101,15 @@ Die Sitzung kommt direkt aus dem Token, nicht aus „der offenen Sitzung am Tisc
 
 ## Frontend
 
-- **`/sessions` „Tischsitzungen“** (Service und Leitung, Link „Sitzungen“): offene Sitzungen als Karten, Suche nach Raum, Status und Tag mit Seitenwechsel. „Gäste platzieren“ öffnet das Formular (Tisch + Gäste, höchstens so viele wie Plätze). Nach dem Eröffnen erscheint sofort der QR-Code des Besuchs. „QR-Code anzeigen“ zeigt ihn später wieder (immer nur einen, er ist für einen Tisch gedacht), „Neuer QR-Code“ ersetzt ihn. Dazu „Gäste ändern“, „Schließen“ und „Stornieren“ (beides mit Rückfrage).
+- **`/sessions` „Tischsitzungen“** (Service und Leitung, Link „Sitzungen“): offene Sitzungen als Karten, Suche nach Raum, Status und Tag mit Seitenwechsel. „Gäste platzieren“ öffnet das Formular (Tisch + Gäste, höchstens so viele wie Plätze). Nach dem Eröffnen erscheint sofort der QR-Code des Besuchs. Dafür springt die Liste auf die erste Seite der offenen Sitzungen, falls Filter die neue Sitzung verdecken würden. „QR-Code anzeigen“ zeigt ihn später wieder (immer nur einen, er ist für einen Tisch gedacht), „Neuer QR-Code“ ersetzt ihn. Dazu „Gäste ändern“, „Schließen“ und „Stornieren“ (beides mit Rückfrage).
 - **`/admin/qr-codes` „QR-Codes der Besuche“** (nur Leitung, Link „QR-Codes“): Übersicht aller Codes, Suche nach Raum und Gültigkeit. „QR-Code anzeigen“, „Erneuern“ und „Widerrufen“ (mit Rückfrage).
 - **Automatische Aktualisierung:** Beide Seiten laden ihre Liste alle 5 Sekunden im Hintergrund neu (`REFRESH_INTERVAL_MS`), die Sitzungsseite auch den angezeigten QR-Code. Erneuert oder widerruft die Leitung einen Code, sieht der Service das ohne Neuladen. Gültig ist immer der zuletzt erstellte Code. Antworten, die vor einer Aktion der Person angefragt wurden, werden verworfen (`actionCount`).
 - Aufbau wie die Raum- und Personalseite: `dining-api.ts`, Seiten mit Formular rechts, `DeleteDialog` für Rückfragen, Fehlertexte des Backends.
 
 ## Tests
 
-- `DiningSessionControllerTests` (10): Öffnen mit `Location`, Konflikte, Gästezahl, veraltete/fehlende Version, Beenden, Tisch mit offener Sitzung nicht stilllegbar, Plätze nicht unter die sitzenden Gäste, Suche, Rechte, zwei gleichzeitige Öffnungen.
+- `DiningSessionControllerTests` (11): Öffnen mit `Location`, Konflikte, Gästezahl, veraltete/fehlende Version, Beenden, Tisch mit offener Sitzung nicht stilllegbar, Plätze nicht unter die sitzenden Gäste, Suche, Rechte, zwei gleichzeitige Öffnungen, Platzieren während die Leitung den Tisch bearbeitet.
 - `TableAccessTokenControllerTests` (7): Eröffnen legt Code an, jeder Besuch bekommt einen anderen Code und der alte läuft ab, Erneuern, Widerrufen, PNG, Suche, Rechte (Service darf anzeigen und erneuern, nicht verwalten; Tisch-Token öffnet keine Personal-API).
 - `GuestTableAccessTests` (4): Code führt zu seiner Sitzung, abfotografierter Code eines früheren Besuchs gilt nicht für die nächsten Gäste, unbekannt/erneuert/widerrufen, stornierter Besuch.
-- Frontend: `session-page.spec.ts` (14), `access-token-page.spec.ts` (5).
+- Frontend: `session-page.spec.ts` (15), `access-token-page.spec.ts` (5).
 - E2E `e2e/dining.spec.ts` (3): Leitung sieht, erneuert und widerruft den Code eines Besuchs; Service platziert Gäste, sieht sofort ihren QR-Code, erneuert ihn, ändert die Zahl und schließt die Sitzung. Mit AXE-Prüfungen. Alle Seiten passen bei sechs Bildschirmbreiten, auch mit langem Raumnamen.
