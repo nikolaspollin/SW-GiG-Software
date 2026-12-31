@@ -1,6 +1,6 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Service } from '@angular/core';
-import type { StationPage } from './preparation-api';
+import type { Page } from '../shared/management/pagination';
 
 export interface BatchItem {
     ticketId: string;
@@ -19,10 +19,7 @@ export interface Batch {
     lastChange: { staffName: string; changedAt: string; action: string };
 }
 
-export interface BatchPage {
-    content: Batch[];
-    page: StationPage['page'];
-}
+export type BatchPage = Page<Batch>;
 
 @Service()
 export class BatchApi {

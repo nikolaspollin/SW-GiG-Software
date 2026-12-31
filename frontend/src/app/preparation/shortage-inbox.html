@@ -1,0 +1,109 @@
+<section aria-label="Fehlende Zutaten">
+    <div class="list-heading">
+        <h2>Fehlende Zutaten</h2>
+        @if (results.hasValue()) {
+            <span class="count">{{ results.value().page.totalElements }}</span>
+        }
+        <button type="button" [attr.aria-expanded]="showFilters()" (click)="toggleFilters()">
+            Filter und Verlauf
+        </button>
+    </div>
+    @if (showFilters()) {
+        <form class="filters" (submit)="$event.preventDefault(); search()">
+            <label>Tisch der Meldung <input type="search" [formField]="fields.tableName" /></label>
+            <label
+                >Status
+                <select [formField]="fields.status">
+                    @for (status of statuses; track status) {
+                        <option [value]="status">{{ labels[status] }}</option>
+                    }
+                    <option value="">Alle</option>
+                </select>
+            </label>
+            <label
+                >Sortierung
+                <select [formField]="fields.sort">
+                    <option value="ASC">Älteste zuerst</option>
+                    <option value="DESC">Neueste zuerst</option>
+                </select>
+            </label>
+            <button [disabled]="disabled() || fields().invalid()">Meldungen suchen</button>
+        </form>
+    }
+    @if (results.error()) {
+        <p class="error" role="alert">Meldungen konnten nicht geladen werden.</p>
+    } @else if (results.hasValue()) {
+        @let result = results.value();
+        <div class="tickets">
+            @for (report of result.content; track report.id + ':' + report.version) {
+                <article class="station-card">
+                    <div class="card-heading">
+                        <h3>{{ report.tableName }} · {{ report.stationName }}</h3>
+                        <span class="badge">{{ labels[report.status] }}</span>
+                    </div>
+                    <p>{{ report.reason }}</p>
+                    <p class="muted">
+                        {{ report.reportedBy }} · {{ report.reportedAt | date: 'dd.MM. HH:mm' }}
+                    </p>
+                    @if (report.status === 'OPEN') {
+                        <form
+                            class="decision"
+                            #quantities
+                            (submit)="$event.preventDefault(); decide(report, quantities)"
+                        >
+                            @for (item of report.items; track item.itemId) {
+                                <label>
+                                    <strong
+                                        >{{ item.quantity }} × {{ item.productName }}
+                                        {{ item.extras }} {{ item.note }}</strong
+                                    >
+                                    Neue Menge
+                                    <input
+                                        type="number"
+                                        required
+                                        min="0"
+                                        [max]="item.quantity"
+                                        [name]="item.itemId"
+                                        [value]="item.quantity"
+                                    />
+                                </label>
+                            }
+                            <p>Mit dem Gast klären. Menge 0 entfernt die Position.</p>
+                            <div class="actions">
+                                <button class="primary" [disabled]="disabled()">
+                                    Korrektur bestätigen
+                                </button>
+                                <button
+                                    type="button"
+                                    [disabled]="disabled()"
+                                    (click)="decide(report)"
+                                >
+                                    Unverändert fortsetzen
+                                </button>
+                            </div>
+                        </form>
+                    } @else {
+                        @for (item of report.items; track item.itemId) {
+                            <p>
+                                {{ item.productName }} · {{ item.quantity }} → {{ item.remaining }}
+                            </p>
+                        }
+                        <p class="muted">
+                            {{ report.decidedBy }} · {{ report.decidedAt | date: 'dd.MM. HH:mm' }}
+                        </p>
+                    }
+                </article>
+            } @empty {
+                @if (showFilters()) {
+                    <p class="muted">Keine passenden Meldungen.</p>
+                }
+            }
+        </div>
+        <app-pagination
+            [page]="result.page"
+            label="Seiten der Meldungen"
+            [disabled]="disabled()"
+            (move)="move($event)"
+        />
+    }
+</section>

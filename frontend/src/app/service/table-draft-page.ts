@@ -15,6 +15,7 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import { catchError, finalize, map, Observable, of, switchMap } from 'rxjs';
 import { newSubmissionKey } from '../order/order-api';
 import { AllergenPills } from '../shared/allergens/allergen-pills';
+import { Pagination } from '../shared/management/pagination';
 import { OrderItemEditor } from '../shared/order-item-editor/order-item-editor';
 import { GERMAN_EDITOR_TEXTS } from '../shared/order-item-editor/order-item-editor-texts';
 import type { CartItem, ItemInput, Product } from '../shared/order-item-editor/order-item-models';
@@ -33,7 +34,15 @@ const euro = new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR'
 /** Service staff manage and submit the draft order of one table. Its guests see the same draft as their cart. */
 @Component({
     selector: 'app-table-draft-page',
-    imports: [AllergenPills, FormField, OrderItemEditor, RouterLink, SubmitOrder, TableOrders],
+    imports: [
+        AllergenPills,
+        FormField,
+        OrderItemEditor,
+        Pagination,
+        RouterLink,
+        SubmitOrder,
+        TableOrders,
+    ],
     templateUrl: './table-draft-page.html',
     styleUrls: ['../shared/styles/management-page.css', './table-draft-page.css'],
 })

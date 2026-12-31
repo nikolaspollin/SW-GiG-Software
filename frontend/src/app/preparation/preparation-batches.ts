@@ -3,6 +3,7 @@ import { Component, computed, DestroyRef, inject, input, signal } from '@angular
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { form, FormField, maxLength } from '@angular/forms/signals';
 import { Observable } from 'rxjs';
+import { Pagination } from '../shared/management/pagination';
 import { Batch, BatchApi, BatchItem, BatchPage } from './batch-api';
 import { preparationErrorMessage, Station } from './preparation-api';
 import type { Ticket } from './ticket-api';
@@ -11,7 +12,7 @@ const filters = { product: '', status: '' };
 
 @Component({
     selector: 'app-preparation-batches',
-    imports: [DatePipe, FormField],
+    imports: [Pagination, DatePipe, FormField],
     templateUrl: './preparation-batches.html',
     styleUrls: ['../shared/styles/management-page.css', './preparation-batches.css'],
 })
@@ -65,6 +66,7 @@ export class PreparationBatches {
     itemStatus(batch: Batch, item: BatchItem) {
         const ticket = this.queue().get(item.ticketId);
         if (!ticket || !this.matches(batch, item)) return 'Geändert oder nicht mehr offen';
+        if (ticket.shortage) return 'Zutat fehlt';
         if (ticket.status === 'READY') return 'Servierbereit';
         if (ticket.status === 'IN_PROGRESS') return 'In Arbeit';
         return ticket.urgent ? 'Eilig' : 'Wartet';
@@ -73,9 +75,10 @@ export class PreparationBatches {
     canApprove(batch: Batch) {
         return (
             batch.items.length <= this.station().capacity &&
-            batch.items.every(
-                (i) => this.queue().get(i.ticketId)?.status === 'QUEUED' && this.matches(batch, i),
-            )
+            batch.items.every((i) => {
+                const ticket = this.queue().get(i.ticketId);
+                return ticket?.status === 'QUEUED' && !ticket.shortage && this.matches(batch, i);
+            })
         );
     }
 

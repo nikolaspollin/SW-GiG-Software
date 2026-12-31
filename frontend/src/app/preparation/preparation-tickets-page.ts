@@ -1,6 +1,14 @@
 import { DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, computed, DestroyRef, inject, linkedSignal, signal } from '@angular/core';
+import {
+    Component,
+    computed,
+    DestroyRef,
+    inject,
+    linkedSignal,
+    signal,
+    viewChild,
+} from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { form, FormField, maxLength, min, required, validate } from '@angular/forms/signals';
 import {
@@ -15,12 +23,16 @@ import {
     tap,
     timer,
 } from 'rxjs';
+import { Pagination } from '../shared/management/pagination';
 import { PreparationApi, preparationErrorMessage } from './preparation-api';
 import { PreparationBatches } from './preparation-batches';
+import { ShortageInbox } from './shortage-inbox';
 import { TicketAmendment } from './ticket-amendment';
 import {
     QueueAccess,
     QueueStation,
+    Shortage,
+    ShortageInput,
     StationAmendment,
     Ticket,
     TicketApi,
@@ -28,13 +40,24 @@ import {
     TicketPage,
     TicketStatus,
 } from './ticket-api';
+import { TicketReason } from './ticket-reason';
+import { TicketShortage } from './ticket-shortage';
 
 const EMPTY_FILTERS: TicketFilters = { tableName: '', status: 'OPEN', from: '', until: '' };
 
 /** Kitchen and bar work on their own queues. Service sees the ready tickets together. */
 @Component({
     selector: 'app-preparation-tickets-page',
-    imports: [DatePipe, FormField, PreparationBatches, TicketAmendment],
+    imports: [
+        Pagination,
+        DatePipe,
+        FormField,
+        PreparationBatches,
+        ShortageInbox,
+        TicketAmendment,
+        TicketReason,
+        TicketShortage,
+    ],
     templateUrl: './preparation-tickets-page.html',
     styleUrls: ['../shared/styles/management-page.css', './preparation-tickets-page.css'],
 })
@@ -42,6 +65,7 @@ export class PreparationTicketsPage {
     private readonly api = inject(TicketApi);
     private readonly stations = inject(PreparationApi);
     private readonly destroyRef = inject(DestroyRef);
+    private readonly inbox = viewChild(ShortageInbox);
     private polling?: Subscription;
     private appliedFilters = EMPTY_FILTERS;
 
@@ -156,6 +180,7 @@ export class PreparationTicketsPage {
         this.polling?.unsubscribe();
         this.polling = timer(0, 2000)
             .pipe(
+                tap(() => this.inbox()?.results.reload()),
                 exhaustMap(() =>
                     forkJoin([
                         this.api.list(this.station(), this.appliedFilters, page),
@@ -237,13 +262,31 @@ export class PreparationTicketsPage {
         }
     }
 
-    togglePriority(ticket: Ticket, reason?: HTMLInputElement) {
-        const change = this.api.changePriority(ticket.id, !ticket.urgent, reason?.value.trim());
-        this.save(change.pipe(tap(() => reason?.form?.reset())), 'Priorität geändert.');
+    togglePriority(ticket: Ticket, reason?: string) {
+        this.save(
+            this.api.changePriority(ticket.id, !ticket.urgent, reason),
+            'Priorität geändert.',
+        );
     }
 
     cancel(id: string, reason: string) {
-        this.save(this.api.cancel(id, reason.trim()), 'Auftrag storniert.');
+        this.save(this.api.cancel(id, reason), 'Auftrag storniert.');
+    }
+
+    report(ticket: Ticket, data: ShortageInput) {
+        this.save(this.api.report(ticket, data), 'Meldung an den Service gesendet.');
+    }
+
+    decide(report: Shortage, remaining: Record<string, number>) {
+        const corrected = Object.keys(remaining).length > 0;
+        this.save(
+            this.api.decide(report, remaining),
+            corrected ? 'Bestellung korrigiert.' : 'Auftrag wird fortgesetzt.',
+        );
+    }
+
+    withdraw(report: Shortage) {
+        this.save(this.api.withdraw(report), 'Meldung zurückgezogen.');
     }
 
     reassign(id: string, stationId: string) {

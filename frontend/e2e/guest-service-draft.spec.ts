@@ -3,10 +3,12 @@ import { createServer } from 'node:http';
 import {
     addItem,
     archiveGuestMenu,
+    assignStaff,
     createGuestMenu,
     emptyCart,
     expectNoAccessibilityViolations,
     expectToFitScreen,
+    openTickets,
     GuestMenu,
 } from './guest-menu';
 
@@ -251,19 +253,7 @@ test('the assigned kitchen approves a correction of a started order', async ({
     browser,
     baseURL,
 }) => {
-    const staff = await (await request.get('/api/preparation-stations/staff')).json();
-    const cook = staff.find((person: { email: string }) => person.email === 'kitchen@gig.local');
-    const assigned = await request.put(`/api/preparation-stations/${menu!.kitchen.id}`, {
-        data: {
-            name: menu!.kitchen.name,
-            type: 'KITCHEN',
-            active: true,
-            acceptingOrders: true,
-            capacity: 4,
-            staffIds: [cook.id],
-        },
-    });
-    expect(assigned.ok()).toBe(true);
+    await assignStaff(request, menu!.kitchen);
     await addItem(request, 'demo-table-2', {
         productId: menu!.pasta,
         quantity: 1,
@@ -274,21 +264,8 @@ test('the assigned kitchen approves a correction of a started order', async ({
     await page.getByRole('button', { name: 'Bestellung abschicken' }).click();
     await expect(page.getByRole('status')).toContainText('Bestellung abgeschickt');
 
-    const kitchenContext = await browser.newContext({
-        baseURL,
-        storageState: { cookies: [], origins: [] },
-        extraHTTPHeaders: {},
-    });
+    const kitchen = await openTickets(browser, baseURL, menu!.kitchen);
     try {
-        const kitchen = await kitchenContext.newPage();
-        await kitchen.goto('/login?returnUrl=%2Fpreparation-tickets');
-        await kitchen.getByLabel('E-Mail-Adresse').fill('kitchen@gig.local');
-        await kitchen.getByLabel('Passwort').fill('gig-demo');
-        await kitchen.getByRole('button', { name: 'Anmelden' }).click();
-        const station = kitchen.getByRole('button', { name: menu!.kitchen.name });
-        const heading = kitchen.getByRole('heading', { name: menu!.kitchen.name });
-        await expect(station.or(heading).first()).toBeVisible();
-        if (await station.isVisible()) await station.click();
         const ticket = kitchen.getByRole('article').filter({ hasText: 'Extra scharf' });
         await ticket.getByRole('button', { name: 'Starten' }).click();
         await expect(ticket.getByRole('button', { name: 'Fertig melden' })).toBeEnabled();
@@ -309,6 +286,6 @@ test('the assigned kitchen approves a correction of a started order', async ({
         await expect(order).toContainText('Übernommen');
         await expect(order).toContainText('25,00');
     } finally {
-        await kitchenContext.close();
+        await kitchen.context().close();
     }
 });

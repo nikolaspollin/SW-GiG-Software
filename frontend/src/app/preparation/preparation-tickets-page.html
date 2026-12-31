@@ -47,6 +47,12 @@
                 }
             </div>
         }
+        @if (!station() && user.service) {
+            <app-shortage-inbox
+                [disabled]="busy() || !!loadError()"
+                (decided)="decide($event.report, $event.remaining)"
+            />
+        }
         @if (station() || user.service) {
             <form class="filters" (submit)="$event.preventDefault(); search()">
                 <label>Tisch <input type="search" [formField]="filterForm.tableName" /></label>
@@ -183,7 +189,7 @@
                         @if (ticket.cancellationReason) {
                             <p>Stornogrund · {{ ticket.cancellationReason }}</p>
                         }
-                        @let queued = ticket.status === 'QUEUED';
+                        @let queued = ticket.status === 'QUEUED' && !ticket.shortage;
                         @let preparing = ticket.status === 'IN_PROGRESS';
                         @let disabled = busy() || !!loadError();
                         @for (amendment of amendmentsOf(ticket); track amendment.id) {
@@ -194,29 +200,31 @@
                                 (rejected)="reject(amendment, $event)"
                             />
                         }
+                        @if (ticket.shortage; as report) {
+                            <p><strong>Wartet auf den Service</strong> · {{ report.reason }}</p>
+                        }
+                        @if (
+                            ticket.status === 'QUEUED' &&
+                            station()?.canPrepare &&
+                            station()?.assigned
+                        ) {
+                            <app-ticket-shortage
+                                [ticket]="ticket"
+                                [disabled]="disabled"
+                                (reported)="report(ticket, $event)"
+                                (withdrawn)="withdraw($event)"
+                            />
+                        }
                         @let priorityLabel =
                             ticket.urgent ? 'Normale Priorität' : 'Als eilig markieren';
                         @if (user.manager && station() && (queued || preparing)) {
-                            <details>
-                                <summary>Priorität ändern</summary>
-                                <form
-                                    (submit)="
-                                        $event.preventDefault();
-                                        togglePriority(ticket, priorityReason)
-                                    "
-                                >
-                                    <label>
-                                        Begründung
-                                        <input
-                                            #priorityReason
-                                            required
-                                            maxlength="500"
-                                            pattern=".*\S.*"
-                                        />
-                                    </label>
-                                    <button [disabled]="disabled">{{ priorityLabel }}</button>
-                                </form>
-                            </details>
+                            <app-ticket-reason
+                                summary="Priorität ändern"
+                                label="Begründung"
+                                [action]="priorityLabel"
+                                [disabled]="disabled"
+                                (confirmed)="togglePriority(ticket, $event)"
+                            />
                         }
                         @if (station()?.canPrepare && (queued || preparing)) {
                             <div class="actions">
@@ -239,27 +247,14 @@
                                 }
                             </div>
                             @if (queued) {
-                                <details>
-                                    <summary>Stornieren</summary>
-                                    <form
-                                        (submit)="
-                                            $event.preventDefault(); cancel(ticket.id, reason.value)
-                                        "
-                                    >
-                                        <label
-                                            >Stornogrund
-                                            <input
-                                                #reason
-                                                required
-                                                maxlength="500"
-                                                pattern=".*\S.*"
-                                            />
-                                        </label>
-                                        <button class="danger" [disabled]="disabled">
-                                            Stornierung bestätigen
-                                        </button>
-                                    </form>
-                                </details>
+                                <app-ticket-reason
+                                    summary="Stornieren"
+                                    label="Stornogrund"
+                                    action="Stornierung bestätigen"
+                                    [danger]="true"
+                                    [disabled]="disabled"
+                                    (confirmed)="cancel(ticket.id, $event)"
+                                />
                             }
                         }
                         @if (!station() && user.service) {
@@ -304,25 +299,12 @@
                     <p class="empty-state">Keine passenden Aufträge.</p>
                 }
             </div>
-            @if (result.page.totalPages > 1) {
-                <nav aria-label="Seiten der Auftragsliste" class="actions pagination">
-                    <button
-                        type="button"
-                        (click)="load(result.page.number - 1)"
-                        [disabled]="busy() || result.page.number === 0"
-                    >
-                        Zurück
-                    </button>
-                    Seite {{ result.page.number + 1 }} von {{ result.page.totalPages }}
-                    <button
-                        type="button"
-                        (click)="load(result.page.number + 1)"
-                        [disabled]="busy() || result.page.number + 1 >= result.page.totalPages"
-                    >
-                        Weiter
-                    </button>
-                </nav>
-            }
+            <app-pagination
+                [page]="result.page"
+                label="Seiten der Auftragsliste"
+                [disabled]="busy()"
+                (move)="load($event)"
+            />
         }
     }
 </main>

@@ -27,7 +27,6 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
-import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
 import java.util.UUID;
@@ -114,12 +113,6 @@ public class PreparationStationController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void deleteRule(@PathVariable UUID id) {
         service.deleteRule(id);
-    }
-
-    @ExceptionHandler(ResponseStatusException.class)
-    @PreAuthorize("isAuthenticated()")
-    ProblemDetail handleStatus(ResponseStatusException exception) {
-        return exception.getBody();
     }
 
     @ExceptionHandler(DataIntegrityViolationException.class)

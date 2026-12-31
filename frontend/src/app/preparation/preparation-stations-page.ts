@@ -12,6 +12,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { form, FormField, maxLength } from '@angular/forms/signals';
 import { catchError, firstValueFrom, forkJoin, map, Observable, of } from 'rxjs';
 import { CategoryApi } from '../categories/api/category-api';
+import { Pagination } from '../shared/management/pagination';
 import {
     PreparationApi,
     preparationErrorMessage,
@@ -30,7 +31,7 @@ const EMPTY_FILTERS: StationFilters = { name: '', type: '', active: '', targetId
 
 @Component({
     selector: 'app-preparation-stations-page',
-    imports: [FormField, PreparationStationEditor],
+    imports: [Pagination, FormField, PreparationStationEditor],
     templateUrl: './preparation-stations-page.html',
     styleUrl: '../shared/styles/management-page.css',
     styles: '.filters label, .filters select { min-width: 0; max-width: 100%; }',

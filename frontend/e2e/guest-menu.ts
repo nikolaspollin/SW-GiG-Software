@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
-import { APIRequestContext, expect, Page } from '@playwright/test';
+import { APIRequestContext, Browser, expect, Page } from '@playwright/test';
 
 // Guests order real products that the kitchen or bar can prepare, so the guest specs create
 // their own small menu with stations. They are named guest-*.spec.ts to run after
@@ -85,8 +85,9 @@ export async function createGuestMenu(request: APIRequestContext): Promise<Guest
     }
 
     // A fixed-date menu can coexist with the weekly menus used in management tests.
-    const servingDate = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Berlin' })
-        .format(new Date());
+    const servingDate = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Berlin' }).format(
+        new Date(),
+    );
     const menu = await create(request, '/api/menus', {
         name: `Gäste-Speisekarte ${suffix}`,
         lifecycleStatus: 'ACTIVE',
@@ -113,16 +114,55 @@ export async function setAcceptingOrders(
     station: Station,
     acceptingOrders: boolean,
 ) {
-    const response = await request.put(`/api/preparation-stations/${station.id}`, {
-        data: {
-            name: station.name,
-            type: station.type,
-            active: true,
-            acceptingOrders,
-            capacity: 4,
-        },
+    await updateStation(request, station, { acceptingOrders });
+}
+
+async function updateStation(
+    request: APIRequestContext,
+    { id, name, type }: Station,
+    changes: { acceptingOrders?: boolean; staffIds?: string[] },
+) {
+    const response = await request.put(`/api/preparation-stations/${id}`, {
+        data: { name, type, active: true, acceptingOrders: true, capacity: 4, ...changes },
     });
-    expect(response.ok()).toBe(true);
+    await expect(response).toBeOK();
+}
+
+export async function assignStaff(request: APIRequestContext, station: Station) {
+    const response = await request.get('/api/preparation-stations/staff');
+    await expect(response).toBeOK();
+    const staff: { id: string; email: string }[] = await response.json();
+    const email = station.type.toLowerCase() + '@gig.local';
+    const member = staff.find((person) => person.email === email);
+    if (!member) throw new Error(`Missing demo account ${email}`);
+    await updateStation(request, station, { staffIds: [member.id] });
+}
+
+export async function openTickets(
+    browser: Browser,
+    baseURL: string | undefined,
+    target: Station | 'service',
+) {
+    const role = target === 'service' ? target : target.type.toLowerCase();
+    const context = await browser.newContext({
+        baseURL,
+        storageState: { cookies: [], origins: [] },
+        extraHTTPHeaders: {},
+        viewport: { width: 390, height: 844 },
+    });
+    const page = await context.newPage();
+    await page.goto('/login?returnUrl=%2Fpreparation-tickets');
+    await page.getByLabel('E-Mail-Adresse').fill(role + '@gig.local');
+    await page.getByLabel('Passwort').fill('gig-demo');
+    await page.getByRole('button', { name: 'Anmelden', exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'Aufträge', exact: true })).toBeVisible();
+    if (target !== 'service') {
+        const button = page.getByRole('button', { name: target.name });
+        const heading = page.getByRole('heading', { name: target.name });
+        await expect(button.or(heading).first()).toBeVisible();
+        if (await button.isVisible()) await button.click();
+    }
+    return page;
 }
 
 // Set up carts directly for tests focused on editing or submitting orders.

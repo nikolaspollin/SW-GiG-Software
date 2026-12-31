@@ -12,6 +12,7 @@ import org.springframework.data.jpa.repository.Query;
 
 import java.util.Collection;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 public interface PreparationStationRepository extends JpaRepository<PreparationStation, UUID> {
@@ -24,6 +25,9 @@ public interface PreparationStationRepository extends JpaRepository<PreparationS
             where s.id = :stationId and m.id = :staffId and m.active = true and r.name = :role
             """)
     boolean hasAssignedStaff(UUID stationId, UUID staffId, Role.Name role);
+
+    @Query("select s.id from PreparationStation s join s.staff m where m.id = :staffId")
+    Set<UUID> assignedStationIds(UUID staffId);
 
     @Query("""
             select s from PreparationStation s

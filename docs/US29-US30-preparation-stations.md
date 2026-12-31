@@ -1,4 +1,4 @@
-# US25 bis US30 – Stationen und Aufträge
+# US25 bis US30 und US47 – Stationen und Aufträge
 
 Unter `/admin/preparation-stations` verwaltet die Leitung Küche und Schänke. Sie kann nach Name, Stationsart, Status und Zuordnung filtern. Die Liste zeigt Kapazität und offene Aufträge. Eine Pause stoppt neue Bestellungen. Vorhandene Aufträge bleiben sichtbar. Die Station lässt sich erst ohne offene Aufträge deaktivieren oder in eine andere Stationsart ändern.
 
@@ -10,6 +10,12 @@ Die ungefilterte Liste zeigt pro Station, wie viele Aufträge warten, in Arbeit 
 
 Die Leitung weist einer Station unter „Personal für Pause, Kapazität und Gruppenplanung“ aktive Personen aus Küche bzw. Schänke zu. Eine Person kann mehrere Stationen betreuen. In der ungefilterten Auftragsliste können die zugewiesenen Personen und die Leitung [Gruppen planen](US31-US32-batches.md), die Kapazität ändern und neue Bestellungen pausieren oder wieder zulassen. Ohne Zuordnung kann das nur die Leitung. Die Bearbeitung bestehender Aufträge richtet sich weiterhin nach der Rolle.
 
+## Fehlende Zutaten (US47)
+
+Beispiel für Tisch 1 mit zwei Portionen Pasta und einem Wasser. Die Küche hat nur noch eine Portion. Eine der Station zugewiesene Person wählt beim wartenden Auftrag „Zutat fehlt“, markiert die Pasta und gibt den Grund an. Die Schänke kann das Wasser weiter zubereiten. Bis zur Klärung lässt sich der Küchenauftrag weder starten noch stornieren, verschieben oder in eine neue Gruppe aufnehmen.
+
+Der Service klärt die Menge mit dem Gast unter „Aufträge → Fehlende Zutaten“. Er kann unverändert fortsetzen oder die Menge auf eins verringern. Null entfernt die Position. Die [Bestellkorrektur](US21-amendments.md) aktualisiert Auftrag und Summe gemeinsam. Bei einem Konflikt bleibt die Meldung offen. Unter „Filter und Verlauf“ stehen Entscheidung, Person und Zeitpunkt.
+
 ## Geschäftsmodell
 
 ```mermaid
@@ -19,6 +25,23 @@ classDiagram
     PreparationStation "1" <-- "0..*" PreparationTicket : station
     PreparationTicket "1" *-- "1..*" PreparationItem : items
     PreparationTicket "1" <-- "0..*" TicketReassignment : ticketId
+    PreparationTicket "1" <-- "0..*" Shortage : ticketId
+    Shortage "1" *-- "1..*" ShortageItem : items
+    class Shortage {
+        UUID id
+        UUID orderId
+        String reason
+        Status status
+        String reportedBy
+        Instant reportedAt
+        String decidedBy
+        Instant decidedAt
+    }
+    class ShortageItem {
+        UUID itemId
+        int quantity
+        int remaining
+    }
     class PreparationStation {
         UUID id
         String name
@@ -73,6 +96,12 @@ classDiagram
 - `GET /api/preparation-tickets/ready?tableName=5` zeigt dem Service die abholbereiten Aufträge. Nur der Service setzt sie über den Status-Endpunkt auf `DELIVERED`.
 - `GET /api/preparation-tickets/orders/{orderId}/status` liefert dem Service den Gesamtstatus. Solange mindestens ein Auftrag offen ist, bleibt die Bestellung `IN_PROGRESS`. Sind alle übrigen Aufträge ausgeliefert, ist sie `DELIVERED`. Sind alle storniert, ist sie `CANCELLED`.
 - `PUT /api/preparation-tickets/{id}/station` mit `stationId` verschiebt einen offenen Auftrag zu einer aktiven Station derselben Art. Der Server prüft `MANAGER` und protokolliert die angemeldete Person, Zeit und beide Stationen.
+
+### Meldungen unter `/api/preparation-tickets`
+
+- `POST /{ticketId}/shortages` mit `{"reason":"Nur eine Portion übrig","itemIds":["<Positions-ID>"]}`. Pro Auftrag darf höchstens eine Meldung offen sein. Die Station kann sie mit `PUT /{ticketId}/shortages/{id}?version=…` ändern oder per `DELETE` zurückziehen.
+- `GET /shortages?tableName=1&status=OPEN&sort=ASC&page=0&size=10` liefert Meldungen für den Service nach Eingangszeit. Ohne Status enthält die Liste auch `WITHDRAWN`, `RESUMED` und `CORRECTED`.
+- `POST /shortages/{id}/decision` mit `{"version":0,"remaining":{"<Positions-ID>":1}}`. Ein leeres `remaining` setzt den Auftrag unverändert fort. Bei einer veralteten Meldung antwortet der Server mit HTTP 409.
 
 ## Fertigmeldung und Auslieferung
 

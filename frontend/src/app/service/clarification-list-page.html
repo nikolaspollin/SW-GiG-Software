@@ -47,24 +47,11 @@
         } @empty {
             <p class="empty-state">Keine passenden Rückfragen gefunden.</p>
         }
-        @if (result.page.totalPages > 1) {
-            <nav class="actions pagination" aria-label="Seiten der Rückfragen">
-                <button
-                    type="button"
-                    (click)="load(result.page.number - 1)"
-                    [disabled]="busy() || result.page.number === 0"
-                >
-                    Zurück
-                </button>
-                <span>Seite {{ result.page.number + 1 }} von {{ result.page.totalPages }}</span>
-                <button
-                    type="button"
-                    (click)="load(result.page.number + 1)"
-                    [disabled]="busy() || result.page.number + 1 >= result.page.totalPages"
-                >
-                    Weiter
-                </button>
-            </nav>
-        }
+        <app-pagination
+            [page]="result.page"
+            label="Seiten der Rückfragen"
+            [disabled]="busy()"
+            (move)="load($event)"
+        />
     }
 </main>

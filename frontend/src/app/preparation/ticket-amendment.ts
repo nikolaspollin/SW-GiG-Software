@@ -1,9 +1,11 @@
 import { Component, input, output } from '@angular/core';
 import { StationAmendment } from './ticket-api';
+import { TicketReason } from './ticket-reason';
 
 /** A correction by service staff that waits for the decision of the station. */
 @Component({
     selector: 'app-ticket-amendment',
+    imports: [TicketReason],
     template: `
         <h4>Korrektur von {{ amendment().author }}</h4>
         <p class="lines">{{ amendment().changes }}</p>
@@ -11,18 +13,15 @@ import { StationAmendment } from './ticket-api';
         <button type="button" class="primary" [disabled]="disabled()" (click)="approved.emit()">
             Korrektur freigeben
         </button>
-        <details>
-            <summary>Korrektur ablehnen</summary>
-            <form (submit)="$event.preventDefault(); rejected.emit(reason.value.trim())">
-                <label>
-                    Ablehnungsgrund
-                    <input #reason required maxlength="500" pattern=".*\\S.*" />
-                </label>
-                <button class="danger" [disabled]="disabled()">Ablehnung bestätigen</button>
-            </form>
-        </details>
+        <app-ticket-reason
+            summary="Korrektur ablehnen"
+            label="Ablehnungsgrund"
+            action="Ablehnung bestätigen"
+            [danger]="true"
+            [disabled]="disabled()"
+            (confirmed)="rejected.emit($event)"
+        />
     `,
-    styleUrl: '../shared/styles/management-actions.css',
     styles: `
         :host {
             display: block;
@@ -36,19 +35,6 @@ import { StationAmendment } from './ticket-api';
         }
         .lines {
             white-space: pre-line;
-        }
-        summary {
-            min-height: 44px;
-            align-content: center;
-            cursor: pointer;
-        }
-        form,
-        label {
-            display: grid;
-            gap: 0.5rem;
-        }
-        input {
-            min-width: 0;
         }
     `,
 })

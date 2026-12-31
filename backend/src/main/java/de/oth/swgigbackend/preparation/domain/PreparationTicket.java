@@ -13,6 +13,7 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
+import jakarta.persistence.OneToOne;
 import jakarta.persistence.OrderColumn;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
@@ -20,6 +21,7 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import org.hibernate.annotations.BatchSize;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -69,6 +71,9 @@ public class PreparationTicket {
     @Column(length = 500)
     private String cancellationReason;
 
+    @OneToOne(fetch = FetchType.LAZY)
+    private Shortage shortage;
+
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "station_id", nullable = false)
     private PreparationStation station;
@@ -97,6 +102,7 @@ public class PreparationTicket {
 
     public boolean advanceTo(Status next) {
         if (status == next) return false;
+        requireNoShortage();
         if ((status == Status.QUEUED && next == Status.IN_PROGRESS)
                 || (status == Status.IN_PROGRESS && next == Status.READY)
                 || (status == Status.READY && next == Status.DELIVERED)) {
@@ -116,6 +122,7 @@ public class PreparationTicket {
     }
 
     public void cancel(String reason) {
+        requireNoShortage();
         if (status != Status.QUEUED) {
             throw new InvalidChange("Nur wartende Aufträge können storniert werden.");
         }
@@ -158,9 +165,30 @@ public class PreparationTicket {
     }
 
     public void reassignTo(PreparationStation station) {
+        requireNoShortage();
         this.station = station;
     }
 
+    public void hold(Shortage report) {
+        requireNoShortage();
+        if (status != Status.QUEUED) throw new InvalidChange("Der Auftrag wartet nicht mehr.");
+        shortage = report;
+    }
+
+    public void release() {
+        shortage = null;
+    }
+
+    private void requireNoShortage() {
+        if (shortage != null) throw new InvalidChange("Bitte zuerst die fehlende Zutat klären.");
+    }
+
+    public Long openMinutes() {
+        if (submittedAt == null || !OPEN_STATUSES.contains(status)) return null;
+        return Math.max(0, Duration.between(submittedAt, Instant.now()).toMinutes());
+    }
+
+    public Shortage getShortage() { return shortage; }
     public UUID getId() { return id; }
     public UUID getOrderId() { return orderId; }
     public PreparationStation getStation() { return station; }
