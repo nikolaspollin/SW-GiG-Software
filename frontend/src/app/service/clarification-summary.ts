@@ -1,15 +1,15 @@
 import { DatePipe } from '@angular/common';
 import { Component, input } from '@angular/core';
-import type { Clarification } from './clarification-api';
+import { Clarification, CLARIFICATION_STATUS } from './clarification-api';
 
-/** The note, the question about it, and who wrote and sent it. */
+/** The note, the question about it, the reply, and who handled them. */
 @Component({
     selector: 'app-clarification-summary',
     imports: [DatePipe],
     template: `
         @let entry = clarification();
         <p>
-            <strong>{{ entry.status === 'SENT' ? 'Gesendet' : 'Entwurf' }}</strong>
+            <strong>{{ statusLabels[entry.status] }}</strong>
         </p>
         <p>{{ entry.productName }}, Notiz: {{ entry.note }}</p>
         <p class="question">Frage: {{ entry.question }}</p>
@@ -18,6 +18,16 @@ import type { Clarification } from './clarification-api';
             <p>
                 Freigegeben von {{ entry.sentBy }},
                 {{ entry.sentAt | date: 'dd.MM.yyyy, HH:mm' }} Uhr
+            </p>
+        }
+        @if (entry.repliedAt) {
+            <p class="reply">Antwort: {{ entry.reply }}</p>
+            <p>Beantwortet {{ entry.repliedAt | date: 'dd.MM.yyyy, HH:mm' }} Uhr</p>
+        }
+        @if (entry.confirmedAt) {
+            <p>
+                Bestätigt von {{ entry.confirmedBy }},
+                {{ entry.confirmedAt | date: 'dd.MM.yyyy, HH:mm' }} Uhr
             </p>
         }
     `,
@@ -29,11 +39,13 @@ import type { Clarification } from './clarification-api';
         p {
             margin: 0;
         }
-        .question {
+        .question,
+        .reply {
             white-space: pre-line;
         }
     `,
 })
 export class ClarificationSummary {
+    readonly statusLabels = CLARIFICATION_STATUS;
     readonly clarification = input.required<Clarification>();
 }

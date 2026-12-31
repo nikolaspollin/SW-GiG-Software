@@ -2,6 +2,7 @@ package de.oth.swgigbackend.order;
 
 import de.oth.swgigbackend.cart.CartChangedException;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
@@ -29,7 +30,7 @@ class OrderErrorHandler {
     ResponseEntity<ProblemDetail> handleInvalidInput() {
         return problem(HttpStatus.BAD_REQUEST,
                 "Send the order with a submission key (UUID) and the cart version you confirmed. "
-                        + "A receipt needs a valid email address.");
+                        + "A receipt needs a valid email address, a reply 1 to 500 characters.");
     }
 
     // Nothing is ordered. The guest checks the current cart and confirms it again.
@@ -45,6 +46,12 @@ class OrderErrorHandler {
     @ExceptionHandler({DataIntegrityViolationException.class, PessimisticLockingFailureException.class})
     ResponseEntity<ProblemDetail> handleConcurrentSubmission() {
         return problem(HttpStatus.CONFLICT, "Your table is already placing an order. Please try again.");
+    }
+
+    // Another guest or our staff changed the same question at this moment.
+    @ExceptionHandler(OptimisticLockingFailureException.class)
+    ResponseEntity<ProblemDetail> handleConcurrentReply() {
+        return problem(HttpStatus.CONFLICT, "This question was just changed. Refresh and try again.");
     }
 
     private static ResponseEntity<ProblemDetail> problem(HttpStatusCode status, String detail) {

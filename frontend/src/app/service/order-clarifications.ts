@@ -24,7 +24,7 @@ interface OpenEditor {
     clarification: Clarification | null;
 }
 
-/** Questions to the guest about unclear notes of one order. */
+/** Questions to the guest about unclear notes of one order, and the replies. */
 @Component({
     selector: 'app-order-clarifications',
     imports: [ClarificationEditor, ClarificationSummary],
@@ -62,6 +62,17 @@ interface OpenEditor {
                                 [disabled]="locked()"
                             >
                                 Rückfrage löschen
+                            </button>
+                        </div>
+                    } @else if (clarification.status === 'ANSWERED') {
+                        <div class="actions">
+                            <button
+                                type="button"
+                                class="primary"
+                                (click)="confirm(clarification)"
+                                [disabled]="locked()"
+                            >
+                                Antwort bestätigen
                             </button>
                         </div>
                     }
@@ -141,6 +152,13 @@ export class OrderClarifications {
 
     send(clarification: Clarification) {
         this.run(this.api.send(clarification), 'Rückfrage gesendet.');
+    }
+
+    confirm(clarification: Clarification) {
+        this.run(
+            this.api.confirm(clarification),
+            'Antwort bestätigt. Korrigiere die Bestellung, falls sich etwas ändert.',
+        );
     }
 
     delete(clarification: Clarification) {

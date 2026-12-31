@@ -1,4 +1,4 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { inject, Service } from '@angular/core';
 import { withGuestToken } from '../shared/guest-access';
 
@@ -31,6 +31,47 @@ export interface Order {
     currency: string;
 }
 
+export type OrderStatus = 'IN_PROGRESS' | 'DELIVERED' | 'CANCELLED';
+
+export const ORDER_STATUS: Record<OrderStatus, string> = {
+    IN_PROGRESS: 'In progress',
+    DELIVERED: 'Delivered',
+    CANCELLED: 'Cancelled',
+};
+
+/** A correction by staff. Quantity 0 removes the item. */
+export interface OrderCorrection {
+    id: string;
+    status: 'PENDING' | 'APPLIED' | 'REJECTED' | 'CANCELLED';
+    updatedAt: string;
+    changes: {
+        itemId: string;
+        productName: string;
+        previousQuantity: number;
+        previousNote: string;
+        quantity: number;
+        note: string;
+    }[];
+}
+
+/** A question by staff about the note of an ordered item */
+export interface GuestQuestion {
+    id: string;
+    version: number;
+    productName: string;
+    note: string;
+    question: string;
+    // The reply can be edited until it is confirmed.
+    status: 'SENT' | 'ANSWERED' | 'CONFIRMED';
+    reply: string | null;
+}
+
+export interface GuestOrder extends Order {
+    status: OrderStatus;
+    amendments: OrderCorrection[];
+    clarifications: GuestQuestion[];
+}
+
 @Service()
 export class OrderApi {
     private readonly http = inject(HttpClient);
@@ -48,15 +89,31 @@ export class OrderApi {
 
     // All orders of the table, newest first, including those taken by service staff
     getOrders(token: string) {
-        return this.http.get<Order[]>(this.baseUrl, withGuestToken(token));
+        return this.http.get<GuestOrder[]>(this.baseUrl, withGuestToken(token));
     }
 
     getOrder(token: string, orderId: string) {
-        return this.http.get<Order>(
+        return this.http.get<GuestOrder>(
             `${this.baseUrl}/${encodeURIComponent(orderId)}`,
             withGuestToken(token),
         );
     }
+
+    // Sends a reply or replaces the one that is shown. The order itself does not change.
+    reply(token: string, { id, version }: GuestQuestion, reply: string) {
+        return this.http.put<GuestQuestion>(
+            `${this.baseUrl}/clarifications/${id}/reply`,
+            { version, reply },
+            withGuestToken(token),
+        );
+    }
+}
+
+export function orderErrorMessage(error: unknown): string {
+    const detail: unknown = error instanceof HttpErrorResponse ? error.error?.detail : null;
+    return typeof detail === 'string'
+        ? detail
+        : 'Could not reach the restaurant. Please try again.';
 }
 
 // crypto.randomUUID() only exists on HTTPS pages, so the UUID (version 4) is built from random bytes.

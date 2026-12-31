@@ -10,6 +10,7 @@ Nur Service und Leitung haben Zugriff ([Login](T01-US41-login.md)).
 | --- | --- |
 | `DRAFT` | Entwurf. Kann bearbeitet, gelöscht oder mit „Freigeben und senden“ gesendet werden |
 | `SENT` | Vom Personal freigegeben und nicht mehr änderbar. Gespeichert wird, wer wann freigegeben hat |
+| `ANSWERED`, `CONFIRMED` | Vom Gast beantwortet und danach vom Personal bestätigt ([US24](US24-replies-history.md)) |
 
 - Die KI liefert nur einen Text. Gespeichert wird er erst mit „Entwurf speichern“, gesendet erst nach der Freigabe. Bestellung, Produkte, Extras und Allergene ändern sich nie.
 - Fällt die KI aus oder ist sie nicht eingerichtet, schreibt das Personal die Frage selbst.
@@ -45,7 +46,6 @@ Fehler: 409 bei geschlossenem Tisch, veralteter `version` oder schon gesendeter 
 
 ## Offen
 
-- Gäste sehen gesendete Rückfragen und antworten darauf erst mit US24.
 - Es ist noch kein Anbieter ausgewählt. Getestet ist bisher gegen einen lokalen HTTP-Server.
 
 ## Tests

@@ -104,6 +104,35 @@ classDiagram
         -String details
     }
 
+    note for OrderClarification "Question by staff and the guest's reply.
+          Never changes the order"
+
+    class OrderClarification {
+        -UUID id
+        -Long version
+        -UUID itemId
+        -String productName
+        -String note
+        -String question
+        -ClarificationStatus status
+        -String author
+        -Instant createdAt
+        -String sentBy
+        -Instant sentAt
+        -String reply
+        -Instant repliedAt
+        -String confirmedBy
+        -Instant confirmedAt
+    }
+
+    class ClarificationStatus {
+        <<enumeration>>
+        DRAFT
+        SENT
+        ANSWERED
+        CONFIRMED
+    }
+
     class OrderSource {
         <<enumeration>>
         QR
@@ -125,6 +154,9 @@ classDiagram
     OrderReceipt --> Status
     CustomerOrder "1" <-- "0..*" OrderAmendment
     OrderAmendment --> AmendmentStatus
+    CustomerOrder "1" <-- "0..*" OrderClarification
+    OrderClarification --> ClarificationStatus
+    OrderClarification ..> OrderItem : itemId
     OrderAmendment "1" *-- "1..100" AmendmentChange
     OrderAmendment "1" *-- "1..*" AmendmentEvent : history
     AmendmentChange ..> OrderItem : itemId

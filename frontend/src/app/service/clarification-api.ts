@@ -2,7 +2,14 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { inject, Service } from '@angular/core';
 import { onDay, Page } from './service-draft-api';
 
-export type ClarificationStatus = 'DRAFT' | 'SENT';
+export type ClarificationStatus = 'DRAFT' | 'SENT' | 'ANSWERED' | 'CONFIRMED';
+
+export const CLARIFICATION_STATUS: Record<ClarificationStatus, string> = {
+    DRAFT: 'Entwurf',
+    SENT: 'Gesendet',
+    ANSWERED: 'Beantwortet',
+    CONFIRMED: 'Bestätigt',
+};
 
 /** A question to the guest about the note of one ordered item. */
 export interface Clarification {
@@ -20,6 +27,12 @@ export interface Clarification {
     // null for drafts
     sentBy: string | null;
     sentAt: string | null;
+    // null until a guest replies
+    reply: string | null;
+    repliedAt: string | null;
+    // null until staff confirm the reply
+    confirmedBy: string | null;
+    confirmedAt: string | null;
 }
 
 export interface ClarificationInput {
@@ -79,6 +92,13 @@ export class ClarificationApi {
 
     send({ id, version }: Clarification) {
         return this.http.post<Clarification>(`${this.root}/clarifications/${id}/send`, { version });
+    }
+
+    // Afterwards the guest can no longer edit the reply.
+    confirm({ id, version }: Clarification) {
+        return this.http.post<Clarification>(`${this.root}/clarifications/${id}/confirmation`, {
+            version,
+        });
     }
 
     delete({ id, version }: Clarification) {

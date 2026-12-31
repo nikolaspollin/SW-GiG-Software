@@ -83,14 +83,6 @@ public class OrderService {
         return new Submission(view(order), true);
     }
 
-    @Transactional(readOnly = true)
-    public OrderDtos.OrderView getOrder(String token, UUID orderId) {
-        var session = guestSessionAccess.requireOpenSession(token);
-        return orders.findByIdAndSessionId(orderId, session.id())
-                .map(this::view)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Order not found."));
-    }
-
     // For staff, who work with the orders of all tables.
     @Transactional(readOnly = true)
     public OrderDtos.OrderView getOrder(UUID orderId) {
@@ -101,11 +93,6 @@ public class OrderService {
     }
 
     // Newest first, no matter whether a guest or service staff placed the order.
-    @Transactional(readOnly = true)
-    public List<OrderDtos.OrderView> getOrders(String token) {
-        return getOrders(guestSessionAccess.requireOpenSession(token).id());
-    }
-
     @Transactional(readOnly = true)
     public List<OrderDtos.OrderView> getOrders(UUID sessionId) {
         return views(orders.findBySessionIdOrderBySubmittedAtDesc(sessionId));

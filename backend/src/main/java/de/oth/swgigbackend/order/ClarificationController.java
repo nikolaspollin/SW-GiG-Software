@@ -90,6 +90,13 @@ public class ClarificationController {
         return service.send(id, user.getName(), input.version());
     }
 
+    @PostMapping("/clarifications/{id}/confirmation")
+    public ClarificationView confirm(@PathVariable UUID id,
+                                     @Valid @RequestBody ClarificationDtos.ConfirmInput input,
+                                     @AuthenticationPrincipal StaffUserDetails user) {
+        return service.confirm(id, user.getName(), input.version());
+    }
+
     @DeleteMapping("/clarifications/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void delete(@PathVariable UUID id, @RequestParam long version) {

@@ -39,6 +39,10 @@ const draft: Clarification = {
     createdAt: '2026-12-21T18:40:00Z',
     sentBy: null,
     sentAt: null,
+    reply: null,
+    repliedAt: null,
+    confirmedBy: null,
+    confirmedAt: null,
 };
 
 describe('OrderClarifications', () => {
@@ -162,6 +166,29 @@ describe('OrderClarifications', () => {
         expect(remove.request.method).toBe('DELETE');
         remove.flush(null);
         expect(page.changed).toHaveBeenCalledTimes(2);
+    });
+
+    it('confirms the reply that is shown', () => {
+        const page = open({
+            ...order,
+            clarifications: [
+                {
+                    ...draft,
+                    status: 'ANSWERED',
+                    reply: 'Gar kein Chili',
+                    repliedAt: '2026-12-21T18:50:00Z',
+                },
+            ],
+        });
+        expect(page.element.textContent).toContain('Beantwortet');
+        expect(page.element.textContent).toContain('Antwort: Gar kein Chili');
+        page.click('Antwort bestätigen');
+        const request = http.expectOne('/api/service/clarifications/c1/confirmation');
+        expect(request.request.body).toEqual({ version: 3 });
+        request.flush(draft);
+        page.fixture.detectChanges();
+        expect(page.element.textContent).toContain('Korrigiere die Bestellung');
+        expect(page.changed).toHaveBeenCalledOnce();
     });
 
     it('only shows sent questions, and nothing for orders without notes', () => {
