@@ -18,7 +18,9 @@ import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.web.client.ResourceAccessException;
@@ -31,6 +33,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 
@@ -61,6 +64,7 @@ class InvitationControllerTests {
     @Autowired StaffInvitationRepository invitations;
     @Autowired StaffInvitationService invitationService;
     @Autowired JdbcTemplate jdbc;
+    @MockitoSpyBean PasswordEncoder passwordEncoder;
     @MockitoBean EmailClient emailClient;
 
     private record Email(String recipient, String text) {}
@@ -175,7 +179,7 @@ class InvitationControllerTests {
         var id = invite("Anna", "wrong@test.local", true);
 
         mvc.perform(put("/staff/{id}", id).contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(
-                        new StaffUpdateRequest("Anna", "anna@test.local", true, Set.of(Role.Name.SERVICE), null))))
+                        new StaffUpdateRequest(0L, "Anna", "anna@test.local", true, Set.of(Role.Name.SERVICE), null))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.invitation").value("NOT_SENT"));
 
@@ -194,6 +198,24 @@ class InvitationControllerTests {
         var active = invite("Anna", "anna@test.local", true);
         mvc.perform(delete("/staff/{id}", active)).andExpect(status().isNoContent());
         accept(lastToken(), "my-own-password").andExpect(status().isNotFound());
+    }
+
+    @Test
+    void acceptingDoesNotUndoADeactivationAtTheSameMoment() throws Exception {
+        var id = invite("Anna", "anna@test.local", true);
+        // The other transaction commits while the chosen password is being hashed.
+        doAnswer(call -> {
+            // Another thread, because this one would join the transaction under test.
+            CompletableFuture.runAsync(() -> jdbc.update(
+                    "update staff set active = false, version = version + 1 where id = ?", id)).join();
+            return call.callRealMethod();
+        }).when(passwordEncoder).encode("my-own-password");
+
+        accept(lastToken(), "my-own-password")
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail").value(containsString("noch einmal")));
+
+        assertThat(staff.findById(id).orElseThrow().isActive()).isFalse();
     }
 
     @Test

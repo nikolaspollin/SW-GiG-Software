@@ -11,7 +11,7 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { form, FormField, maxLength } from '@angular/forms/signals';
-import { firstValueFrom, type Observable } from 'rxjs';
+import { firstValueFrom, of, switchMap, type Observable } from 'rxjs';
 import { DeleteDialog } from '../shared/management/delete-dialog/delete-dialog';
 import {
     INVITATION_LABELS,
@@ -87,7 +87,7 @@ export class StaffPage implements OnInit {
 
     async load(page = 0, filters = this.appliedFilters) {
         await this.run(
-            this.api.list(filters, page),
+            this.fetchStaff(filters, page),
             (results) => {
                 this.appliedFilters = filters;
                 this.results.set(results);
@@ -106,7 +106,7 @@ export class StaffPage implements OnInit {
 
     async editStaff(id: string, event: Event) {
         const trigger = event.currentTarget as HTMLElement;
-        // Reload the person so the form never starts from a stale list entry.
+        // Reload the person so the form starts from the current values and version.
         await this.run(
             this.api.get(id),
             (member) => this.openEditor(member, trigger),
@@ -122,7 +122,9 @@ export class StaffPage implements OnInit {
 
     async save(fields: StaffFields) {
         const member = this.editor()?.member;
-        const request = member ? this.api.update(member.id, fields) : this.api.create(fields);
+        const request = member
+            ? this.api.update(member.id, member.version, fields)
+            : this.api.create(fields);
         let saved: StaffMember | null = null;
         await this.run(
             request,
@@ -172,6 +174,17 @@ export class StaffPage implements OnInit {
             if (this.editor()?.member?.id === member.id) this.editor.set(null);
             await this.reloadWith(`„${member.name}“ wurde deaktiviert.`, null);
         }
+    }
+
+    private fetchStaff(filters: StaffFilters, page: number): Observable<StaffResultPage> {
+        return this.api.list(filters, page).pipe(
+            // Deactivating or editing someone can remove the last entry of a page, so the requested page can be gone.
+            switchMap((result) =>
+                page > 0 && page >= result.page.totalPages
+                    ? this.api.list(filters, Math.max(0, result.page.totalPages - 1))
+                    : of(result),
+            ),
+        );
     }
 
     // Loading clears the message, so it is set afterwards.

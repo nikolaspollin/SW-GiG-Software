@@ -78,6 +78,8 @@ public class StaffService {
     @Transactional
     public StaffResponse updateStaff(UUID staffId, StaffUpdateRequest request) {
         var staff = requireStaff(staffId);
+        if (staff.getVersion() != request.version())
+            throw new StaffVersionConflictException();
         var email = Staff.normalizeEmail(request.email());
         if (staffRepository.existsByEmailAndIdNot(email, staffId))
             throw new DuplicateStaffEmailException();
@@ -95,7 +97,8 @@ public class StaffService {
         // Clients that omit the new field keep the existing notification setting.
         if (request.procurementContact() != null)
             staff.setProcurementContact(request.procurementContact());
-
+        // Flush now so the response carries the new version.
+        staffRepository.flush();
         return toResponse(staff);
     }
 

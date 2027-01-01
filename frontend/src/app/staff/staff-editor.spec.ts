@@ -10,6 +10,7 @@ const member: StaffMember = {
     procurementContact: true,
     roles: ['SERVICE', 'BAR'],
     invitation: null,
+    version: 0,
 };
 
 // The editor only validates and emits; HTTP calls belong to the page.

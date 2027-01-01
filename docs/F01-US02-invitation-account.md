@@ -38,6 +38,7 @@ Personal-Antworten enthalten das Feld `invitation`: `SENT`, `NOT_SENT`, `EXPIRED
 | Link unbekannt, schon benutzt, ersetzt oder abgelaufen, oder Konto deaktiviert | `404`, immer dieselbe Meldung |
 | Passwort kürzer als 8 Zeichen oder länger als 72 Bytes (BCrypt-Grenze) | `400` |
 | aktuelles Passwort falsch | `400` (nicht `401`, die Person ist ja noch angemeldet) |
+| Leitung ändert oder deaktiviert das Konto im selben Moment | `409`, nichts wird gespeichert, einfach noch einmal versuchen |
 | Einladung für eine Person, die schon ein Passwort hat oder deaktiviert ist | `409` |
 
 ## Regeln
@@ -47,6 +48,7 @@ Personal-Antworten enthalten das Feld `invitation`: `SENT`, `NOT_SENT`, `EXPIRED
 - **Vor dem Annehmen kein Login:** Das Konto hat einen zufälligen, unbekannten Passwort-Hash. Der Login antwortet wie bei jedem falschen Passwort.
 - **E-Mail-Adresse korrigiert:** Ändert die Leitung die Adresse einer eingeladenen Person, wird der alte Link sofort ungültig. Danach „Einladung senden“ klicken.
 - **Letzte Leitung:** Eine eingeladene Leitung ohne Passwort zählt nicht als aktive Leitung, weil sie sich noch nicht anmelden kann.
+- **Gleichzeitige Änderungen:** `Staff` hat `@Version`. Ohne sie würde ein Passwortwechsel die ganze Zeile mit alten Werten speichern und so z. B. ein gerade deaktiviertes Konto wieder aktivieren.
 - **Eigenes Konto:** Die Person kommt immer aus der Session, nie aus dem Request. Rollen und E-Mail ändert nur die Leitung.
 
 ## E-Mail-Versand
@@ -65,7 +67,7 @@ Personal-Antworten enthalten das Feld `invitation`: `SENT`, `NOT_SENT`, `EXPIRED
 
 ## Tests
 
-- `InvitationControllerTests` (12): kompletter Ablauf, einmalig, gleichzeitig, abgelaufen, Mail-Ausfall, Link im Log ohne eingerichteten Versand, korrigierte Adresse, deaktiviert, Passwortregeln, Rechte.
-- `AccountControllerTests` (5): Name, Passwort, keine Änderung an Rollen und E-Mail, nur mit Login.
+- `InvitationControllerTests` (13): kompletter Ablauf, einmalig, gleichzeitig, Deaktivieren im selben Moment, abgelaufen, Mail-Ausfall, Link im Log ohne eingerichteten Versand, korrigierte Adresse, deaktiviert, Passwortregeln, Rechte.
+- `AccountControllerTests` (6): Name, Passwort, Deaktivieren im selben Moment, keine Änderung an Rollen und E-Mail, nur mit Login.
 - `invitation-page.spec.ts` (4), `account-page.spec.ts` (4).
 - `e2e/staff.spec.ts`: Leitung lädt ein, Person nimmt an, meldet sich an und ändert ihr Konto. Das Test-Backend hat keinen E-Mail-Versand, `e2e/invitation-links.ts` liest den Link aus dem Backend-Log.

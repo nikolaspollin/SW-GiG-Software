@@ -102,7 +102,7 @@ class StaffControllerTests {
     @Test
     void updatesStaffDetails() throws Exception {
         var id = createdId(request("Ben", "ben@test.local", Role.Name.SERVICE));
-        var update = new StaffUpdateRequest("Ben Bar", "ben.bar@test.local", true, Set.of(Role.Name.BAR), true);
+        var update = new StaffUpdateRequest(0L, "Ben Bar", "ben.bar@test.local", true, Set.of(Role.Name.BAR), true);
 
         mvc.perform(put("/staff/{id}", id).contentType(MediaType.APPLICATION_JSON)
                         .content(json.writeValueAsString(update)))
@@ -121,11 +121,28 @@ class StaffControllerTests {
     void rejectsUpdateToEmailOfAnotherPerson() throws Exception {
         createdId(request("Anna", "anna@test.local", Role.Name.SERVICE));
         var id = createdId(request("Ben", "ben@test.local", Role.Name.SERVICE));
-        var update = new StaffUpdateRequest("Ben", "anna@test.local", true, Set.of(Role.Name.SERVICE), null);
+        var update = new StaffUpdateRequest(0L, "Ben", "anna@test.local", true, Set.of(Role.Name.SERVICE), null);
 
         mvc.perform(put("/staff/{id}", id).contentType(MediaType.APPLICATION_JSON)
                         .content(json.writeValueAsString(update)))
                 .andExpect(status().isConflict());
+    }
+
+    @Test
+    void rejectsEditsWithAnOutdatedOrMissingVersion() throws Exception {
+        var id = createdId(request("Ben", "ben@test.local", Role.Name.SERVICE));
+        var version = versionOf(id);
+
+        update(id, new StaffUpdateRequest(version, "Ben Neu", "ben@test.local", true, Set.of(Role.Name.SERVICE), null))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.version").value(version + 1));
+        update(id, new StaffUpdateRequest(version, "Ben Alt", "ben@test.local", true, Set.of(Role.Name.SERVICE), null))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail").value(containsString("Bitte neu laden")));
+        update(id, new StaffUpdateRequest(null, "Ben Alt", "ben@test.local", true, Set.of(Role.Name.SERVICE), null))
+                .andExpect(status().isBadRequest());
+
+        mvc.perform(get("/staff/{id}", id)).andExpect(jsonPath("$.name").value("Ben Neu"));
     }
 
     @Test
@@ -148,8 +165,8 @@ class StaffControllerTests {
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.detail").value(containsString("Leitung")));
 
-        var withoutManagerRole = new StaffUpdateRequest("Demo Manager", "manager@gig.local", true,
-                Set.of(Role.Name.SERVICE), null);
+        var withoutManagerRole = new StaffUpdateRequest(versionOf(demoManager), "Demo Manager", "manager@gig.local",
+                true, Set.of(Role.Name.SERVICE), null);
         mvc.perform(put("/staff/{id}", demoManager).contentType(MediaType.APPLICATION_JSON)
                         .content(json.writeValueAsString(withoutManagerRole)))
                 .andExpect(status().isConflict());
@@ -211,6 +228,15 @@ class StaffControllerTests {
     private ResultActions create(StaffCreateRequest request) throws Exception {
         return mvc.perform(post("/staff").contentType(MediaType.APPLICATION_JSON)
                 .content(json.writeValueAsString(request)));
+    }
+
+    private ResultActions update(UUID id, StaffUpdateRequest request) throws Exception {
+        return mvc.perform(put("/staff/{id}", id).contentType(MediaType.APPLICATION_JSON)
+                .content(json.writeValueAsString(request)));
+    }
+
+    private long versionOf(UUID id) {
+        return staff.findById(id).orElseThrow().getVersion();
     }
 
     private UUID createdId(StaffCreateRequest request) throws Exception {

@@ -11,6 +11,7 @@ import jakarta.persistence.JoinTable;
 import jakarta.persistence.ManyToMany;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
+import jakarta.persistence.Version;
 import org.hibernate.annotations.ColumnDefault;
 
 import java.util.HashSet;
@@ -43,6 +44,13 @@ public class Staff {
     @Column(nullable = false)
     private boolean procurementContact;
 
+    // Keeps simultaneous saves from undoing each other, e.g. a password change must not reactivate an account.
+    // The default fills accounts that are already in the database.
+    @Version
+    @ColumnDefault("0")
+    @Column(nullable = false)
+    private long version;
+
     // Roles are needed on every request to check permissions, so they are loaded with the staff member.
     @ManyToMany(fetch = FetchType.EAGER)
     @JoinTable(name = "staff_roles",
@@ -69,6 +77,7 @@ public class Staff {
     public String getPasswordHash() { return passwordHash; }
     public boolean isActive() { return active; }
     public boolean isProcurementContact() { return procurementContact; }
+    public long getVersion() { return version; }
     public Set<Role> getRoles() { return Set.copyOf(roles); }
 
     public void setName(String name) { this.name = name; }

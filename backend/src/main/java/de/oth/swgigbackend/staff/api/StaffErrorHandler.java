@@ -5,7 +5,9 @@ import de.oth.swgigbackend.staff.application.InactiveStaffException;
 import de.oth.swgigbackend.staff.application.InvitationAlreadyAcceptedException;
 import de.oth.swgigbackend.staff.application.LastManagerException;
 import de.oth.swgigbackend.staff.application.StaffNotFoundException;
+import de.oth.swgigbackend.staff.application.StaffVersionConflictException;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -20,7 +22,8 @@ public class StaffErrorHandler {
     }
 
     @ExceptionHandler({DuplicateStaffEmailException.class, LastManagerException.class,
-            InvitationAlreadyAcceptedException.class, InactiveStaffException.class})
+            InvitationAlreadyAcceptedException.class, InactiveStaffException.class,
+            StaffVersionConflictException.class})
     public ProblemDetail handleConflict(RuntimeException exception) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, exception.getMessage());
     }
@@ -29,5 +32,11 @@ public class StaffErrorHandler {
     @ExceptionHandler(DataIntegrityViolationException.class)
     public ProblemDetail handleDataConflict() {
         return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, new DuplicateStaffEmailException().getMessage());
+    }
+
+    // Two saves at the same moment both pass the version check; the database then rejects the second one.
+    @ExceptionHandler(OptimisticLockingFailureException.class)
+    public ProblemDetail handleConcurrentEdit() {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, new StaffVersionConflictException().getMessage());
     }
 }

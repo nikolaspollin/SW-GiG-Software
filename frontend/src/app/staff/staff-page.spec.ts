@@ -12,6 +12,7 @@ const anna: StaffMember = {
     procurementContact: false,
     roles: ['SERVICE', 'BAR'],
     invitation: null,
+    version: 0,
 };
 
 function page(content: StaffMember[], number = 0, totalPages = 1): StaffResultPage {
@@ -162,6 +163,40 @@ describe('StaffPage', () => {
         expect(root.querySelector('[role="status"]')?.textContent).toContain(
             'Die Einladung wurde an anna@gig.local gesendet.',
         );
+    });
+
+    it('reloads a person before editing and sends its current version', async () => {
+        await answerList(page([anna]));
+        button('Bearbeiten').click();
+        http.expectOne('/api/staff/staff-1').flush({ ...anna, name: 'Anna Aktuell', version: 3 });
+        await settle();
+
+        button('Person speichern').click();
+        const update = http.expectOne({ method: 'PUT', url: '/api/staff/staff-1' });
+        expect(update.request.body).toMatchObject({ name: 'Anna Aktuell', version: 3 });
+        update.flush(
+            { detail: 'Das Konto wurde gerade von jemand anderem geändert. Bitte neu laden.' },
+            { status: 409, statusText: 'Conflict' },
+        );
+        await settle();
+
+        expect(root.querySelector('app-staff-editor')?.textContent).toContain('Bitte neu laden.');
+    });
+
+    it('shows the last existing page when the requested one is gone', async () => {
+        await answerList(page([anna], 0, 2));
+        button('Weiter').click();
+        await answerList(page([{ ...anna, id: 'staff-21', name: 'Zoe' }], 1, 2), 'name=&page=1');
+
+        button('Deaktivieren').click();
+        fixture.detectChanges();
+        button('Deaktivieren', root.querySelector('dialog')!).click();
+        http.expectOne({ method: 'DELETE', url: '/api/staff/staff-21' }).flush(null);
+        const gone = await vi.waitFor(() => http.expectOne('/api/staff?name=&page=1'));
+        gone.flush(page([], 1, 1));
+        await answerList(page([anna]));
+
+        expect(root.querySelector('article h3')?.textContent).toBe('Anna Service');
     });
 
     it('deactivates after confirmation and reloads the current page', async () => {

@@ -30,6 +30,7 @@ export const INVITATION_LABELS: Record<NonNullable<InvitationStatus>, string> = 
 export interface StaffMember extends StaffFields {
     id: string;
     invitation: InvitationStatus;
+    version: number;
 }
 
 export interface StaffFilters {
@@ -64,8 +65,8 @@ export class StaffApi {
         return this.http.post<StaffMember>(this.url, fields);
     }
 
-    update(id: string, fields: StaffFields) {
-        return this.http.put<StaffMember>(`${this.url}/${id}`, fields);
+    update(id: string, version: number, fields: StaffFields) {
+        return this.http.put<StaffMember>(`${this.url}/${id}`, { ...fields, version });
     }
 
     // Sends a new link; the previous one stops working.

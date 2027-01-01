@@ -9,10 +9,10 @@ Zugriff: `@PreAuthorize("hasRole('MANAGER')")` über `StaffController`, andere R
 | Methode | Pfad | Ergebnis |
 |---------|------|----------|
 | `GET` | `/api/staff?name=&role=&active=&page=&size=` | Seite (`PagedModel`), sortiert nach Name (ohne Groß-/Kleinschreibung) |
-| `GET` | `/api/staff/{id}` | eine Person |
+| `GET` | `/api/staff/{id}` | eine Person inkl. `version` |
 | `POST` | `/api/staff` | anlegen und einladen → `201` |
 | `POST` | `/api/staff/{id}/invitation` | Einladung erneut senden (siehe [F01 / US02](F01-US02-invitation-account.md)) |
-| `PUT` | `/api/staff/{id}` | bearbeiten |
+| `PUT` | `/api/staff/{id}` | bearbeiten; `version` aus der zuletzt gelesenen Person ist Pflicht → `409` bei veralteter Version |
 | `DELETE` | `/api/staff/{id}` | deaktivieren → `204` (es wird nichts gelöscht) |
 
 Beispiel `POST /api/staff`:
@@ -26,7 +26,7 @@ Beispiel `POST /api/staff`:
 }
 ```
 
-`PUT` hat dieselben Felder. Die Antwort enthält zusätzlich `id` und `invitation` (Stand der Einladung, `null` sobald die Person ein Passwort hat), nie das Passwort oder den Hash.
+`PUT` hat dieselben Felder und zusätzlich `version`. Die Antwort enthält zusätzlich `id`, `version` und `invitation` (Stand der Einladung, `null` sobald die Person ein Passwort hat), nie das Passwort oder den Hash.
 
 Suchparameter: `name` (Teiltext), `role` (eine Rolle), `active` (`true`/`false`), `page` (ab 0), `size` (1 bis 50, Standard 20). Alle sind optional.
 
@@ -37,6 +37,8 @@ Suchparameter: `name` (Teiltext), `role` (eine Rolle), `active` (`true`/`false`)
 | E-Mail schon vergeben (Groß-/Kleinschreibung egal) | `409` |
 | unbekannte Rolle, keine Rolle, ungültige E-Mail | `400` |
 | Person nicht gefunden | `404` |
+| bearbeiten ohne `version` | `400` |
+| bearbeiten mit veralteter `version`, oder zwei Änderungen im selben Moment | `409` („Das Konto wurde gerade von jemand anderem geändert. Bitte neu laden.“) |
 | letzte aktive Leitung deaktivieren oder ihr die Rolle `MANAGER` nehmen (eingeladene Personen ohne Passwort zählen nicht mit) | `409` |
 
 Fehler kommen als `ProblemDetail`. Der Text in `detail` ist deutsch und kann direkt angezeigt werden.

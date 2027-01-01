@@ -13,14 +13,18 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.doAnswer;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.anonymous;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -39,7 +43,8 @@ class AccountControllerTests {
     @Autowired JsonMapper json;
     @Autowired StaffRepository staff;
     @Autowired RoleRepository roles;
-    @Autowired PasswordEncoder passwordEncoder;
+    @Autowired JdbcTemplate jdbc;
+    @MockitoSpyBean PasswordEncoder passwordEncoder;
 
     private Staff anna;
 
@@ -85,6 +90,23 @@ class AccountControllerTests {
         change("/account/password", new AccountPasswordRequest(PASSWORD, "new-password"))
                 .andExpect(status().isNoContent());
         assertThat(passwordMatches("new-password")).isTrue();
+    }
+
+    @Test
+    void changingThePasswordDoesNotUndoADeactivationAtTheSameMoment() throws Exception {
+        // The manager's transaction commits while the new password is being hashed.
+        doAnswer(call -> {
+            // Another thread, because this one would join the transaction under test.
+            CompletableFuture.runAsync(() -> jdbc.update(
+                    "update staff set active = false, version = version + 1 where id = ?", anna.getId())).join();
+            return call.callRealMethod();
+        }).when(passwordEncoder).encode("new-password");
+
+        change("/account/password", new AccountPasswordRequest(PASSWORD, "new-password"))
+                .andExpect(status().isConflict());
+
+        assertThat(staff.findById(anna.getId()).orElseThrow().isActive()).isFalse();
+        assertThat(passwordMatches(PASSWORD)).isTrue();
     }
 
     @Test

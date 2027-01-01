@@ -43,10 +43,11 @@ public class StaffInvitationService {
 
     @Transactional
     public IssuedInvitation renew(UUID staffId) {
+        // Locked before the person is read, so an email address that is being corrected right now is the new one.
+        var current = invitationRepository.findByStaffIdForUpdate(staffId);
         var staff = staffRepository.findById(staffId).orElseThrow(StaffNotFoundException::new);
         // Accounts without an invitation, such as the demo accounts, have a password from the start.
-        var invitation = invitationRepository.findByStaffIdForUpdate(staffId).filter(StaffInvitation::isOpen)
-                .orElseThrow(InvitationAlreadyAcceptedException::new);
+        var invitation = current.filter(StaffInvitation::isOpen).orElseThrow(InvitationAlreadyAcceptedException::new);
         if (!staff.isActive())
             throw new InactiveStaffException();
         return issueLink(invitation);

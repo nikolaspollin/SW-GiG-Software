@@ -63,7 +63,7 @@ class StaffServiceTests {
         when(staffRepository.countOthersAbleToSignInWithRole(eq(Role.Name.MANAGER), any())).thenReturn(0L);
 
         assertThatThrownBy(() -> staffService.updateStaff(staffId, new StaffUpdateRequest(
-                "Boss", "boss@test.local", true, Set.of(Role.Name.SERVICE), null)))
+                0L, "Boss", "boss@test.local", true, Set.of(Role.Name.SERVICE), null)))
                 .isInstanceOf(LastManagerException.class);
         assertThat(member.getRoles()).containsExactly(manager);
     }

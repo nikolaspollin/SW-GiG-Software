@@ -9,8 +9,9 @@ import jakarta.validation.constraints.Size;
 
 import java.util.Set;
 
-/** Data a manager may change on an existing staff account; the password is not part of it. */
-public record StaffUpdateRequest(@NotBlank @Size(max = 120) String name,
+/** Data a manager may change on an existing staff account, without the password; version is the one the editor saw. */
+public record StaffUpdateRequest(@NotNull Long version,
+                                 @NotBlank @Size(max = 120) String name,
                                  @NotBlank @Email @Size(max = 255) String email,
                                  @NotNull Boolean active,
                                  @NotEmpty Set<@NotNull Name> roles,
