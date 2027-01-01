@@ -1,5 +1,4 @@
 import { CurrencyPipe, DatePipe } from '@angular/common';
-import { HttpErrorResponse } from '@angular/common/http';
 import {
     afterNextRender,
     Component,
@@ -12,14 +11,29 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { catchError, map, of, switchMap, tap } from 'rxjs';
+import { BehaviorSubject, catchError, combineLatest, EMPTY, finalize, map, switchMap } from 'rxjs';
 import { readGuestAccess } from '../shared/guest-access';
-import { Order, OrderApi } from './order-api';
+import {
+    GuestOrder,
+    GuestQuestion,
+    ORDER_STATUS,
+    OrderApi,
+    OrderCorrection,
+    orderErrorMessage,
+} from './order-api';
+import { QuestionReply } from './question-reply';
 
-// Confirmation shown after placing an order. Reloading the page loads the order again.
+const CORRECTION_STATUS: Record<OrderCorrection['status'], string> = {
+    PENDING: 'Waiting for the kitchen or bar',
+    APPLIED: 'Applied',
+    REJECTED: 'Not possible',
+    CANCELLED: 'Withdrawn',
+};
+
+/** One order with its status, its corrections and the questions staff asked about it. */
 @Component({
     selector: 'app-order-page',
-    imports: [CurrencyPipe, DatePipe, RouterLink],
+    imports: [CurrencyPipe, DatePipe, QuestionReply, RouterLink],
     templateUrl: './order-page.html',
     styleUrl: './order-page.css',
 })
@@ -30,9 +44,12 @@ export class OrderPage implements OnInit {
     private readonly heading = viewChild.required<ElementRef<HTMLElement>>('heading');
 
     readonly hasAccess = signal(false);
-    readonly order = signal<Order | null>(null);
+    readonly order = signal<GuestOrder | null>(null);
     readonly loading = signal(false);
     readonly error = signal('');
+    readonly statusLabels = ORDER_STATUS;
+    readonly correctionLabels = CORRECTION_STATUS;
+    readonly refresh = new BehaviorSubject<void>(undefined);
 
     constructor() {
         // Screen readers start at the confirmation instead of the previous page's position.
@@ -44,34 +61,47 @@ export class OrderPage implements OnInit {
         this.hasAccess.set(!!token);
         if (!token) return;
 
-        this.route.paramMap
+        const orderId = this.route.paramMap.pipe(map((params) => params.get('orderId') ?? ''));
+        combineLatest([orderId, this.refresh])
             .pipe(
-                map((params) => params.get('orderId') ?? ''),
-                tap(() => {
+                switchMap(([id]) => {
                     this.loading.set(true);
                     this.error.set('');
-                    this.order.set(null);
-                }),
-                switchMap((orderId) =>
-                    this.api.getOrder(token, orderId).pipe(
+                    // A refreshed order stays visible, so unsent replies are kept.
+                    if (this.order()?.id !== id) this.order.set(null);
+                    return this.api.getOrder(token, id).pipe(
                         catchError((error: unknown) => {
-                            this.error.set(describe(error));
-                            return of(null);
+                            this.error.set(orderErrorMessage(error));
+                            return EMPTY;
                         }),
-                    ),
-                ),
+                        finalize(() => this.loading.set(false)),
+                    );
+                }),
                 takeUntilDestroyed(this.destroyRef),
             )
-            .subscribe((order) => {
-                this.order.set(order);
-                this.loading.set(false);
-            });
+            .subscribe((order) => this.order.set(order));
     }
-}
 
-function describe(error: unknown) {
-    const detail: unknown = error instanceof HttpErrorResponse ? error.error?.detail : null;
-    return typeof detail === 'string'
-        ? detail
-        : 'Could not reach the restaurant. Please try again.';
+    showReply(answered: GuestQuestion) {
+        this.order.update(
+            (order) =>
+                order && {
+                    ...order,
+                    clarifications: order.clarifications.map((question) =>
+                        question.id === answered.id ? answered : question,
+                    ),
+                },
+        );
+    }
+
+    describe(change: OrderCorrection['changes'][number]) {
+        const { productName, previousQuantity, quantity, previousNote, note } = change;
+        if (quantity === 0) return `${productName}: ${previousQuantity} × removed`;
+        const amount =
+            quantity === previousQuantity
+                ? `${quantity} ×`
+                : `${previousQuantity} × → ${quantity} ×`;
+        const newNote = note ? `, note: ${note}` : ', without note';
+        return `${productName}: ${amount}${note === previousNote ? '' : newNote}`;
+    }
 }

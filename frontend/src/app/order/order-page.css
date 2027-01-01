@@ -36,8 +36,13 @@ article {
 h3 {
     margin: 0;
 }
-p {
+p,
+li {
     overflow-wrap: anywhere;
+}
+.open-question {
+    color: #9c4b00;
+    font-weight: 700;
 }
 .total {
     font-size: 1.25rem;

@@ -13,11 +13,12 @@ import jakarta.persistence.Version;
 import java.time.Instant;
 import java.util.UUID;
 
-/** A question to the guest about an unclear note (US23). It never changes the order itself. */
+/** A question to the guest about an unclear note (US23) and the reply (US24). It never changes the order itself. */
 @Entity
 @Table(name = "order_clarifications")
 class OrderClarification {
-    public enum Status { DRAFT, SENT }
+    // Guests can edit their reply until staff confirm it.
+    public enum Status { DRAFT, SENT, ANSWERED, CONFIRMED }
 
     @Id
     UUID id;
@@ -59,6 +60,16 @@ class OrderClarification {
 
     Instant sentAt;
 
+    @Column(length = 500)
+    String reply;
+
+    Instant repliedAt;
+
+    // Who confirmed the reply
+    String confirmedBy;
+
+    Instant confirmedAt;
+
     protected OrderClarification() {
     }
 
@@ -77,5 +88,17 @@ class OrderClarification {
         status = Status.SENT;
         sentBy = sender;
         sentAt = Instant.now();
+    }
+
+    void reply(String text) {
+        status = Status.ANSWERED;
+        reply = text;
+        repliedAt = Instant.now();
+    }
+
+    void confirm(String confirmer) {
+        status = Status.CONFIRMED;
+        confirmedBy = confirmer;
+        confirmedAt = Instant.now();
     }
 }

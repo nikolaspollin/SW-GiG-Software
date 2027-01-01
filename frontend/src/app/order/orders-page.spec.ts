@@ -2,10 +2,10 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { Order } from './order-api';
+import { GuestOrder } from './order-api';
 import { OrdersPage } from './orders-page';
 
-const serviceOrder: Order = {
+const serviceOrder: GuestOrder = {
     id: 'order-2',
     tableName: 'Tisch 1',
     source: 'SERVICE',
@@ -24,6 +24,9 @@ const serviceOrder: Order = {
     ],
     total: 25,
     currency: 'EUR',
+    status: 'DELIVERED',
+    amendments: [],
+    clarifications: [],
 };
 
 describe('OrdersPage', () => {
@@ -67,6 +70,29 @@ describe('OrdersPage', () => {
         expect(service.textContent).toContain('Taken by our staff');
         expect(service.querySelector('a')?.getAttribute('href')).toBe('/orders/order-2');
         expect(guest.textContent).not.toContain('Taken by our staff');
+    });
+
+    it('shows the status and how many questions are open', () => {
+        const question = {
+            id: 'q1',
+            version: 1,
+            productName: 'Pasta',
+            note: 'Nicht so scharf',
+            question: 'Wenig Chili?',
+            status: 'SENT' as const,
+            reply: null,
+        };
+        const { fixture, request, element } = open();
+        request.flush([
+            { ...serviceOrder, clarifications: [question, { ...question, status: 'ANSWERED' }] },
+            { ...serviceOrder, id: 'order-1' },
+        ]);
+        fixture.detectChanges();
+
+        const [asked, plain] = [...element.querySelectorAll('article')];
+        expect(asked.textContent).toContain('Status: Delivered');
+        expect(asked.textContent).toContain('1 question from our staff');
+        expect(plain.textContent).not.toContain('from our staff');
     });
 
     it('only says that nothing was ordered when the orders were loaded', () => {

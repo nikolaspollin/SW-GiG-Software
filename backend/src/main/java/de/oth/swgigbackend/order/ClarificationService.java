@@ -118,6 +118,19 @@ public class ClarificationService {
         clarifications.delete(draft);
     }
 
+    // Afterwards the guest can no longer edit the reply, so staff can correct the order based on it (US21).
+    // Also possible after the table was closed, so no reply stays open forever.
+    @Transactional
+    public ClarificationView confirm(UUID id, String author, long version) {
+        var clarification = require(id);
+        if (clarification.status != Status.ANSWERED) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Es gibt keine offene Antwort zu dieser Rückfrage.");
+        }
+        requireVersion(clarification, version);
+        clarification.confirm(author);
+        return save(clarification);
+    }
+
     private ClarificationView save(OrderClarification clarification) {
         return ClarificationView.from(clarifications.saveAndFlush(clarification));
     }
@@ -130,9 +143,13 @@ public class ClarificationService {
                         "Die Position hat keine Notiz oder gehört nicht mehr zur Bestellung."));
     }
 
-    private OrderClarification requireDraft(UUID id) {
-        var clarification = clarifications.findById(id).orElseThrow(() ->
+    private OrderClarification require(UUID id) {
+        return clarifications.findById(id).orElseThrow(() ->
                 new ResponseStatusException(HttpStatus.NOT_FOUND, "Die Rückfrage wurde nicht gefunden."));
+    }
+
+    private OrderClarification requireDraft(UUID id) {
+        var clarification = require(id);
         if (clarification.status != Status.DRAFT) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Die Rückfrage ist schon gesendet.");
         }

@@ -1,5 +1,7 @@
 package de.oth.swgigbackend.order;
 
+import com.fasterxml.jackson.annotation.JsonUnwrapped;
+import de.oth.swgigbackend.preparation.application.PreparationTicketService.OrderStatus;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -29,6 +31,27 @@ public final class OrderDtos {
 
     public record OrderView(UUID id, String tableName, OrderSource source, Instant submittedAt,
                             List<ItemView> items, BigDecimal total, String currency) {}
+
+    // An order as its guests see it. Names of staff and the reasons for corrections are left out.
+    public record GuestOrderView(@JsonUnwrapped OrderView order, OrderStatus status,
+                                 List<GuestAmendmentView> amendments,
+                                 List<GuestClarificationView> clarifications) {}
+
+    public record GuestAmendmentView(UUID id, OrderAmendment.Status status, Instant updatedAt,
+                                     List<AmendmentChange> changes) {
+        static GuestAmendmentView from(OrderAmendment amendment) {
+            return new GuestAmendmentView(amendment.id, amendment.status, amendment.updatedAt,
+                    List.copyOf(amendment.changes));
+        }
+    }
+
+    public record GuestClarificationView(UUID id, long version, String productName, String note, String question,
+                                         OrderClarification.Status status, String reply) {
+        static GuestClarificationView from(OrderClarification clarification) {
+            return new GuestClarificationView(clarification.id, clarification.version, clarification.productName,
+                    clarification.note, clarification.question, clarification.status, clarification.reply);
+        }
+    }
 
     public record ReceiptView(String email, OrderReceipt.Status status) {}
 

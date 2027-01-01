@@ -51,7 +51,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-/** US23 (F12): service staff clarify unclear notes, optionally with a question suggested by an AI service. */
+/** US23 and US24 (F12): service staff clarify unclear notes, optionally with a question by an AI, and guests reply. */
 @SpringBootTest(properties = {"spring.datasource.url=jdbc:h2:mem:clarification-tests;DB_CLOSE_DELAY=-1",
         "gig.ai.token=test-token", "gig.ai.model=test-model", "gig.ai.reasoning-effort=none"})
 @AutoConfigureMockMvc
@@ -60,6 +60,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class ClarificationIntegrationTests {
     private static final String TABLE = "/service/tables/00000000-0000-0000-0000-000000000001";
     private static final String OTHER_TABLE = "/service/tables/00000000-0000-0000-0000-000000000002";
+    private static final String GUEST = "Bearer demo-table-1";
     private static final String QUESTION = "Meinen Sie wenig Chili oder gar kein Chili?";
 
     // Stands in for the external AI service.
@@ -270,6 +271,88 @@ class ClarificationIntegrationTests {
         mvc.perform(get("/service/clarifications?sort=question")).andExpect(status().isBadRequest());
     }
 
+    @Test
+    void guestsReplyUntilStaffConfirmAndTheOrderStaysUnchanged() throws Exception {
+        String order = order(TABLE, "Nicht so scharf");
+        String id = id(create(order, QUESTION));
+        guestOrders(GUEST).andExpect(jsonPath("$[0].clarifications").isEmpty());
+        reply(GUEST, id, 0, "Zu früh").andExpect(status().isNotFound());
+        send(id, 0).andExpect(status().isOk());
+
+        guestOrders(GUEST)
+                .andExpect(jsonPath("$[0].id").value(order))
+                .andExpect(jsonPath("$[0].status").value("IN_PROGRESS"))
+                .andExpect(jsonPath("$[0].clarifications[0].question").value(QUESTION))
+                .andExpect(jsonPath("$[0].clarifications[0].status").value("SENT"));
+        confirm(id, 1).andExpect(status().isConflict());
+
+        reply(GUEST, id, 1, " Gar kein Chili ").andExpect(status().isOk())
+                .andExpect(header().string("Cache-Control", "no-store"))
+                .andExpect(jsonPath("$.status").value("ANSWERED"))
+                .andExpect(jsonPath("$.reply").value("Gar kein Chili"));
+        // Another guest of the table still sees the question without the reply.
+        reply(GUEST, id, 1, "Wenig Chili").andExpect(status().isConflict());
+        reply(GUEST, id, 2, "Doch wenig Chili").andExpect(status().isOk());
+
+        // Staff only confirm the reply they have seen.
+        confirm(id, 2).andExpect(status().isConflict());
+        assertFound("status=ANSWERED", id);
+        confirm(id, 3).andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("CONFIRMED"))
+                .andExpect(jsonPath("$.reply").value("Doch wenig Chili"))
+                .andExpect(jsonPath("$.repliedAt").isNotEmpty())
+                .andExpect(jsonPath("$.confirmedBy").value("Demo Service"))
+                .andExpect(jsonPath("$.confirmedAt").isNotEmpty());
+        reply(GUEST, id, 4, "Zu spät").andExpect(status().isConflict());
+        confirm(id, 4).andExpect(status().isConflict());
+
+        guestOrders(GUEST)
+                .andExpect(jsonPath("$[0].items[0].note").value("Nicht so scharf"))
+                .andExpect(jsonPath("$[0].total").value(12.50))
+                .andExpect(jsonPath("$[0].amendments").isEmpty())
+                .andExpect(jsonPath("$[0].clarifications[0].reply").value("Doch wenig Chili"));
+        assertThat(amendments.count()).isZero();
+    }
+
+    @Test
+    void guestsOnlyReplyToQuestionsOfTheirTable() throws Exception {
+        String id = id(create(order(TABLE, "Nicht so scharf"), QUESTION));
+        send(id, 0).andExpect(status().isOk());
+
+        reply("Bearer demo-table-2", id, 1, "Fremd").andExpect(status().isNotFound());
+        reply("Bearer unknown", id, 1, "Fremd").andExpect(status().isUnauthorized());
+        guestOrders("Bearer demo-table-2").andExpect(jsonPath("$").isEmpty());
+        for (String text : List.of("", "   ", "a".repeat(501))) {
+            reply(GUEST, id, 1, text).andExpect(status().isBadRequest());
+        }
+        for (String role : List.of("kitchen", "bar")) {
+            mvc.perform(post("/service/clarifications/" + id + "/confirmation").with(staff(role))
+                            .contentType(MediaType.APPLICATION_JSON).content("{\"version\":1}"))
+                    .andExpect(status().isForbidden());
+        }
+    }
+
+    @Test
+    void theHistoryShowsStatusAndCorrectionsWithoutInternalDetails() throws Exception {
+        String order = order(TABLE, "Nicht so scharf");
+        perform(post("/service/orders/" + order + "/amendments"), """
+                {"reason":"Interner Grund","changes":[{"itemId":"%s","quantity":2,"note":"Ohne Chili"}]}
+                """.formatted(itemId(order))).andExpect(status().isCreated());
+        send(id(create(order, QUESTION)), 0).andExpect(status().isOk());
+        String single = body(mvc.perform(get("/orders/" + order).with(anonymous()).header("Authorization", GUEST))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[0].quantity").value(2))
+                .andExpect(jsonPath("$.amendments[0].status").value("APPLIED"))
+                .andExpect(jsonPath("$.amendments[0].changes[0].previousQuantity").value(1))
+                .andExpect(jsonPath("$.amendments[0].changes[0].note").value("Ohne Chili")));
+        assertThat(single).doesNotContain("Interner Grund", "Demo Service");
+
+        var ticket = tickets.findAll().getFirst();
+        ticket.cancel("Küche geschlossen");
+        tickets.save(ticket);
+        guestOrders(GUEST).andExpect(jsonPath("$[0].status").value("CANCELLED"));
+    }
+
     private void assertFound(String query, String... ids) throws Exception {
         mvc.perform(get("/service/clarifications?" + query)).andExpect(status().isOk())
                 .andExpect(jsonPath("$.content[*].id", is(List.of(ids))));
@@ -312,6 +395,22 @@ class ClarificationIntegrationTests {
 
     private ResultActions send(String id, long version) throws Exception {
         return perform(post("/service/clarifications/" + id + "/send"), "{\"version\":%d}".formatted(version));
+    }
+
+    private ResultActions confirm(String id, long version) throws Exception {
+        return perform(post("/service/clarifications/" + id + "/confirmation"),
+                "{\"version\":%d}".formatted(version));
+    }
+
+    private ResultActions reply(String token, String id, long version, String text) throws Exception {
+        return mvc.perform(put("/orders/clarifications/" + id + "/reply").with(anonymous())
+                .header("Authorization", token).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"version\":%d,\"reply\":\"%s\"}".formatted(version, text)));
+    }
+
+    private ResultActions guestOrders(String token) throws Exception {
+        return mvc.perform(get("/orders").with(anonymous()).header("Authorization", token))
+                .andExpect(status().isOk());
     }
 
     private ResultActions perform(MockHttpServletRequestBuilder request, String content) throws Exception {

@@ -17,6 +17,13 @@
                             >Order at {{ order.submittedAt | date: 'shortTime' }}</a
                         >
                     </h2>
+                    <p>Status: {{ statusLabels[order.status] }}</p>
+                    @if (openQuestions(order); as count) {
+                        <p class="open-question">
+                            {{ count === 1 ? '1 question' : count + ' questions' }} from our staff.
+                            Open the order to reply.
+                        </p>
+                    }
                     @if (order.source === 'SERVICE') {
                         <p>Taken by our staff.</p>
                     }

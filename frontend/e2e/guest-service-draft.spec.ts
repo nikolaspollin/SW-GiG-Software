@@ -245,6 +245,82 @@ test('service clarifies a note without the AI and with its suggestion', async ({
     await expectToFitScreen(page);
 });
 
+test('a guest replies to a question and staff correct the order', async ({
+    page,
+    request,
+    browser,
+    baseURL,
+}) => {
+    await addItem(request, 'demo-table-1', {
+        productId: menu!.pasta,
+        quantity: 1,
+        note: 'Nicht so scharf',
+    });
+    await page.goto('/service/tables');
+    await page.getByRole('link', { name: /Tisch 1/ }).click();
+    await page.getByRole('button', { name: 'Bestellung abschicken' }).click();
+    await expect(page.getByRole('status')).toContainText('Bestellung abgeschickt');
+    const order = page.locator('app-table-orders article').first();
+    await order.getByRole('button', { name: 'Rückfrage stellen' }).click();
+    await order.getByLabel('Frage an den Gast').fill('Ganz ohne Chili?');
+    await order.getByRole('button', { name: 'Entwurf speichern' }).click();
+    await order.getByRole('button', { name: 'Freigeben und senden' }).click();
+    await expect(order.getByText('Rückfrage gesendet.')).toBeVisible();
+
+    const guestContext = await browser.newContext({
+        baseURL,
+        viewport: { width: 320, height: 844 },
+        storageState: { cookies: [], origins: [] },
+        extraHTTPHeaders: {},
+    });
+    try {
+        const guest = await guestContext.newPage();
+        await guest.goto('/cart#access=demo-table-1');
+        await guest.getByRole('link', { name: 'Orders of your table' }).click();
+        const newest = guest.getByRole('article').first();
+        await expect(newest).toContainText('Status: In progress');
+        await expect(newest).toContainText('1 question from our staff');
+        await expectNoAccessibilityViolations(guest);
+        await newest.getByRole('link').click();
+
+        const question = guest.locator('app-question-reply');
+        await expect(question).toContainText('Ganz ohne Chili?');
+        await question.getByLabel('Your reply').fill('A little is fine');
+        await expectNoAccessibilityViolations(guest);
+        await expectToFitScreen(guest);
+        await question.getByRole('button', { name: 'Send reply' }).click();
+        await expect(question).toContainText('Your reply: A little is fine');
+        await question.getByRole('button', { name: 'Edit reply' }).click();
+        await question.getByLabel('Your reply').fill('No chili at all');
+        await question.getByRole('button', { name: 'Send reply' }).click();
+        await expect(question).toContainText('Your reply: No chili at all');
+        await expectNoAccessibilityViolations(guest);
+
+        await page.reload();
+        await expect(order).toContainText('Antwort: No chili at all');
+        await expect(order.getByRole('listitem').first()).toContainText('1 × Pasta');
+        await expectNoAccessibilityViolations(page);
+        await order.getByRole('button', { name: 'Antwort bestätigen' }).click();
+        await expect(order.getByText('Antwort bestätigt.')).toBeVisible();
+        await order.getByRole('button', { name: 'Bestellung korrigieren' }).click();
+        await order.getByLabel('Notiz').fill('Ohne Chili');
+        await order.getByLabel('Grund').fill('Antwort des Gastes');
+        await order.getByRole('button', { name: 'Korrektur speichern' }).click();
+        await expect(page.getByText('Korrektur: Übernommen.')).toBeVisible();
+
+        await expect(guest.getByRole('heading', { name: 'Corrections' })).toHaveCount(0);
+        await guest.getByRole('button', { name: 'Refresh order' }).click();
+        await expect(question).toContainText('Confirmed by our staff');
+        await expect(guest.getByText('Pasta: 1 ×, note: Ohne Chili')).toBeVisible();
+        await expect(guest.getByText('Note: Ohne Chili', { exact: true })).toBeVisible();
+        await expect(guest.getByText('Antwort des Gastes')).toHaveCount(0);
+        await expectNoAccessibilityViolations(guest);
+        await expectToFitScreen(guest);
+    } finally {
+        await guestContext.close();
+    }
+});
+
 test('the assigned kitchen approves a correction of a started order', async ({
     page,
     request,

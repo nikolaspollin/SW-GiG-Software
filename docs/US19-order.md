@@ -47,7 +47,6 @@ Fehler kommen als Problem Details: 400 fehlender oder ungültiger Schlüssel bzw
 ## Offen
 
 - Gast-Login (F03/T01): Sobald US41 auf `main` ist, müssen `/api/order-drafts/**` und `/api/orders/**` in `SecurityConfiguration` für Gäste mit Tisch-Token freigegeben werden.
-- Status der Bestellungen für Gäste (US24). Die Liste aller Bestellungen des Tisches gibt es seit [US20](US20-service-order.md).
 
 ## Tests
 

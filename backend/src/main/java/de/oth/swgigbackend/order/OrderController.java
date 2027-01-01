@@ -10,6 +10,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -24,9 +25,11 @@ import java.util.UUID;
 @PreAuthorize("permitAll()")
 public class OrderController {
     private final OrderService orderService;
+    private final GuestOrderService guestOrders;
 
-    public OrderController(OrderService orderService) {
+    public OrderController(OrderService orderService, GuestOrderService guestOrders) {
         this.orderService = orderService;
+        this.guestOrders = guestOrders;
     }
 
     // Orders belong to one table, so they must never end up in a shared cache.
@@ -53,15 +56,23 @@ public class OrderController {
 
     // All orders of the guest's table, including those taken by service staff.
     @GetMapping
-    public List<OrderDtos.OrderView> getOrders(
+    public List<OrderDtos.GuestOrderView> getOrders(
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
-        return orderService.getOrders(GuestSessionAccess.bearerToken(authorization));
+        return guestOrders.getOrders(GuestSessionAccess.bearerToken(authorization));
     }
 
     @GetMapping("/{orderId}")
-    public OrderDtos.OrderView getOrder(
+    public OrderDtos.GuestOrderView getOrder(
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @PathVariable UUID orderId) {
-        return orderService.getOrder(GuestSessionAccess.bearerToken(authorization), orderId);
+        return guestOrders.getOrder(GuestSessionAccess.bearerToken(authorization), orderId);
+    }
+
+    @PutMapping("/clarifications/{id}/reply")
+    public OrderDtos.GuestClarificationView reply(
+            @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
+            @PathVariable UUID id,
+            @Valid @RequestBody ClarificationDtos.ReplyInput input) {
+        return guestOrders.reply(GuestSessionAccess.bearerToken(authorization), id, input);
     }
 }
