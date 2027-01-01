@@ -149,4 +149,16 @@ export const routes: AppRoute[] = [
         canActivate: [roleGuard('MANAGER')],
         loadComponent: () => import('./floor/floor-page').then((m) => m.FloorPage),
     },
+    {
+        path: 'admin/qr-codes',
+        title: 'QR-Codes verwalten | GIG',
+        canActivate: [roleGuard('MANAGER')],
+        loadComponent: () => import('./dining/access-token-page').then((m) => m.AccessTokenPage),
+    },
+    {
+        path: 'sessions',
+        title: 'Tischsitzungen | GIG',
+        canActivate: [roleGuard('SERVICE', 'MANAGER')],
+        loadComponent: () => import('./dining/session-page').then((m) => m.SessionPage),
+    },
 ];

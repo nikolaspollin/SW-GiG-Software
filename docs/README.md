@@ -16,5 +16,6 @@
 - [Feedback-Suche und Maßnahmen (US36)](US36-feedback-follow-ups.md)
 - [Auswertungen (US33)](US33-reports.md)
 - [Räume und Tische verwalten (F02 / US03)](F02-US03-rooms-tables.md)
+- [QR-Zugang und Tischsitzungen (F03 / US05, US06)](F03-US05-US06-qr-sessions.md)
 - [Auswertung per E-Mail senden (US34)](US34-report-email.md)
 - [KI-Zusammenfassungen gespeicherter Auswertungen (US39)](US39-report-summaries.md)

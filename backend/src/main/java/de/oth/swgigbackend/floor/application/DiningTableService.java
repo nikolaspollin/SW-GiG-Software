@@ -1,5 +1,6 @@
 package de.oth.swgigbackend.floor.application;
 
+import de.oth.swgigbackend.dining.application.DiningSessionService;
 import de.oth.swgigbackend.floor.api.TableRequest;
 import de.oth.swgigbackend.floor.api.TableResponse;
 import de.oth.swgigbackend.floor.api.TableUpdateRequest;
@@ -21,10 +22,13 @@ import java.util.UUID;
 public class DiningTableService {
     private final DiningTableRepository tableRepository;
     private final RoomRepository roomRepository;
+    private final DiningSessionService sessionService;
 
-    public DiningTableService(DiningTableRepository tableRepository, RoomRepository roomRepository) {
+    public DiningTableService(DiningTableRepository tableRepository, RoomRepository roomRepository,
+                              DiningSessionService sessionService) {
         this.tableRepository = tableRepository;
         this.roomRepository = roomRepository;
+        this.sessionService = sessionService;
     }
 
     @Transactional(readOnly = true)
@@ -73,6 +77,8 @@ public class DiningTableService {
             throw new RetiredRoomException();
         if (!request.active() && table.isActive())
             requireNoOpenSession(table);
+        if (request.capacity() < table.getCapacity())
+            requireSeatsForGuests(table, request.capacity());
 
         table.update(label, request.capacity());
         table.setActive(request.active());
@@ -90,13 +96,18 @@ public class DiningTableService {
     }
 
     private void requireNoOpenSession(DiningTable table) {
-        if (hasOpenSession(table))
+        // Locks the table like opening a session does, so retiring and seating guests cannot overlap.
+        tableRepository.findByIdForUpdate(table.getId());
+        if (sessionService.hasOpenSession(table.getId()))
             throw new TableInUseException();
     }
 
-    // Dining sessions come with US06 and will be checked here. Until then no table can have an open session.
-    private boolean hasOpenSession(DiningTable table) {
-        return false;
+    private void requireSeatsForGuests(DiningTable table, int capacity) {
+        // Same table lock as changing the guest count, so both checks see each other's result.
+        tableRepository.findByIdForUpdate(table.getId());
+        var seatedGuests = sessionService.seatedGuests(table.getId());
+        if (capacity < seatedGuests)
+            throw new SeatsBelowGuestsException(seatedGuests);
     }
 
     private DiningTable requireTable(UUID roomId, UUID tableId) {

@@ -1,0 +1,183 @@
+<main>
+    <header class="page-header">
+        <div>
+            <h1>QR-Codes der Besuche</h1>
+            <p class="muted">
+                Jede Sitzung bekommt beim Eröffnen ihren eigenen Code. Er gilt, bis die Sitzung
+                endet.
+            </p>
+        </div>
+        <div class="actions">
+            <button #refreshButton type="button" (click)="refresh()" [disabled]="busy()">
+                Aktualisieren
+            </button>
+        </div>
+    </header>
+
+    <p role="status" class="status-message">{{ busy() ? 'Bitte warten …' : message() }}</p>
+    @if (error()) {
+        <p role="alert" class="error feedback">{{ error() }}</p>
+    }
+    @if (refreshError()) {
+        <p role="alert" class="error feedback">{{ refreshError() }}</p>
+    }
+
+    <div class="workspace">
+        <section aria-labelledby="token-list-title" [attr.aria-busy]="busy()">
+            <div class="list-heading">
+                <h2 id="token-list-title">QR-Codes</h2>
+                @if (tokens(); as result) {
+                    <span
+                        class="count"
+                        [attr.aria-label]="'Gefundene QR-Codes: ' + result.page.totalElements"
+                    >
+                        {{ result.page.totalElements }}
+                    </span>
+                }
+            </div>
+            <form class="filters" (submit)="search($event)">
+                <label>
+                    Raum
+                    <select id="token-filter-room" [formField]="filterForm.roomId">
+                        <option value="">Alle Räume</option>
+                        @for (room of rooms(); track room.id) {
+                            <option [value]="room.id">{{ room.name }}</option>
+                        }
+                    </select>
+                </label>
+                <label>
+                    Gültigkeit
+                    <select id="token-filter-active" [formField]="filterForm.active">
+                        <option value="">Alle</option>
+                        <option value="true">Gültig</option>
+                        <option value="false">Besuch beendet oder widerrufen</option>
+                    </select>
+                </label>
+                <button type="submit" [disabled]="busy()">Suchen</button>
+            </form>
+
+            @if (tokens(); as result) {
+                @for (token of result.content; track token.id) {
+                    <article class="dining-card" [class.archived]="token.state !== 'ACTIVE'">
+                        <div class="card-heading">
+                            <h3>{{ token.tableLabel }} · {{ token.roomName }}</h3>
+                            <span
+                                class="badge"
+                                [class.active]="token.state === 'ACTIVE'"
+                                [class.archived]="token.state !== 'ACTIVE'"
+                            >
+                                {{ stateLabels[token.state] }}
+                            </span>
+                        </div>
+                        <dl>
+                            <dt>Erstellt</dt>
+                            <dd>
+                                <time [attr.datetime]="token.createdAt">
+                                    {{ token.createdAt | date: 'dd.MM.yyyy · HH:mm' }}
+                                </time>
+                            </dd>
+                            @if (token.revokedAt) {
+                                <dt>Widerrufen</dt>
+                                <dd>
+                                    <time [attr.datetime]="token.revokedAt">
+                                        {{ token.revokedAt | date: 'dd.MM.yyyy · HH:mm' }}
+                                    </time>
+                                </dd>
+                            }
+                        </dl>
+                        @if (token.state === 'ACTIVE' && shownQrId() === token.id) {
+                            <div class="qr-code">
+                                <img
+                                    [src]="qrImageUrl(token)"
+                                    width="320"
+                                    height="320"
+                                    [alt]="
+                                        'QR-Code für ' + token.tableLabel + ' in ' + token.roomName
+                                    "
+                                />
+                                <a [href]="token.link">Link für Gäste</a>
+                            </div>
+                        }
+                        @if (token.state === 'ACTIVE') {
+                            <div class="actions">
+                                <button
+                                    type="button"
+                                    (click)="toggleQr(token)"
+                                    [attr.aria-expanded]="shownQrId() === token.id"
+                                    [attr.aria-label]="
+                                        (shownQrId() === token.id
+                                            ? 'QR-Code ausblenden: '
+                                            : 'QR-Code anzeigen: ') + token.tableLabel
+                                    "
+                                >
+                                    {{
+                                        shownQrId() === token.id
+                                            ? 'QR-Code ausblenden'
+                                            : 'QR-Code anzeigen'
+                                    }}
+                                </button>
+                                <button
+                                    type="button"
+                                    (click)="requestAction({ token, kind: 'rotate' })"
+                                    [disabled]="busy()"
+                                    [attr.aria-label]="
+                                        'QR-Code von ' + token.tableLabel + ' erneuern'
+                                    "
+                                >
+                                    Erneuern
+                                </button>
+                                <button
+                                    type="button"
+                                    class="danger"
+                                    (click)="requestAction({ token, kind: 'revoke' })"
+                                    [disabled]="busy()"
+                                    [attr.aria-label]="
+                                        'QR-Code von ' + token.tableLabel + ' widerrufen'
+                                    "
+                                >
+                                    Widerrufen
+                                </button>
+                            </div>
+                        }
+                    </article>
+                } @empty {
+                    <div class="empty-state"><p class="muted">Keine QR-Codes gefunden.</p></div>
+                }
+                @if (result.page.totalPages > 1) {
+                    <nav class="actions pagination" aria-label="Seiten der QR-Code-Liste">
+                        <button
+                            type="button"
+                            (click)="loadTokens(result.page.number - 1)"
+                            [disabled]="busy() || result.page.number === 0"
+                        >
+                            Zurück
+                        </button>
+                        <span
+                            >Seite {{ result.page.number + 1 }} von
+                            {{ result.page.totalPages }}</span
+                        >
+                        <button
+                            type="button"
+                            (click)="loadTokens(result.page.number + 1)"
+                            [disabled]="busy() || result.page.number + 1 >= result.page.totalPages"
+                        >
+                            Weiter
+                        </button>
+                    </nav>
+                }
+            }
+        </section>
+    </div>
+
+    <app-delete-dialog
+        [open]="!!pendingAction()"
+        [title]="actionTitle()"
+        [description]="actionDescription()"
+        [confirmLabel]="actionLabel()"
+        busyLabel="Bitte warten …"
+        [busy]="busy()"
+        [error]="actionError()"
+        (confirmed)="confirmAction()"
+        (cancelled)="cancelAction()"
+    />
+</main>

@@ -107,6 +107,8 @@ Ein lauffähiges Beispiel mit Tests steht in `SecurityIntegrationTests` (`RolePr
 | `AuthController` | `/auth/me` | angemeldet |
 | `StaffController` | `/staff/**` | `MANAGER` |
 | `RoomController`, `DiningTableController` | `/rooms/**`, `/tables` | `GET` angemeldet, Änderungen `MANAGER` |
+| `DiningSessionController` | `/dining-sessions/**` | `SERVICE` oder `MANAGER` |
+| `TableAccessTokenController` | `/access-tokens/**` | `MANAGER`, das QR-Bild (`/access-tokens/{id}/qr`) auch `SERVICE` |
 | `MenuController` | `/menus/**` | `GET` angemeldet, Änderungen `MANAGER` |
 | `CategoryController` | `/categories/**` | `GET` angemeldet, Änderungen `MANAGER` |
 | `ProductController` | `/products/**` | `GET` angemeldet, Änderungen `MANAGER` |

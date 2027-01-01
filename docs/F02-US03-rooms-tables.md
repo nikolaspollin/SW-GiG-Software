@@ -75,7 +75,8 @@ Antwort eines Tisches: `id`, `roomId`, `roomName`, `label`, `capacity`, `active`
 | leerer Name / leere Bezeichnung, Name über 80, Bezeichnung über 20 Zeichen, Plätze nicht zwischen 1 und 20 | `400` |
 | Raum stilllegen, solange er aktive Tische hat | `409` |
 | neuen Tisch in einem stillgelegten Raum anlegen oder dort einen Tisch reaktivieren | `409` |
-| Tisch mit offener Sitzung stilllegen | `409` (Prüfung kommt mit US06, siehe unten) |
+| Tisch mit offener Sitzung stilllegen | `409` (Sitzungen siehe [F03](F03-US05-US06-qr-sessions.md)) |
+| weniger Plätze, als gerade Gäste am Tisch sitzen | `409` |
 | Raum oder Tisch bearbeiten, aber `version` fehlt | `400` |
 | Raum oder Tisch bearbeiten mit veralteter `version` | `409` („Der Eintrag wurde gerade von jemand anderem geändert. Bitte neu laden.“) |
 | Raum oder Tisch nicht gefunden | `404` |
@@ -90,8 +91,9 @@ Beim Anlegen eines Raums gibt es noch keine Zeile zum Sperren. Deshalb speichert
 
 Beim Bearbeiten schickt die Oberfläche die `version` mit, die sie beim Laden gesehen hat (`RoomResponse`/`TableResponse`). Der Service vergleicht sie nach dem Sperren mit der aktuellen Version und lehnt veraltete Änderungen mit `409` ab. Dadurch überschreibt eine zweite Bearbeitung nicht stillschweigend die Änderung der ersten; der Editor lädt Raum und Tisch vor dem Öffnen frisch vom Server.
 
+**Sitzungen (US06):** Vor dem Stilllegen fragt `DiningTableService` über `DiningSessionService.hasOpenSession`, ob am Tisch eine Sitzung offen ist. Dabei sperrt er die Zeile des Tisches, wie das Eröffnen einer Sitzung.
+
 **Offene Punkte / Follow-ups:**
-- **US06:** `DiningTableService.hasOpenSession` gibt im Moment immer `false` zurück. Dort wird die Prüfung „Tisch hat eine offene Sitzung“ ergänzt, dann greift die Regel beim Stilllegen automatisch. US03 sollte erst auf „Done“, wenn das verdrahtet und getestet ist.
 - **Fehlerbild bei ungültigen Eingaben:** `FloorErrorHandler` mappt Validierungs-/Typfehler noch nicht auf deutsche `ProblemDetail`-Meldungen wie andere Module; außerdem prüft der Filter `minCapacity` im Frontend nur auf Min/Max, nicht auf Ganzzahlen. Das Backend weist ungültige Werte mit `400` ab.
 - **UX-Kleinigkeiten:** Beim erfolgreichen Stilllegen schließt die Seite pauschal einen offenen Editor (auch eines anderen Eintrags); schlägt `Tische anzeigen` fehl, bleiben die sichtbaren Filter vom Suchformular und die tatsächlich verwendeten Filter auseinander. Beides ist unkritisch, aber als Politur sinnvoll.
 - **Text-/Feinschliff:** Aria-Labels sind bei Einzahl grammatikalisch nicht angepasst („1 Räume“, „1 Tische gefunden“), die Validierungsmeldung bei leerem Namen/Bezeichnung nennt nur die Höchstlänge, und `FloorErrorHandler` meldet beliebige Integritätsfehler pauschal als Duplikat.

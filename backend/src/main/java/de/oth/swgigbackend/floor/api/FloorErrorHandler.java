@@ -5,6 +5,7 @@ import de.oth.swgigbackend.floor.application.DuplicateTableLabelException;
 import de.oth.swgigbackend.floor.application.RetiredRoomException;
 import de.oth.swgigbackend.floor.application.RoomHasActiveTablesException;
 import de.oth.swgigbackend.floor.application.RoomNotFoundException;
+import de.oth.swgigbackend.floor.application.SeatsBelowGuestsException;
 import de.oth.swgigbackend.floor.application.TableInUseException;
 import de.oth.swgigbackend.floor.application.TableNotFoundException;
 import de.oth.swgigbackend.floor.application.VersionConflictException;
@@ -25,7 +26,7 @@ public class FloorErrorHandler {
 
     @ExceptionHandler({DuplicateRoomNameException.class, DuplicateTableLabelException.class,
             RoomHasActiveTablesException.class, RetiredRoomException.class, TableInUseException.class,
-            VersionConflictException.class})
+            VersionConflictException.class, SeatsBelowGuestsException.class})
     public ProblemDetail handleConflict(RuntimeException exception) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, exception.getMessage());
     }

@@ -1,0 +1,51 @@
+<section class="editor" aria-labelledby="session-editor-title" [attr.aria-busy]="busy()">
+    <header>
+        <h2 id="session-editor-title" #heading tabindex="-1">
+            {{ initial() ? 'Gäste ändern' : 'Gäste platzieren' }}
+        </h2>
+    </header>
+    @if (serverError()) {
+        <p role="alert" class="error feedback">{{ serverError() }}</p>
+    }
+    <form aria-label="Sitzungsdaten" (submit)="save($event)">
+        <fieldset [disabled]="busy()">
+            @if (initial(); as session) {
+                <p class="table-name">Tisch: {{ session.tableLabel }} ({{ session.roomName }})</p>
+            } @else {
+                <div class="field">
+                    <label for="session-table">Tisch</label>
+                    <select id="session-table" [formField]="sessionForm.tableId">
+                        <option value="">Bitte wählen</option>
+                        @for (table of tables(); track table.id) {
+                            <option [value]="table.id">
+                                {{ table.label }} – {{ table.roomName }} ({{ table.capacity }}
+                                Plätze)
+                            </option>
+                        }
+                    </select>
+                    @if (sessionForm.tableId().touched() && sessionForm.tableId().invalid()) {
+                        <p class="error">Wähle einen Tisch.</p>
+                    }
+                </div>
+            }
+            <div class="field">
+                <label for="session-guests">Gäste</label>
+                <input
+                    id="session-guests"
+                    type="number"
+                    step="1"
+                    [formField]="sessionForm.guestCount"
+                />
+                @if (sessionForm.guestCount().invalid()) {
+                    <p class="error">Gib 1 bis {{ seats() }} Gäste ein.</p>
+                }
+            </div>
+            <div class="form-actions">
+                <button type="submit" class="primary" [disabled]="sessionForm().invalid()">
+                    {{ initial() ? 'Gäste speichern' : 'Sitzung eröffnen' }}
+                </button>
+                <button type="button" (click)="cancelled.emit()">Schließen</button>
+            </div>
+        </fieldset>
+    </form>
+</section>
