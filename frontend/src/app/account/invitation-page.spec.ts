@@ -69,6 +69,7 @@ describe('InvitationPage', () => {
         accept.flush(null);
 
         await shows('Dein Passwort ist gespeichert.');
+        await vi.waitFor(() => expect(document.activeElement?.textContent).toContain('gespeichert'));
         expect(root.querySelector('a')?.getAttribute('href')).toBe('/login');
         expect(root.querySelector('form')).toBeNull();
     });
@@ -109,10 +110,12 @@ describe('InvitationPage', () => {
         open('token=first');
         lookup('first').flush({ name: 'Anna', email: 'anna@gig.local' });
         await shows('anna@gig.local');
+        type('#invitation-password', 'typed-for-anna');
 
         fragment.next('token=second');
         lookup('second').flush({ name: 'Ben', email: 'ben@gig.local' });
         await shows('ben@gig.local');
         expect(root.textContent).not.toContain('anna@gig.local');
+        expect(root.querySelector<HTMLInputElement>('#invitation-password')!.value).toBe('');
     });
 });

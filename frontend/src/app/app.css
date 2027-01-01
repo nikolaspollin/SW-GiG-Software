@@ -43,6 +43,10 @@ nav a.active,
     gap: 0.75rem;
     margin-left: auto;
 }
+.account span {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
 nav + .account {
     margin-left: 0;
 }

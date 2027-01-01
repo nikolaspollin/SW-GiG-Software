@@ -1,4 +1,13 @@
-import { Component, DestroyRef, inject, signal } from '@angular/core';
+import {
+    afterNextRender,
+    Component,
+    DestroyRef,
+    ElementRef,
+    inject,
+    Injector,
+    signal,
+    viewChild,
+} from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { form, FormField, validate } from '@angular/forms/signals';
 import { ActivatedRoute, RouterLink } from '@angular/router';
@@ -16,6 +25,8 @@ import { newPassword } from './password-rules';
 })
 export class InvitationPage {
     private readonly api = inject(InvitationApi);
+    private readonly injector = inject(Injector);
+    private readonly result = viewChild<ElementRef<HTMLElement>>('result');
     private token = '';
 
     readonly invitation = signal<Invitation | null>(null);
@@ -53,6 +64,10 @@ export class InvitationPage {
         try {
             await firstValueFrom(this.api.accept(this.token, this.values().password));
             this.accepted.set(true);
+            // The form is gone now, so keyboard and screen reader users continue at the result.
+            afterNextRender(() => this.result()?.nativeElement.focus(), {
+                injector: this.injector,
+            });
         } catch (error: unknown) {
             this.error.set(
                 staffErrorMessage(error, 'Das Passwort konnte nicht gespeichert werden.'),
@@ -67,6 +82,10 @@ export class InvitationPage {
         this.invitation.set(null);
         this.accepted.set(false);
         this.error.set('');
+        // What was typed for the previous invitation must not end up as the password of the next person.
+        this.values.set({ password: '', repeated: '' });
+        this.fields().reset();
+        this.attempted.set(false);
         if (!token) {
             this.error.set(
                 'Der Einladungslink ist unvollständig. Öffne ihn direkt aus der E-Mail.',

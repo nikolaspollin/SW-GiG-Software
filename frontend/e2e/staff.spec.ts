@@ -82,9 +82,11 @@ test('manager invites, edits and deactivates staff, which ends their running ses
     // Lena maintains her own account and signs in again with the new password.
     await lena.getByRole('link', { name: 'Mein Konto' }).click();
     await expect(lena.getByRole('heading', { name: 'Mein Konto' })).toBeVisible();
-    await lena.getByLabel('Name', { exact: true }).fill('Lena Chefin');
+    // As long as allowed and without spaces, so the width check below also covers the header.
+    const longName = 'Lena' + 'chefin'.repeat(19);
+    await lena.getByLabel('Name', { exact: true }).fill(longName);
     await lena.getByRole('button', { name: 'Name speichern' }).click();
-    await expect(lena.getByRole('banner')).toContainText('Lena Chefin');
+    await expect(lena.getByRole('banner')).toContainText(longName);
     await lena.getByLabel('Aktuelles Passwort').fill('lena-first-1');
     await lena.getByLabel('Neues Passwort', { exact: true }).fill('lena-second-2');
     await lena.getByLabel('Neues Passwort wiederholen').fill('lena-second-2');

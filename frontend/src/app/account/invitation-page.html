@@ -6,7 +6,9 @@
     }
 
     @if (accepted()) {
-        <p role="status">Dein Passwort ist gespeichert. Du kannst dich jetzt anmelden.</p>
+        <p #result role="status" tabindex="-1">
+            Dein Passwort ist gespeichert. Du kannst dich jetzt anmelden.
+        </p>
         <a class="button-link" routerLink="/login">Zur Anmeldung</a>
     } @else if (invitation(); as person) {
         <p>
